@@ -19,9 +19,25 @@ const CounterLogSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // 2-Stage Lifecycle Status: PENDING (not open), OPEN (service active), CLOSED (service finished & reconciled)
+    status: {
+      type: String,
+      enum: ["PENDING", "OPEN", "CLOSED"],
+      default: "PENDING",
+      index: true,
+    },
+    openedAt: {
+      type: Date,
+      default: null,
+    },
+    closedAt: {
+      type: Date,
+      default: null,
+    },
+    // Backward-compatibility readiness flag
     isReady: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     // Opening & Closing Live Photo Proof
     openingPhoto: {
@@ -40,10 +56,15 @@ const CounterLogSchema = new mongoose.Schema(
         capturedAt: { type: Date, default: Date.now },
       },
     ],
-    // Plate counts: Prepared / Total vs Consumed
+    // Plate counts: Total Prepared, Remaining Leftover, and Consumed
     totalPlates: {
       type: Number,
       required: true,
+      min: 0,
+      default: 0,
+    },
+    remainingPlates: {
+      type: Number,
       min: 0,
       default: 0,
     },
@@ -69,6 +90,14 @@ const CounterLogSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    openingNotes: {
+      type: String,
+      default: "",
+    },
+    closingNotes: {
+      type: String,
+      default: "",
+    },
   },
   {
     timestamps: true,
@@ -76,7 +105,14 @@ const CounterLogSchema = new mongoose.Schema(
 );
 
 CounterLogSchema.pre("save", function () {
-  this.balancePlates = Math.max(0, this.totalPlates - this.consumedPlates);
+  if (this.status === "CLOSED") {
+    this.consumedPlates = Math.max(0, this.totalPlates - this.remainingPlates);
+    this.balancePlates = this.remainingPlates;
+    this.isReady = true;
+  } else if (this.status === "OPEN") {
+    this.isReady = true;
+    this.balancePlates = Math.max(0, this.totalPlates - this.consumedPlates);
+  }
 });
 
 if (mongoose.models && mongoose.models.CounterLog) {

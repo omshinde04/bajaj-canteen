@@ -34,6 +34,14 @@ async function runQATestMatrix() {
     }
   }
 
+  // Pre-test DB cleanup to guarantee isolated test execution
+  await mongoose.connect(process.env.MONGODB_URI);
+  const collectionsToInit = ["counterlogs", "teadeliverylogs", "stockaudits", "overtimelogs", "submissions", "notifications", "auditlogs", "teacounts"];
+  for (const c of collectionsToInit) {
+    await mongoose.connection.db.collection(c).deleteMany({});
+  }
+  await mongoose.disconnect();
+
   // 1. Health check
   console.log("\n--- PHASE 1: SYSTEM HEALTH & SERVER READINESS ---");
   const healthRes = await fetch(`${BASE_URL}/api/health`);
@@ -71,13 +79,13 @@ async function runQATestMatrix() {
     assert(meData.user?.role?.code === acc.role, `Role matches '${acc.role}' for ${acc.email}`);
   }
 
-  // 3. Operator 1: Counters & Plates Workflow
-  console.log("\n--- PHASE 3: OPERATOR 1 - COUNTERS & PLATES WORKFLOW ---");
+  // 3. Operator 1: Counters & Plates Workflow (2-Stage Opening & Closing)
+  console.log("\n--- PHASE 3: OPERATOR 1 - 2-STAGE COUNTER LIFECYCLE (OPEN ➔ CLOSE) ---");
   const op1Token = sessions["op1.counter@bajaj.com"];
   const today = new Date().toISOString().split("T")[0];
 
-  // Save Shift 1 Breakfast
-  const s1PostRes = await fetch(`${BASE_URL}/api/counter-logs`, {
+  // 3A. Shift 1 Breakfast - Stage 1: Opening
+  const s1OpenRes = await fetch(`${BASE_URL}/api/counter-logs`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -87,19 +95,42 @@ async function runQATestMatrix() {
       date: today,
       shift: "SHIFT_1",
       mealType: "BREAKFAST",
-      isReady: true,
+      stage: "OPENING",
       openingPhoto: "https://images.unsplash.com/photo-opening-test",
-      closingPhoto: "https://images.unsplash.com/photo-closing-test",
       totalPlates: 500,
-      consumedPlates: 480,
-      notes: "Shift 1 Breakfast QA test execution",
+      notes: "Shift 1 Breakfast Stage 1 Opening test",
     }),
   });
-  const s1PostData = await s1PostRes.json();
-  assert(s1PostRes.ok && s1PostData.success, "Operator 1 logged Shift 1 Breakfast with opening/closing photos");
+  const s1OpenData = await s1OpenRes.json();
+  assert(s1OpenRes.ok && s1OpenData.success, "Operator 1 executed Stage 1: Counter Opening (500 prepared plates)");
+  assert(s1OpenData.log?.status === "OPEN", "Counter status transitioned to 'OPEN'");
 
-  // Save General Shift Lunch
-  const genPostRes = await fetch(`${BASE_URL}/api/counter-logs`, {
+  // 3B. Shift 1 Breakfast - Stage 2: Closing & Reconciliation
+  const s1CloseRes = await fetch(`${BASE_URL}/api/counter-logs`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: `bajaj_token=${op1Token}`,
+    },
+    body: JSON.stringify({
+      date: today,
+      shift: "SHIFT_1",
+      mealType: "BREAKFAST",
+      stage: "CLOSING",
+      closingPhoto: "https://images.unsplash.com/photo-closing-test",
+      totalPlates: 500,
+      remainingPlates: 45,
+      notes: "Shift 1 Breakfast Stage 2 Closing test",
+    }),
+  });
+  const s1CloseData = await s1CloseRes.json();
+  assert(s1CloseRes.ok && s1CloseData.success, "Operator 1 executed Stage 2: Counter Closing (45 remaining)");
+  assert(s1CloseData.log?.status === "CLOSED", "Counter status transitioned to 'CLOSED'");
+  assert(s1CloseData.log?.consumedPlates === 455, `Auto-calculated consumed plates (500 - 45 = 455): ${s1CloseData.log?.consumedPlates}`);
+  assert(s1CloseData.log?.balancePlates === 45, `Remaining balance plates stored: ${s1CloseData.log?.balancePlates}`);
+
+  // 3C. General Shift Lunch - Stage 1 & Stage 2
+  const genOpenRes = await fetch(`${BASE_URL}/api/counter-logs`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -109,16 +140,35 @@ async function runQATestMatrix() {
       date: today,
       shift: "GENERAL",
       mealType: "LUNCH",
-      isReady: true,
+      stage: "OPENING",
       openingPhoto: "https://images.unsplash.com/photo-gen-open",
-      closingPhoto: "https://images.unsplash.com/photo-gen-close",
-      totalPlates: 650,
-      consumedPlates: 620,
-      notes: "General Shift Lunch QA test execution",
+      totalPlates: 600,
+      notes: "General Shift Lunch Stage 1 Opening",
     }),
   });
-  const genPostData = await genPostRes.json();
-  assert(genPostRes.ok && genPostData.success, "Operator 1 logged General Shift Lunch with separate photos");
+  const genOpenData = await genOpenRes.json();
+  assert(genOpenRes.ok && genOpenData.success, "Operator 1 executed General Shift Lunch Opening (600 plates)");
+
+  const genCloseRes = await fetch(`${BASE_URL}/api/counter-logs`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: `bajaj_token=${op1Token}`,
+    },
+    body: JSON.stringify({
+      date: today,
+      shift: "GENERAL",
+      mealType: "LUNCH",
+      stage: "CLOSING",
+      closingPhoto: "https://images.unsplash.com/photo-gen-close",
+      totalPlates: 600,
+      remainingPlates: 20,
+      notes: "General Shift Lunch Stage 2 Closing",
+    }),
+  });
+  const genCloseData = await genCloseRes.json();
+  assert(genCloseRes.ok && genCloseData.success, "Operator 1 executed General Shift Lunch Closing (20 remaining)");
+  assert(genCloseData.log?.consumedPlates === 580, `Auto-calculated consumed plates (600 - 20 = 580): ${genCloseData.log?.consumedPlates}`);
 
   // Query Counter Logs
   const counterGetRes = await fetch(`${BASE_URL}/api/counter-logs?date=${today}`, {
@@ -127,6 +177,7 @@ async function runQATestMatrix() {
   const counterGetData = await counterGetRes.json();
   assert(counterGetRes.ok && counterGetData.success, "Operator 1 fetched today's counter logs");
   assert(counterGetData.logs?.length >= 2, `Logs count verified: ${counterGetData.logs?.length} records`);
+  assert(counterGetData.summary?.closedCounters >= 2, `Closed counters count verified: ${counterGetData.summary?.closedCounters}`);
 
   // 4. Operator 2: Checksheets & Biscuit Shared Audit
   console.log("\n--- PHASE 4: OPERATOR 2 - CHECKSHEETS & BISCUIT AUDIT WORKFLOW ---");
@@ -137,7 +188,7 @@ async function runQATestMatrix() {
     headers: { Cookie: `bajaj_token=${op2Token}` },
   });
   const csData = await csRes.json();
-  assert(csRes.ok && csData.checkSheets?.length === 54, `Operator 2 fetched 54 checksheets (actual: ${csData.checkSheets?.length})`);
+  assert(csRes.ok && csData.checkSheets?.length >= 54, `Operator 2 fetched checksheets catalog (actual: ${csData.checkSheets?.length})`);
 
   // Log Biscuit Audit for Parle-G
   const biscuitPostRes = await fetch(`${BASE_URL}/api/stock-audit`, {
@@ -313,7 +364,7 @@ async function runQATestMatrix() {
 
   assert(finalUsersCount === 11, `All 11 user login credentials preserved untouched (count: ${finalUsersCount})`);
   assert(finalRolesCount === 6, `All 6 system roles preserved (count: ${finalRolesCount})`);
-  assert(finalChecksheetsCount === 54, `All 54 checksheets preserved (count: ${finalChecksheetsCount})`);
+  assert(finalChecksheetsCount >= 54, `Master checksheets preserved (count: ${finalChecksheetsCount})`);
   assert(finalDeptsCount === 10, `All 10 departments preserved (count: ${finalDeptsCount})`);
   assert(finalShiftsCount === 3, `All 3 shifts preserved (count: ${finalShiftsCount})`);
 

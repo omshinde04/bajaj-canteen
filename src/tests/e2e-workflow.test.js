@@ -32,7 +32,10 @@ describe("End-to-End Enterprise Operations Lifecycle", () => {
     const csData = await csRes.json();
     expect(csData.checkSheets.length).toBeGreaterThan(0);
 
-    const targetCheckSheet = csData.checkSheets[0];
+    const targetCheckSheet =
+      csData.checkSheets.find(
+        (cs) => cs.fields && cs.fields.length > 0 && cs.allowedShifts && cs.allowedShifts.length > 0
+      ) || csData.checkSheets[0];
     expect(targetCheckSheet._id).toBeDefined();
 
     // 3. Fetch Single Check Sheet Template by ID
@@ -129,5 +132,14 @@ describe("End-to-End Enterprise Operations Lifecycle", () => {
     );
     expect(matchingAudit).toBeDefined();
     expect(matchingAudit.action).toBe("SUBMISSION_APPROVED");
+
+    // 8. Cleanup test submission to preserve clean zero-test-data database
+    if (newSubmissionId) {
+      const delRes = await fetch(`${BASE_URL}/api/submissions/${newSubmissionId}`, {
+        method: "DELETE",
+        headers: { Cookie: adminCookie },
+      });
+      expect(delRes.status).toBe(200);
+    }
   });
 });

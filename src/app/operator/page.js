@@ -310,13 +310,25 @@ export default function OperatorTaskboard() {
   );
 
   // Counter Status Breakdown
-  const shift1Breakfast = counterLogs.find((l) => l.shift === "SHIFT_1_GEN" && l.mealType === "BREAKFAST");
-  const shift1Lunch = counterLogs.find((l) => l.shift === "SHIFT_1_GEN" && l.mealType === "LUNCH");
+  const shift1Breakfast = counterLogs.find((l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "BREAKFAST");
+  const shift1Lunch = counterLogs.find((l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "LUNCH");
+  const genBreakfast = counterLogs.find((l) => l.shift === "GENERAL" && l.mealType === "BREAKFAST");
+  const genLunch = counterLogs.find((l) => l.shift === "GENERAL" && l.mealType === "LUNCH");
   const shift2Snacks = counterLogs.find((l) => l.shift === "SHIFT_2" && l.mealType === "SNACKS");
   const shift2Dinner = counterLogs.find((l) => l.shift === "SHIFT_2" && l.mealType === "DINNER");
   const shift3Snacks = counterLogs.find((l) => l.shift === "SHIFT_3" && l.mealType === "SNACKS");
   const shift3Dinner = counterLogs.find((l) => l.shift === "SHIFT_3" && l.mealType === "DINNER");
   const vipLogs = counterLogs.filter((l) => l.shift === "VIP");
+
+  const getCounterStatusPill = (log) => {
+    if (log?.status === "CLOSED") {
+      return { label: "Closed & Reconciled", color: "bg-indigo-100 text-indigo-800" };
+    }
+    if (log?.status === "OPEN" || log?.isReady) {
+      return { label: "Service Active", color: "bg-emerald-100 text-emerald-800" };
+    }
+    return { label: "Awaiting Opening", color: "bg-slate-200 text-slate-700" };
+  };
 
   return (
     <div className="space-y-6 pb-12 font-sans max-w-7xl mx-auto">
@@ -721,76 +733,122 @@ export default function OperatorTaskboard() {
 
           {/* Quick Counter Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Shift 1 & General Breakfast */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Shift 1 &amp; General Breakfast</span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${shift1Breakfast?.isReady ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
-                  {shift1Breakfast?.isReady ? "Ready" : "Pending"}
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 flex justify-between">
-                <span>Plates:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {shift1Breakfast?.consumedPlates || 0} / {shift1Breakfast?.totalPlates || 0} consumed
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                <span className={`flex items-center gap-1 ${shift1Breakfast?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                  <Camera className="w-3 h-3" /> Opening Photo
-                </span>
-                <span>•</span>
-                <span className={`flex items-center gap-1 ${shift1Breakfast?.closingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                  <Camera className="w-3 h-3" /> Closing Photo
-                </span>
-              </div>
-            </div>
+            {/* Shift 1 Breakfast */}
+            {(() => {
+              const pill = getCounterStatusPill(shift1Breakfast);
+              return (
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">Shift 1 Breakfast</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
+                      {pill.label}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 flex justify-between">
+                    <span>Plates:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {shift1Breakfast?.consumedPlates || 0} consumed / {shift1Breakfast?.totalPlates || 0} prepared
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                    <span className={`flex items-center gap-1 ${shift1Breakfast?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Opening
+                    </span>
+                    <span>•</span>
+                    <span className={`flex items-center gap-1 ${shift1Breakfast?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Closing
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
-            {/* Shift 1 & General Lunch */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Shift 1 &amp; General Lunch</span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${shift1Lunch?.isReady ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
-                  {shift1Lunch?.isReady ? "Ready" : "Pending"}
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 flex justify-between">
-                <span>Plates:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {shift1Lunch?.consumedPlates || 0} / {shift1Lunch?.totalPlates || 0} consumed
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                <span className={`flex items-center gap-1 ${shift1Lunch?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                  <Camera className="w-3 h-3" /> Opening Photo
-                </span>
-                <span>•</span>
-                <span className={`flex items-center gap-1 ${shift1Lunch?.closingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                  <Camera className="w-3 h-3" /> Closing Photo
-                </span>
-              </div>
-            </div>
+            {/* Shift 1 Lunch */}
+            {(() => {
+              const pill = getCounterStatusPill(shift1Lunch);
+              return (
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">Shift 1 Lunch</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
+                      {pill.label}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 flex justify-between">
+                    <span>Plates:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {shift1Lunch?.consumedPlates || 0} consumed / {shift1Lunch?.totalPlates || 0} prepared
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                    <span className={`flex items-center gap-1 ${shift1Lunch?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Opening
+                    </span>
+                    <span>•</span>
+                    <span className={`flex items-center gap-1 ${shift1Lunch?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Closing
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* General Shift Lunch */}
+            {(() => {
+              const pill = getCounterStatusPill(genLunch);
+              return (
+                <div className="p-4 rounded-xl border border-sky-200/80 bg-sky-50/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-sky-950">General Shift Lunch</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
+                      {pill.label}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 flex justify-between">
+                    <span>Plates:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {genLunch?.consumedPlates || 0} consumed / {genLunch?.totalPlates || 0} prepared
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-sky-100">
+                    <span className={`flex items-center gap-1 ${genLunch?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Opening
+                    </span>
+                    <span>•</span>
+                    <span className={`flex items-center gap-1 ${genLunch?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
+                      <Camera className="w-3 h-3" /> Closing
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Shift 2 Snacks & Dinner */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Shift 2 (Snacks &amp; Dinner)</span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${shift2Snacks?.isReady || shift2Dinner?.isReady ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
-                  {shift2Snacks?.isReady || shift2Dinner?.isReady ? "Active" : "Pending"}
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 flex justify-between">
-                <span>Total Plates:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {(shift2Snacks?.consumedPlates || 0) + (shift2Dinner?.consumedPlates || 0)} consumed
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                <span>Snacks: {shift2Snacks?.isReady ? "Ready" : "Not Set"}</span>
-                <span>•</span>
-                <span>Dinner: {shift2Dinner?.isReady ? "Ready" : "Not Set"}</span>
-              </div>
-            </div>
+            {(() => {
+              const s2Active = shift2Snacks?.status === "OPEN" || shift2Dinner?.status === "OPEN";
+              const s2Closed = shift2Snacks?.status === "CLOSED" && shift2Dinner?.status === "CLOSED";
+              return (
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">Shift 2 (Snacks &amp; Dinner)</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${s2Closed ? "bg-indigo-100 text-indigo-800" : s2Active ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
+                      {s2Closed ? "Closed" : s2Active ? "Service Active" : "Pending"}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 flex justify-between">
+                    <span>Total Plates:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {(shift2Snacks?.consumedPlates || 0) + (shift2Dinner?.consumedPlates || 0)} consumed
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                    <span>Snacks: {shift2Snacks?.status || "Not Set"}</span>
+                    <span>•</span>
+                    <span>Dinner: {shift2Dinner?.status || "Not Set"}</span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Shift 3 Night Service */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
