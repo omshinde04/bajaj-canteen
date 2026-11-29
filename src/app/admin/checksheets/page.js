@@ -32,7 +32,69 @@ import {
   CheckCircle2,
   RefreshCw,
   X,
+  Pencil,
+  ArrowUp,
+  ArrowDown,
+  ListChecks,
+  Sliders,
+  ShieldCheck,
+  PlusCircle,
+  AlertCircle,
+  Sparkles,
+  Layers,
+  Check,
 } from "lucide-react";
+
+const DEFAULT_STARTER_POINTS = [
+  {
+    fieldId: "f_cleanliness",
+    label: "Visual Cleanliness & Surface Hygiene Check",
+    fieldType: "boolean",
+    options: [],
+    isRequired: true,
+    requiresPhoto: false,
+    minValue: null,
+    maxValue: null,
+    unit: "",
+    order: 1,
+  },
+  {
+    fieldId: "f_temp_pressure",
+    label: "Operating Temperature / Pressure Reading",
+    fieldType: "number",
+    options: [],
+    isRequired: true,
+    requiresPhoto: false,
+    minValue: 65,
+    maxValue: 85,
+    unit: "°C",
+    order: 2,
+  },
+  {
+    fieldId: "f_safety_valve",
+    label: "Safety Guard / Valve / Interlock Functioning",
+    fieldType: "boolean",
+    options: [],
+    isRequired: true,
+    requiresPhoto: true,
+    minValue: null,
+    maxValue: null,
+    unit: "",
+    order: 3,
+  },
+  {
+    fieldId: "f_remarks",
+    label: "Operator Remarks & Operational Status",
+    fieldType: "remarks",
+    options: [],
+    isRequired: false,
+    requiresPhoto: false,
+    minValue: null,
+    maxValue: null,
+    unit: "",
+    order: 4,
+  },
+];
 
 export default function CheckSheetsPage() {
   return (
@@ -62,8 +124,11 @@ function CheckSheetsContent() {
   const [pageSize, setPageSize] = useState(10);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
 
-  // Modal State
+  // Modal State (Create & Edit)
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState("CREATE"); // "CREATE" | "EDIT"
+  const [editingId, setEditingId] = useState(null);
+  const [modalTab, setModalTab] = useState("points"); // "points" | "details"
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [formData, setFormData] = useState({
@@ -71,9 +136,11 @@ function CheckSheetsContent() {
     code: "",
     category: "PNG Kitchen Equipment",
     department: "",
+    allowedShifts: [],
     frequency: "daily",
     mandatoryPhotoCount: 1,
     slaHours: 2,
+    fields: JSON.parse(JSON.stringify(DEFAULT_STARTER_POINTS)),
   });
 
   // Sync when search parameter in URL changes
@@ -160,34 +227,228 @@ function CheckSheetsContent() {
     setCurrentPage(1);
   };
 
-  const handleCreateCheckSheet = async (e) => {
+  // --- Modal Openers ---
+  const handleOpenCreateModal = () => {
+    setModalMode("CREATE");
+    setEditingId(null);
+    setModalTab("details");
+    setFormError("");
+    setFormData({
+      title: "",
+      code: "",
+      category: "PNG Kitchen Equipment",
+      department: departments[0]?._id || "",
+      allowedShifts: shifts.map((s) => s._id),
+      frequency: "daily",
+      mandatoryPhotoCount: 1,
+      slaHours: 2,
+      fields: JSON.parse(JSON.stringify(DEFAULT_STARTER_POINTS)),
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (cs) => {
+    setModalMode("EDIT");
+    setEditingId(cs._id);
+    setModalTab("points"); // Open directly on points editor for quick inspection editing
+    setFormError("");
+
+    const initialFields =
+      cs.fields && cs.fields.length > 0
+        ? JSON.parse(JSON.stringify(cs.fields))
+        : JSON.parse(JSON.stringify(DEFAULT_STARTER_POINTS));
+
+    const deptId =
+      typeof cs.department === "object" ? cs.department?._id || "" : cs.department || "";
+
+    const shiftIds =
+      Array.isArray(cs.allowedShifts) && cs.allowedShifts.length > 0
+        ? cs.allowedShifts.map((s) => (typeof s === "object" ? s._id : s))
+        : shifts.map((s) => s._id);
+
+    setFormData({
+      title: cs.title || "",
+      code: cs.code || "",
+      category: cs.category || "PNG Kitchen Equipment",
+      department: deptId,
+      allowedShifts: shiftIds,
+      frequency: cs.frequency || "daily",
+      mandatoryPhotoCount: cs.mandatoryPhotoCount !== undefined ? cs.mandatoryPhotoCount : 1,
+      slaHours: cs.slaHours || 2,
+      fields: initialFields,
+    });
+    setIsModalOpen(true);
+  };
+
+  // --- Points Builder Handlers ---
+  const handleAddField = () => {
+    const newIdx = formData.fields.length + 1;
+    const newField = {
+      fieldId: `f_${Date.now()}_${newIdx}`,
+      label: "",
+      fieldType: "boolean",
+      options: [],
+      isRequired: true,
+      requiresPhoto: false,
+      minValue: null,
+      maxValue: null,
+      unit: "",
+      order: newIdx,
+    };
+    setFormData((prev) => ({
+      ...prev,
+      fields: [...prev.fields, newField],
+    }));
+  };
+
+  const handleUpdateField = (index, updates) => {
+    setFormData((prev) => {
+      const nextFields = [...prev.fields];
+      nextFields[index] = { ...nextFields[index], ...updates };
+      return { ...prev, fields: nextFields };
+    });
+  };
+
+  const handleDeleteField = (index) => {
+    setFormData((prev) => {
+      const nextFields = prev.fields
+        .filter((_, i) => i !== index)
+        .map((f, i) => ({ ...f, order: i + 1 }));
+      return { ...prev, fields: nextFields };
+    });
+  };
+
+  const handleMoveField = (index, direction) => {
+    setFormData((prev) => {
+      const nextFields = [...prev.fields];
+      const target = index + direction;
+      if (target < 0 || target >= nextFields.length) return prev;
+      const temp = nextFields[index];
+      nextFields[index] = nextFields[target];
+      nextFields[target] = temp;
+      return {
+        ...prev,
+        fields: nextFields.map((f, i) => ({ ...f, order: i + 1 })),
+      };
+    });
+  };
+
+  const handleResetToStarterPoints = () => {
+    if (
+      formData.fields.length > 0 &&
+      !confirm("Reset inspection points to standard 4-point template?")
+    ) {
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      fields: JSON.parse(JSON.stringify(DEFAULT_STARTER_POINTS)),
+    }));
+  };
+
+  // --- Checksheet Save (Create or Edit) ---
+  const handleSaveCheckSheet = async (e) => {
     e.preventDefault();
     setFormError("");
+
+    // Validate metadata
+    if (!formData.title || formData.title.trim().length < 3) {
+      setFormError("Checksheet title must be at least 3 characters.");
+      setModalTab("details");
+      return;
+    }
+    if (!formData.code || formData.code.trim().length < 2) {
+      setFormError("Checksheet code is required (e.g. CS-JH-25).");
+      setModalTab("details");
+      return;
+    }
+    if (!formData.department) {
+      setFormError("Please select a target Department.");
+      setModalTab("details");
+      return;
+    }
+
+    // Validate points
+    if (!formData.fields || formData.fields.length === 0) {
+      setFormError("At least 1 inspection point is required for the floor operator.");
+      setModalTab("points");
+      return;
+    }
+
+    for (let i = 0; i < formData.fields.length; i++) {
+      const f = formData.fields[i];
+      if (!f.label || !f.label.trim()) {
+        setFormError(`Inspection Point #${i + 1} must have a title/label.`);
+        setModalTab("points");
+        return;
+      }
+      if (f.fieldType === "number") {
+        if (
+          f.minValue !== null &&
+          f.minValue !== undefined &&
+          f.maxValue !== null &&
+          f.maxValue !== undefined &&
+          Number(f.minValue) > Number(f.maxValue)
+        ) {
+          setFormError(`Inspection Point #${i + 1}: Min Tolerance cannot be greater than Max Tolerance.`);
+          setModalTab("points");
+          return;
+        }
+      }
+    }
+
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/checksheets", {
-        method: "POST",
+      const payload = {
+        title: formData.title.trim(),
+        code: formData.code.trim().toUpperCase(),
+        category: formData.category,
+        department: formData.department,
+        allowedShifts:
+          formData.allowedShifts && formData.allowedShifts.length > 0
+            ? formData.allowedShifts
+            : shifts.map((s) => s._id),
+        frequency: formData.frequency,
+        mandatoryPhotoCount: Number(formData.mandatoryPhotoCount) || 0,
+        slaHours: Number(formData.slaHours) || 2,
+        fields: formData.fields.map((f, idx) => ({
+          fieldId: f.fieldId || `f_${Date.now()}_${idx + 1}`,
+          label: f.label.trim(),
+          fieldType: f.fieldType || "boolean",
+          options: Array.isArray(f.options) ? f.options : [],
+          isRequired: f.isRequired !== false,
+          requiresPhoto: Boolean(f.requiresPhoto),
+          minValue:
+            f.minValue !== null && f.minValue !== undefined && f.minValue !== ""
+              ? Number(f.minValue)
+              : null,
+          maxValue:
+            f.maxValue !== null && f.maxValue !== undefined && f.maxValue !== ""
+              ? Number(f.maxValue)
+              : null,
+          unit: (f.unit || "").trim(),
+          order: idx + 1,
+        })),
+      };
+
+      const url =
+        modalMode === "EDIT" ? `/api/checksheets/${editingId}` : "/api/checksheets";
+      const method = modalMode === "EDIT" ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to create check sheet");
+        throw new Error(data.error || `Failed to ${modalMode.toLowerCase()} check sheet`);
       }
 
       setIsModalOpen(false);
-      setFormData({
-        title: "",
-        code: "",
-        category: "PNG Kitchen Equipment",
-        department: departments[0]?._id || "",
-        frequency: "daily",
-        mandatoryPhotoCount: 1,
-        slaHours: 2,
-      });
-      fetchData(1, pageSize, debouncedSearch);
+      fetchData(currentPage, pageSize, debouncedSearch);
     } catch (err) {
       setFormError(err.message);
     } finally {
@@ -218,7 +479,7 @@ function CheckSheetsContent() {
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
             <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Checksheets Master & Status (Points 2 & 3)
+              Checksheets Master & Points Builder (Points 2 & 3)
             </span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
@@ -226,7 +487,7 @@ function CheckSheetsContent() {
             <span>Checksheets Management</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Total checksheets: Add, update, delete & Real-time status for check sheets.
+            Total checksheets: Add, edit inspection points, tolerances & real-time fill-up status.
           </p>
         </div>
 
@@ -234,7 +495,8 @@ function CheckSheetsContent() {
           <Button
             variant="default"
             size="default"
-            onClick={() => setIsModalOpen(true)}
+            onClick={handleOpenCreateModal}
+            className="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
           >
             <Plus className="w-4 h-4 text-white" />
             <span>+ Add Checksheet</span>
@@ -245,6 +507,7 @@ function CheckSheetsContent() {
             size="default"
             onClick={() => fetchData(currentPage, pageSize, debouncedSearch)}
             disabled={loading}
+            className="cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-indigo-600" : ""}`} />
             <span>Refresh</span>
@@ -263,7 +526,7 @@ function CheckSheetsContent() {
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>Point 2: Total Checksheets Master (CRUD)</span>
+          <span>Point 2: Total Checksheets Master (CRUD & Points Builder)</span>
         </button>
 
         <button
@@ -357,7 +620,6 @@ function CheckSheetsContent() {
       {/* VIEW 1: POINT 2 - TOTAL CHECKSHEETS CRUD MASTER */}
       {activeTab === "master" ? (
         <div className="space-y-4">
-          {/* Table */}
           <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs">
             {loading ? (
               <LoaderBlock text="Loading check sheet records..." />
@@ -391,19 +653,25 @@ function CheckSheetsContent() {
                 </TableHeader>
                 <TableBody>
                   {checkSheets.map((cs) => (
-                    <TableRow key={cs._id}>
+                    <TableRow key={cs._id} className="hover:bg-slate-50/80 transition-colors">
                       <TableCell className="font-mono text-xs text-indigo-700 font-bold">
                         {cs.code}
                       </TableCell>
                       <TableCell>
-                        <div className="font-bold text-slate-900">{cs.title}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">{cs.title}</span>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                            <ListChecks className="w-3 h-3 text-indigo-600" />
+                            {cs.fields?.length || 0} pts
+                          </span>
+                        </div>
                         <div className="text-[11px] text-slate-500">{cs.category}</div>
                       </TableCell>
                       <TableCell className="text-xs text-slate-600">
                         {cs.department?.name || "General Kitchen"}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="font-mono uppercase">
+                        <Badge variant="secondary" className="font-mono uppercase text-[10px]">
                           {cs.frequency}
                         </Badge>
                       </TableCell>
@@ -424,15 +692,26 @@ function CheckSheetsContent() {
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeleteCheckSheet(cs._id, cs.title)}
-                          title="Delete Check Sheet"
-                          className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenEditModal(cs)}
+                            title="Edit Check Sheet & Points"
+                            className="h-8 w-8 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteCheckSheet(cs._id, cs.title)}
+                            title="Delete Check Sheet"
+                            className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -494,7 +773,10 @@ function CheckSheetsContent() {
                       <div className="space-y-1">
                         <div className="font-bold text-slate-900 text-sm">{cs.title}</div>
                         <div className="text-[11px] text-slate-500">
-                          {cs.code} • {cs.department?.name || "Canteen Kitchen"} • {cs.frequency}
+                          {cs.code} • {cs.department?.name || "Canteen Kitchen"} • {cs.frequency} •{" "}
+                          <span className="font-mono text-indigo-600 font-medium">
+                            {cs.fields?.length || 0} pts
+                          </span>
                         </div>
                       </div>
                       {isFilled ? (
@@ -517,154 +799,581 @@ function CheckSheetsContent() {
         </div>
       )}
 
-      {/* Shadcn Dialog: Add New Checksheet */}
+      {/* DIALOG: CREATE / EDIT CHECKSHEET WITH INSPECTION POINTS BUILDER */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent onClose={() => setIsModalOpen(false)}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
-              <span>Add New Checksheet</span>
-            </DialogTitle>
+        <DialogContent
+          onClose={() => setIsModalOpen(false)}
+          className="max-w-4xl w-[95vw] max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white rounded-3xl shadow-2xl border border-slate-200"
+        >
+          {/* DIALOG HEADER */}
+          <DialogHeader className="px-6 pt-5 pb-4 border-b border-slate-100 flex-shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-8">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    modalMode === "EDIT"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {modalMode === "EDIT" ? (
+                    <Pencil className="w-5 h-5" />
+                  ) : (
+                    <FileSpreadsheet className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <span>
+                      {modalMode === "EDIT" ? "Edit Checksheet & Points" : "Create New Checksheet"}
+                    </span>
+                    <Badge
+                      variant={modalMode === "EDIT" ? "secondary" : "default"}
+                      className="text-[10px] font-mono uppercase font-bold"
+                    >
+                      {modalMode === "EDIT" ? formData.code || "EDIT" : "NEW TEMPLATE"}
+                    </Badge>
+                  </DialogTitle>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Configure equipment inspection items, CCP readings, tolerances, and photo mandates.
+                  </p>
+                </div>
+              </div>
+
+              {/* TABS SWITCHER INSIDE MODAL */}
+              <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setModalTab("points")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    modalTab === "points"
+                      ? "bg-white text-indigo-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <ListChecks className="w-3.5 h-3.5" />
+                  <span>Inspection Points</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 font-bold border border-indigo-200">
+                    {formData.fields.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setModalTab("details")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    modalTab === "details"
+                      ? "bg-white text-indigo-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Metadata & Setup</span>
+                </button>
+              </div>
+            </div>
           </DialogHeader>
 
+          {/* FORM ERROR ALERT */}
           {formError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-              {formError}
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
             </div>
           )}
 
-          <form onSubmit={handleCreateCheckSheet} className="space-y-4 text-xs">
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Equipment / Check Sheet Title
-              </label>
-              <Input
-                type="text"
-                required
-                placeholder="e.g. JH CheckSheet - Wet Grinder (Electrical)"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              />
-            </div>
+          {/* SCROLLABLE DIALOG BODY */}
+          <form
+            onSubmit={handleSaveCheckSheet}
+            id="checksheet-form"
+            className="flex-1 overflow-y-auto px-6 py-4 space-y-4"
+          >
+            {/* TAB 1: INSPECTION POINTS & CCP BUILDER */}
+            {modalTab === "points" && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-indigo-50/50 border border-indigo-100 rounded-2xl p-3.5">
+                  <div>
+                    <h4 className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                      <span>Floor Inspection Points & CCP Guardrails</span>
+                    </h4>
+                    <p className="text-[11px] text-indigo-800/80 mt-0.5">
+                      Add, re-order, configure min/max tolerance readings, and toggle photo mandates.
+                    </p>
+                  </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Checksheet Code
-                </label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="e.g. CS-JH-19"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                  className="font-mono"
-                />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResetToStarterPoints}
+                      className="text-xs h-8 text-slate-600 border-slate-300 hover:bg-slate-100"
+                      title="Reset to 4 standard starter points"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Standard 4 Pts</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={handleAddField}
+                      className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Add Point</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {formData.fields.length === 0 ? (
+                  <div className="p-8 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 space-y-3">
+                    <ListChecks className="w-8 h-8 text-slate-300 mx-auto" />
+                    <div className="font-bold text-slate-700 text-xs">No Inspection Points Configured</div>
+                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                      Operators will not have checklist parameters to verify. Add inspection points or load the standard template.
+                    </p>
+                    <div className="flex items-center justify-center gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        onClick={handleResetToStarterPoints}
+                        className="bg-indigo-600 text-white text-xs"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Load Standard 4 Points</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddField}
+                        className="text-xs"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add First Point</span>
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {formData.fields.map((field, index) => (
+                      <div
+                        key={field.fieldId || index}
+                        className="p-4 rounded-2xl border border-slate-200 bg-white shadow-xs hover:border-indigo-300 transition-colors space-y-3"
+                      >
+                        {/* Point Card Top Header */}
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-700">
+                              Point #{index + 1}
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-500">
+                              Order: {field.order || index + 1}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveField(index, -1)}
+                              disabled={index === 0}
+                              title="Move Up"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveField(index, 1)}
+                              disabled={index === formData.fields.length - 1}
+                              title="Move Down"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <div className="w-px h-3.5 bg-slate-200 mx-1" />
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteField(index)}
+                              title="Delete Point"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Point Card Form Inputs */}
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                          <div className="md:col-span-8 space-y-1">
+                            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                              Inspection Point / CCP Label *
+                            </label>
+                            <Input
+                              type="text"
+                              required
+                              placeholder="e.g. Visual Cleanliness & Surface Hygiene Check"
+                              value={field.label}
+                              onChange={(e) => handleUpdateField(index, { label: e.target.value })}
+                              className="text-xs"
+                            />
+                          </div>
+
+                          <div className="md:col-span-4 space-y-1">
+                            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                              Response Type
+                            </label>
+                            <select
+                              value={field.fieldType}
+                              onChange={(e) =>
+                                handleUpdateField(index, {
+                                  fieldType: e.target.value,
+                                  minValue: e.target.value === "number" ? (field.minValue ?? 65) : null,
+                                  maxValue: e.target.value === "number" ? (field.maxValue ?? 85) : null,
+                                  unit: e.target.value === "number" ? (field.unit || "°C") : "",
+                                })
+                              }
+                              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                            >
+                              <option value="boolean">Pass / Defect (Yes/No Toggle)</option>
+                              <option value="number">Numeric Tolerance (Min / Max)</option>
+                              <option value="remarks">Remarks / Observation Text</option>
+                              <option value="select">Selection Dropdown</option>
+                              <option value="photo">Direct Photo Evidence</option>
+                              <option value="checkbox">Single Verification Checkbox</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Numeric Tolerance Settings */}
+                        {field.fieldType === "number" && (
+                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                              <span>Numeric Guardrail Tolerances (Auto-evaluated for Quality Index)</span>
+                              <span className="font-mono text-indigo-600 text-[10px]">
+                                In Range = Pass • Out of Range = Defect
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[10px] text-slate-500 font-medium">Min Value</label>
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  placeholder="e.g. 65"
+                                  value={
+                                    field.minValue !== null && field.minValue !== undefined
+                                      ? field.minValue
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateField(index, {
+                                      minValue: e.target.value === "" ? null : Number(e.target.value),
+                                    })
+                                  }
+                                  className="text-xs font-mono"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[10px] text-slate-500 font-medium">Max Value</label>
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  placeholder="e.g. 85"
+                                  value={
+                                    field.maxValue !== null && field.maxValue !== undefined
+                                      ? field.maxValue
+                                      : ""
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateField(index, {
+                                      maxValue: e.target.value === "" ? null : Number(e.target.value),
+                                    })
+                                  }
+                                  className="text-xs font-mono"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[10px] text-slate-500 font-medium">Unit</label>
+                                <Input
+                                  type="text"
+                                  placeholder="e.g. °C, psi, Bar, kg"
+                                  value={field.unit || ""}
+                                  onChange={(e) =>
+                                    handleUpdateField(index, { unit: e.target.value })
+                                  }
+                                  className="text-xs font-mono"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Dropdown Options Settings */}
+                        {field.fieldType === "select" && (
+                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <label className="text-[10px] text-slate-600 font-semibold uppercase tracking-wider">
+                              Dropdown Options (Comma-separated)
+                            </label>
+                            <Input
+                              type="text"
+                              placeholder="e.g. Normal, Moderate Wear, Needs Immediate Replacement"
+                              value={Array.isArray(field.options) ? field.options.join(", ") : ""}
+                              onChange={(e) =>
+                                handleUpdateField(index, {
+                                  options: e.target.value
+                                    .split(",")
+                                    .map((o) => o.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              className="text-xs"
+                            />
+                          </div>
+                        )}
+
+                        {/* Quality Flags & Photographic Mandates */}
+                        <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-700">
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={field.isRequired !== false}
+                              onChange={(e) =>
+                                handleUpdateField(index, { isRequired: e.target.checked })
+                              }
+                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                            />
+                            <span>Mandatory Parameter (Evaluated for Quality Index)</span>
+                          </label>
+
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.requiresPhoto)}
+                              onChange={(e) =>
+                                handleUpdateField(index, { requiresPhoto: e.target.checked })
+                              }
+                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                            />
+                            <span className="flex items-center gap-1">
+                              <Camera className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>Requires Photo Evidence Badge</span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
 
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Frequency
-                </label>
-                <select
-                  value={formData.frequency}
-                  onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
-                >
-                  <option value="per_shift">Per Shift</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
+            {/* TAB 2: METADATA & SETUP */}
+            {modalTab === "details" && (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                    Equipment / Check Sheet Title *
+                  </label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder="e.g. JH CheckSheet - Conveyor Dish Wash Machine"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Checksheet Code *
+                    </label>
+                    <Input
+                      type="text"
+                      required
+                      placeholder="e.g. CS-JH-25"
+                      value={formData.code}
+                      onChange={(e) =>
+                        setFormData({ ...formData, code: e.target.value.toUpperCase() })
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Frequency
+                    </label>
+                    <select
+                      value={formData.frequency}
+                      onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                    >
+                      <option value="per_shift">Per Shift</option>
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Department *
+                    </label>
+                    <select
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                      required
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                    >
+                      <option value="">Select Department</option>
+                      {departments.map((d) => (
+                        <option key={d._id} value={d._id}>
+                          {d.name} ({d.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Category
+                    </label>
+                    <select
+                      value={formData.category}
+                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                    >
+                      <option value="PNG Kitchen Equipment">PNG Kitchen Equipment</option>
+                      <option value="Electrical Kitchen Equipment">Electrical Kitchen Equipment</option>
+                      <option value="Cold Chain Monitoring">Cold Chain Monitoring</option>
+                      <option value="Hygiene & Sanitation">Hygiene & Sanitation</option>
+                      <option value="Bakery Operations">Bakery Operations</option>
+                      <option value="General Operations">General Operations</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Mandatory Photos Required
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="5"
+                      value={formData.mandatoryPhotoCount}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          mandatoryPhotoCount: parseInt(e.target.value, 10) || 0,
+                        })
+                      }
+                    />
+                    <p className="text-[10px] text-slate-500">
+                      Operator cannot submit until this many photos are attached.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      SLA Target (Hours)
+                    </label>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="48"
+                      value={formData.slaHours}
+                      onChange={(e) =>
+                        setFormData({ ...formData, slaHours: parseInt(e.target.value, 10) || 1 })
+                      }
+                    />
+                    <p className="text-[10px] text-slate-500">
+                      Allowed turnaround time from shift start.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Allowed Shifts Selection */}
+                {shifts.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                      Allowed Production Shifts
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {shifts.map((s) => {
+                        const isChecked = formData.allowedShifts?.includes(s._id);
+                        return (
+                          <button
+                            type="button"
+                            key={s._id}
+                            onClick={() => {
+                              const current = formData.allowedShifts || [];
+                              const updated = isChecked
+                                ? current.filter((id) => id !== s._id)
+                                : [...current, s._id];
+                              setFormData({ ...formData, allowedShifts: updated });
+                            }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-mono transition flex items-center gap-1.5 cursor-pointer ${
+                              isChecked
+                                ? "bg-indigo-600 text-white shadow-xs font-bold"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }`}
+                          >
+                            {isChecked && <Check className="w-3 h-3" />}
+                            <span>{s.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+          </form>
+
+          {/* DIALOG FOOTER */}
+          <DialogFooter className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between flex-shrink-0">
+            <div className="text-xs text-slate-500 flex items-center gap-2">
+              <span className="font-semibold text-slate-700">
+                {formData.fields.length} Inspection Point{formData.fields.length === 1 ? "" : "s"}
+              </span>
+              <span>•</span>
+              <span className="font-mono text-[11px] text-indigo-700 font-semibold">
+                {modalMode === "EDIT" ? `Editing ${formData.code}` : "New Template"}
+              </span>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Category
-              </label>
-              <select
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
-              >
-                <option value="PNG Kitchen Equipment">PNG Kitchen Equipment</option>
-                <option value="Electrical Kitchen Equipment">Electrical Kitchen Equipment</option>
-                <option value="Cold Chain Monitoring">Cold Chain Monitoring</option>
-                <option value="Hygiene & Sanitation">Hygiene & Sanitation</option>
-                <option value="Bakery Operations">Bakery Operations</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Department
-              </label>
-              <select
-                value={formData.department}
-                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                required
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
-              >
-                <option value="">Select Department</option>
-                {departments.map((d) => (
-                  <option key={d._id} value={d._id}>
-                    {d.name} ({d.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Mandatory Photos
-                </label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="5"
-                  value={formData.mandatoryPhotoCount}
-                  onChange={(e) =>
-                    setFormData({ ...formData, mandatoryPhotoCount: parseInt(e.target.value, 10) || 0 })
-                  }
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  SLA Target (Hours)
-                </label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="48"
-                  value={formData.slaHours}
-                  onChange={(e) =>
-                    setFormData({ ...formData, slaHours: parseInt(e.target.value, 10) || 1 })
-                  }
-                />
-              </div>
-            </div>
-
-            <DialogFooter>
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => setIsModalOpen(false)}
                 disabled={submitting}
+                className="cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
+                form="checksheet-form"
+                disabled={submitting}
                 loading={submitting}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs font-semibold"
               >
-                Create Checksheet
+                {modalMode === "EDIT" ? "Save Changes & Points" : "Create Checksheet"}
               </Button>
-            </DialogFooter>
-          </form>
+            </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

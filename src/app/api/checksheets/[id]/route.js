@@ -58,7 +58,17 @@ export async function PUT(req, { params }) {
     const { id } = await params;
     const body = await req.json();
 
-    const updated = await CheckSheet.findByIdAndUpdate(id, body, { returnDocument: "after" });
+    // Sanitize department and allowedShifts references if passed as populated objects
+    if (body.department && typeof body.department === "object" && body.department._id) {
+      body.department = body.department._id;
+    }
+    if (Array.isArray(body.allowedShifts)) {
+      body.allowedShifts = body.allowedShifts.map((s) => (typeof s === "object" && s?._id ? s._id : s));
+    }
+
+    const updated = await CheckSheet.findByIdAndUpdate(id, body, { returnDocument: "after", runValidators: true })
+      .populate("department", "name code plantLocation")
+      .populate("allowedShifts", "name code startTime endTime");
 
     if (!updated) {
       return NextResponse.json({ success: false, error: "Check sheet not found" }, { status: 404 });
