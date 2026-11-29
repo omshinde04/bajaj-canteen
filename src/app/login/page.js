@@ -222,7 +222,7 @@ function LoginForm() {
   );
 
   return (
-    <div className="w-full max-w-sm mx-auto my-auto space-y-5 relative z-10 font-sans">
+    <div className="w-full max-w-sm sm:max-w-md mx-auto my-auto space-y-5 relative z-10 font-sans">
       <div className="space-y-1.5">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Sign in to console
@@ -346,8 +346,8 @@ function LoginForm() {
           </button>
         </div>
 
-        {/* Dynamic Preset Cards */}
-        <div className={`grid ${activePresetTab === "OPERATIONS" ? "grid-cols-1 xs:grid-cols-2" : "grid-cols-1 xs:grid-cols-2 sm:grid-cols-3"} gap-2`}>
+        {/* Dynamic Preset Cards: Always 2-Column Side-by-Side Grid */}
+        <div className="grid grid-cols-2 gap-2.5">
           {filteredPresets.map((preset, idx) => {
             const Icon = preset.icon;
             return (
@@ -356,27 +356,27 @@ function LoginForm() {
                 type="button"
                 disabled={loading || success}
                 onClick={() => handleQuickLogin(preset)}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 text-left transition-all group shadow-2xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
+                className="p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 text-left transition-all group shadow-2xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
                 title={`Click to log in instantly as ${preset.title}`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center justify-between mb-1 gap-1">
-                    <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="flex items-center justify-between mb-1.5 gap-1">
+                    <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-transform shrink-0 shadow-2xs">
                       <Icon className="w-3.5 h-3.5" />
                     </span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border truncate ${preset.badgeColor}`}>
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border truncate ${preset.badgeColor}`}>
                       {preset.badge}
                     </span>
                   </div>
                   <div className="text-slate-900 font-bold text-xs group-hover:text-indigo-600 transition-colors truncate">
                     {preset.title}
                   </div>
-                  <div className="text-slate-500 text-[10px] truncate leading-tight">
+                  <div className="text-slate-500 text-[10px] truncate leading-tight mt-0.5">
                     {preset.sub}
                   </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-indigo-600 font-bold">
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-indigo-600 font-bold">
                   <span>Sign In</span>
                   <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>
