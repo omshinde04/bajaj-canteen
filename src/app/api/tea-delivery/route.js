@@ -11,6 +11,8 @@ export async function GET(req) {
     const month = searchParams.get("month"); // e.g. "2026-11"
     const date = searchParams.get("date");   // e.g. "2026-11-29"
     const shift = searchParams.get("shift");
+    const page = searchParams.get("page");
+    const limit = searchParams.get("limit");
 
     let filter = {};
     const isMonthly = Boolean(month && !date);
@@ -118,6 +120,12 @@ export async function GET(req) {
           : 0,
     })).sort((a, b) => b.date.localeCompare(a.date));
 
+    const totalRecords = logs.length;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(limit, 10) || 10);
+    const totalPages = Math.max(1, Math.ceil(totalRecords / limitNum));
+    const paginatedLogs = logs.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+
     return NextResponse.json({
       success: true,
       period: isMonthly ? month : (date || new Date().toISOString().split("T")[0]),
@@ -130,14 +138,23 @@ export async function GET(req) {
         totalConsumedLiters,
         totalWasteLiters,
         wastePercentage,
-        totalDispatches: logs.length,
+        totalDispatches: totalRecords,
         totalDepartmentsServed: Object.keys(deptBreakdown).length,
       },
       deptBreakdown,
       deptSummary,
       dailyBreakdown,
-      logs,
-      records: logs, // Backward compatibility alias
+      logs: page ? paginatedLogs : logs,
+      records: page ? paginatedLogs : logs, // Backward compatibility alias
+      allLogs: logs, // Always accessible for unpaginated exports
+      pagination: {
+        total: totalRecords,
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        hasNextPage: pageNum < totalPages,
+        hasPrevPage: pageNum > 1,
+      },
       departments,
     });
   } catch (error) {

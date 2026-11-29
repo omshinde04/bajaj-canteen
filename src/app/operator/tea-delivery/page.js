@@ -22,6 +22,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { LoaderBlock, Spinner } from "@/components/ui/loader";
+import Pagination from "@/components/Pagination";
 import {
   Coffee,
   Plus,
@@ -62,6 +63,14 @@ export default function TeaDeliveryOperatorPage() {
   const [returning, setReturning] = useState(false);
   const [activeReturnLog, setActiveReturnLog] = useState(null);
   const [returnLiters, setReturnLiters] = useState(0);
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [date]);
 
   useEffect(() => {
     setDate(new Date().toISOString().split("T")[0]);
@@ -373,123 +382,154 @@ export default function TeaDeliveryOperatorPage() {
       )}
 
       {/* LIVE DEPARTMENT TEA LOGS TABLE */}
-      <Card className="overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-          <div>
-            <h3 className="font-bold text-slate-900 text-sm">Live Department Tea Logs ({date})</h3>
-            <span className="text-xs text-slate-500">
-              Showing {data?.logs?.length || 0} distribution entries
-            </span>
-          </div>
-          <span className="text-xs text-indigo-600 font-semibold">
-            Tea Operator Ground Dispatches
-          </span>
-        </div>
+      {(() => {
+        const logsList = data?.logs || [];
+        const totalPages = Math.ceil(logsList.length / pageSize) || 1;
+        const paginatedLogs = logsList.slice(
+          (currentPage - 1) * pageSize,
+          currentPage * pageSize
+        );
 
-        {loading ? (
-          <div className="py-16 text-center text-xs text-slate-400">
-            <LoaderBlock text="Loading tea delivery records..." />
-          </div>
-        ) : !data?.logs || data.logs.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-500 space-y-2">
-            <Coffee className="w-8 h-8 text-slate-300 mx-auto" />
-            <div className="font-semibold text-slate-700">No Tea Delivery Logged Yet</div>
-            <p className="text-[11px] text-slate-500">
-              Click &quot;+ Log Tea Delivery&quot; above to dispatch tea to factory departments.
-            </p>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Department</TableHead>
-                <TableHead>Delivered Liters</TableHead>
-                <TableHead>Delivery Photo</TableHead>
-                <TableHead>Returned Liters</TableHead>
-                <TableHead>Total Consumed (Auto)</TableHead>
-                <TableHead>Waste (Auto)</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.logs.map((log) => {
-                const isCompleted = log.status === "COMPLETED";
-                return (
-                  <TableRow key={log._id}>
-                    <TableCell className="font-semibold text-slate-900 flex items-center gap-2">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{log.departmentName}</span>
-                    </TableCell>
+        return (
+          <Card className="overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Live Department Tea Logs ({date})</h3>
+                <span className="text-xs text-slate-500">
+                  Showing {logsList.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, logsList.length)} of {logsList.length} distribution entries
+                </span>
+              </div>
+              <span className="text-xs text-indigo-600 font-semibold">
+                Tea Operator Ground Dispatches
+              </span>
+            </div>
 
-                    <TableCell className="font-mono font-bold text-indigo-700">
-                      {log.deliveredLiters} Liters
-                    </TableCell>
+            {loading ? (
+              <div className="py-16 text-center text-xs text-slate-400">
+                <LoaderBlock text="Loading tea delivery records..." />
+              </div>
+            ) : logsList.length === 0 ? (
+              <div className="p-12 text-center text-xs text-slate-500 space-y-2">
+                <Coffee className="w-8 h-8 text-slate-300 mx-auto" />
+                <div className="font-semibold text-slate-700">No Tea Delivery Logged Yet</div>
+                <p className="text-[11px] text-slate-500">
+                  Click &quot;+ Log Tea Delivery&quot; above to dispatch tea to factory departments.
+                </p>
+              </div>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Delivered Liters</TableHead>
+                      <TableHead>Delivery Photo</TableHead>
+                      <TableHead>Returned Liters</TableHead>
+                      <TableHead>Total Consumed (Auto)</TableHead>
+                      <TableHead>Waste (Auto)</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedLogs.map((log) => {
+                      const isCompleted = log.status === "COMPLETED";
+                      return (
+                        <TableRow key={log._id}>
+                          <TableCell className="font-semibold text-slate-900 flex items-center gap-2">
+                            <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                            <span>{log.departmentName}</span>
+                          </TableCell>
 
-                    <TableCell>
-                      {log.deliveryPhoto ? (
-                        <a
-                          href={log.deliveryPhoto}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs text-indigo-600 font-semibold hover:underline"
-                        >
-                          <img
-                            src={log.deliveryPhoto}
-                            alt="Proof"
-                            className="w-7 h-7 rounded-md object-cover border border-slate-200"
-                          />
-                          <span>View Proof</span>
-                        </a>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">No Photo</span>
-                      )}
-                    </TableCell>
+                          <TableCell className="font-mono font-bold text-indigo-700">
+                            {log.deliveredLiters} Liters
+                          </TableCell>
 
-                    <TableCell className="font-mono font-bold text-rose-600">
-                      {log.returnedLiters} Liters
-                    </TableCell>
+                          <TableCell>
+                            {log.deliveryPhoto ? (
+                              <a
+                                href={log.deliveryPhoto}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs text-indigo-600 font-semibold hover:underline"
+                              >
+                                <img
+                                  src={log.deliveryPhoto}
+                                  alt="Proof"
+                                  className="w-7 h-7 rounded-md object-cover border border-slate-200"
+                                />
+                                <span>View Proof</span>
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">No Photo</span>
+                            )}
+                          </TableCell>
 
-                    <TableCell className="font-mono font-extrabold text-emerald-700">
-                      {log.consumedLiters} Liters
-                    </TableCell>
+                          <TableCell className="font-mono font-bold text-rose-600">
+                            {log.returnedLiters} Liters
+                          </TableCell>
 
-                    <TableCell className="font-mono font-bold text-amber-700">
-                      {log.wasteLiters} Liters
-                    </TableCell>
+                          <TableCell className="font-mono font-extrabold text-emerald-700">
+                            {log.consumedLiters} Liters
+                          </TableCell>
 
-                    <TableCell>
-                      {isCompleted ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>Return Logged</span>
-                        </Badge>
-                      ) : (
-                        <Badge variant="warning" className="gap-1">
-                          <Clock className="w-3 h-3" />
-                          <span>Awaiting Return</span>
-                        </Badge>
-                      )}
-                    </TableCell>
+                          <TableCell className="font-mono font-bold text-amber-700">
+                            {log.wasteLiters} Liters
+                          </TableCell>
 
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant={isCompleted ? "outline" : "default"}
-                        onClick={() => openReturnModal(log)}
-                        className={!isCompleted ? "bg-amber-600 hover:bg-amber-700 text-white" : ""}
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>{isCompleted ? "Edit Return" : "Log Return"}</span>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+                          <TableCell>
+                            {isCompleted ? (
+                              <Badge variant="success" className="gap-1">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Return Logged</span>
+                              </Badge>
+                            ) : (
+                              <Badge variant="warning" className="gap-1">
+                                <Clock className="w-3 h-3" />
+                                <span>Awaiting Return</span>
+                              </Badge>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant={isCompleted ? "outline" : "default"}
+                              onClick={() => openReturnModal(log)}
+                              className={!isCompleted ? "bg-amber-600 hover:bg-amber-700 text-white" : ""}
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>{isCompleted ? "Edit Return" : "Log Return"}</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Controls */}
+                {logsList.length > 0 && (
+                  <div className="p-4 border-t border-slate-100 bg-slate-50/80">
+                    <Pagination
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      totalItems={logsList.length}
+                      pageSize={pageSize}
+                      onPageChange={setCurrentPage}
+                      onPageSizeChange={(newSize) => {
+                        setPageSize(newSize);
+                        setCurrentPage(1);
+                      }}
+                      pageSizeOptions={[5, 8, 15, 25]}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </Card>
+        );
+      })()}
 
       {/* DIALOG 1: LOG TEA DELIVERY (STAGE 1) */}
       <Dialog open={deliveryModalOpen} onOpenChange={setDeliveryModalOpen}>

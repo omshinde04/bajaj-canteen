@@ -22,6 +22,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Spinner, LoaderBlock } from "@/components/ui/loader";
+import Pagination from "@/components/Pagination";
 import {
   Coffee,
   Plus,
@@ -66,6 +67,14 @@ export default function TeaLogisticsAdminPage() {
     notes: "",
   });
 
+  // Pagination States
+  const [dailyPage, setDailyPage] = useState(1);
+  const [dailyPageSize, setDailyPageSize] = useState(10);
+  const [monthlyDaysPage, setMonthlyDaysPage] = useState(1);
+  const [monthlyDaysPageSize, setMonthlyDaysPageSize] = useState(10);
+  const [deptRankPage, setDeptRankPage] = useState(1);
+  const [deptRankPageSize, setDeptRankPageSize] = useState(5);
+
   // Photo Preview Modal
   const [previewPhoto, setPreviewPhoto] = useState(null);
 
@@ -74,6 +83,15 @@ export default function TeaLogisticsAdminPage() {
     setDate(today);
     setMonth(today.slice(0, 7)); // "YYYY-MM"
   }, []);
+
+  useEffect(() => {
+    setDailyPage(1);
+  }, [date]);
+
+  useEffect(() => {
+    setMonthlyDaysPage(1);
+    setDeptRankPage(1);
+  }, [month]);
 
   // Fetch Daily Data
   const fetchDailyData = async () => {
@@ -289,6 +307,25 @@ export default function TeaLogisticsAdminPage() {
   const deptSummaryList = dailyData?.deptSummary || [];
   const monthlyDays = monthlyData?.dailyBreakdown || [];
   const monthlyDeptSummary = monthlyData?.deptSummary || [];
+
+  // Pagination calculations
+  const dailyTotalPages = Math.ceil(dailyLogs.length / dailyPageSize) || 1;
+  const paginatedDailyLogs = dailyLogs.slice(
+    (dailyPage - 1) * dailyPageSize,
+    dailyPage * dailyPageSize
+  );
+
+  const monthlyDaysTotalPages = Math.ceil(monthlyDays.length / monthlyDaysPageSize) || 1;
+  const paginatedMonthlyDays = monthlyDays.slice(
+    (monthlyDaysPage - 1) * monthlyDaysPageSize,
+    monthlyDaysPage * monthlyDaysPageSize
+  );
+
+  const deptRankTotalPages = Math.ceil(monthlyDeptSummary.length / deptRankPageSize) || 1;
+  const paginatedMonthlyDeptSummary = monthlyDeptSummary.slice(
+    (deptRankPage - 1) * deptRankPageSize,
+    deptRankPage * deptRankPageSize
+  );
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
@@ -591,7 +628,7 @@ export default function TeaLogisticsAdminPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  dailyLogs.map((r) => {
+                  paginatedDailyLogs.map((r) => {
                     const isCompleted = r.status === "COMPLETED";
                     return (
                       <TableRow key={r._id} className="hover:bg-slate-50/80 transition-colors">
@@ -686,6 +723,24 @@ export default function TeaLogisticsAdminPage() {
                 )}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls */}
+            {dailyLogs.length > 0 && (
+              <div className="p-4 border-t border-slate-100 bg-slate-50/80">
+                <Pagination
+                  currentPage={dailyPage}
+                  totalPages={dailyTotalPages}
+                  totalItems={dailyLogs.length}
+                  pageSize={dailyPageSize}
+                  onPageChange={setDailyPage}
+                  onPageSizeChange={(newSize) => {
+                    setDailyPageSize(newSize);
+                    setDailyPage(1);
+                  }}
+                  pageSizeOptions={[5, 10, 20, 50]}
+                />
+              </div>
+            )}
           </Card>
         </div>
       )}
@@ -797,7 +852,7 @@ export default function TeaLogisticsAdminPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  monthlyDays.map((d) => (
+                  paginatedMonthlyDays.map((d) => (
                     <TableRow key={d.date} className="hover:bg-slate-50/80 transition-colors">
                       <TableCell className="font-semibold text-slate-900 font-mono">
                         {d.date}
@@ -848,6 +903,24 @@ export default function TeaLogisticsAdminPage() {
                 )}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls */}
+            {monthlyDays.length > 0 && (
+              <div className="p-4 border-t border-slate-100 bg-slate-50/80">
+                <Pagination
+                  currentPage={monthlyDaysPage}
+                  totalPages={monthlyDaysTotalPages}
+                  totalItems={monthlyDays.length}
+                  pageSize={monthlyDaysPageSize}
+                  onPageChange={setMonthlyDaysPage}
+                  onPageSizeChange={(newSize) => {
+                    setMonthlyDaysPageSize(newSize);
+                    setMonthlyDaysPage(1);
+                  }}
+                  pageSizeOptions={[10, 15, 31]}
+                />
+              </div>
+            )}
           </Card>
 
           {/* Department Monthly Wastage Ranking Table */}
@@ -878,7 +951,7 @@ export default function TeaLogisticsAdminPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {monthlyDeptSummary.map((dept, idx) => (
+                    {paginatedMonthlyDeptSummary.map((dept, idx) => (
                       <TableRow key={idx}>
                         <TableCell className="font-bold text-slate-900">
                           {dept.departmentName}
@@ -911,6 +984,24 @@ export default function TeaLogisticsAdminPage() {
                   </TableBody>
                 </Table>
               </div>
+
+              {/* Pagination Controls */}
+              {monthlyDeptSummary.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 bg-white">
+                  <Pagination
+                    currentPage={deptRankPage}
+                    totalPages={deptRankTotalPages}
+                    totalItems={monthlyDeptSummary.length}
+                    pageSize={deptRankPageSize}
+                    onPageChange={setDeptRankPage}
+                    onPageSizeChange={(newSize) => {
+                      setDeptRankPageSize(newSize);
+                      setDeptRankPage(1);
+                    }}
+                    pageSizeOptions={[5, 10, 20]}
+                  />
+                </div>
+              )}
             </Card>
           )}
         </div>

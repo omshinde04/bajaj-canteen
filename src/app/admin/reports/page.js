@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Spinner, LoaderBlock } from "@/components/ui/loader";
+import Pagination from "@/components/Pagination";
 import {
   FileText,
   FileDown,
@@ -36,6 +37,8 @@ export default function ReportsAndDownloadsPage() {
   const [month, setMonth] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [teaPage, setTeaPage] = useState(1);
+  const [teaPageSize, setTeaPageSize] = useState(10);
 
   const getCounterTitle = (c) => {
     if (c.shift === "VIP") {
@@ -411,45 +414,73 @@ export default function ReportsAndDownloadsPage() {
         )}
 
         {/* 3. TEA LITERS LOGISTICS & WASTAGE (SHEET 3) */}
-        {data?.teaDeliveryLogs && data.teaDeliveryLogs.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <Radio className="w-4 h-4 text-amber-600" />
-              <span>Shop Floor Tea Delivery &amp; Wastage Log (Liters)</span>
-            </h3>
+        {data?.teaDeliveryLogs && data.teaDeliveryLogs.length > 0 && (() => {
+          const teaLogs = data.teaDeliveryLogs || [];
+          const teaTotalPages = Math.ceil(teaLogs.length / teaPageSize) || 1;
+          const paginatedTeaLogs = teaLogs.slice((teaPage - 1) * teaPageSize, teaPage * teaPageSize);
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Shift</TableHead>
-                    <TableHead>Delivered (L)</TableHead>
-                    <TableHead>Returned (L)</TableHead>
-                    <TableHead>Net Consumed (L)</TableHead>
-                    <TableHead className="text-right">Dept. Wastage (L)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.teaDeliveryLogs.map((t) => (
-                    <TableRow key={t._id}>
-                      <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {t.shift}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono font-bold text-indigo-600">{t.deliveredLiters} L</TableCell>
-                      <TableCell className="font-mono text-slate-700">{t.returnedLiters || 0} L</TableCell>
-                      <TableCell className="font-mono font-bold text-emerald-600">{t.consumedLiters || 0} L</TableCell>
-                      <TableCell className="font-mono font-bold text-right text-rose-600">{t.wasteLiters || 0} L</TableCell>
+          return (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-amber-600" />
+                  <span>Shop Floor Tea Delivery &amp; Wastage Log (Liters)</span>
+                </h3>
+                <span className="text-xs text-slate-500 font-mono">
+                  Total: {teaLogs.length} entries
+                </span>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Shift</TableHead>
+                      <TableHead>Delivered (L)</TableHead>
+                      <TableHead>Returned (L)</TableHead>
+                      <TableHead>Net Consumed (L)</TableHead>
+                      <TableHead className="text-right">Dept. Wastage (L)</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedTeaLogs.map((t) => (
+                      <TableRow key={t._id}>
+                        <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {t.shift}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono font-bold text-indigo-600">{t.deliveredLiters} L</TableCell>
+                        <TableCell className="font-mono text-slate-700">{t.returnedLiters || 0} L</TableCell>
+                        <TableCell className="font-mono font-bold text-emerald-600">{t.consumedLiters || 0} L</TableCell>
+                        <TableCell className="font-mono font-bold text-right text-rose-600">{t.wasteLiters || 0} L</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+
+                {teaLogs.length > 5 && (
+                  <div className="p-3.5 border-t border-slate-100 bg-slate-50/80">
+                    <Pagination
+                      currentPage={teaPage}
+                      totalPages={teaTotalPages}
+                      totalItems={teaLogs.length}
+                      pageSize={teaPageSize}
+                      onPageChange={setTeaPage}
+                      onPageSizeChange={(newSize) => {
+                        setTeaPageSize(newSize);
+                        setTeaPage(1);
+                      }}
+                      pageSizeOptions={[5, 10, 20]}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 4. BISCUIT INVENTORY AUDIT LEDGERS (SHEET 4) */}
         {data?.stockAuditLogs && data.stockAuditLogs.length > 0 && (
