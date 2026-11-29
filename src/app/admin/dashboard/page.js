@@ -30,14 +30,16 @@ import {
 export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState(null);
-  const [teaData, setTeaData] = useState(null);
+  const [teaDeliveryData, setTeaDeliveryData] = useState(null);
   const [otData, setOtData] = useState(null);
   const [chartPeriod, setChartPeriod] = useState("daily"); // "daily" or "monthly"
   const [quickTeaModal, setQuickTeaModal] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState("");
-  const [teaCountInput, setTeaCountInput] = useState(100);
+  const [deliveredLitersInput, setDeliveredLitersInput] = useState(20);
+  const [shiftInput, setShiftInput] = useState("SHIFT_1");
   const [sessionInput, setSessionInput] = useState("MORNING");
   const [submittingTea, setSubmittingTea] = useState(false);
+  const [allDepartments, setAllDepartments] = useState([]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -45,15 +47,16 @@ export default function AdminDashboardPage() {
       const todayStr = new Date().toISOString().split("T")[0];
       const [repRes, teaRes, otRes] = await Promise.all([
         fetch(`/api/reports/summary?type=${chartPeriod}`, { cache: "no-store" }).then((r) => r.json()),
-        fetch(`/api/tea-count`, { cache: "no-store" }).then((r) => r.json()),
+        fetch(`/api/tea-delivery?date=${todayStr}`, { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/overtime?date=${todayStr}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       ]);
 
       if (repRes.success) setReportData(repRes);
       if (teaRes.success) {
-        setTeaData(teaRes);
-        if (teaRes.departments && teaRes.departments.length > 0 && !selectedDeptId) {
-          setSelectedDeptId(teaRes.departments[0]._id);
+        setTeaDeliveryData(teaRes);
+        if (teaRes.departments && teaRes.departments.length > 0) {
+          setAllDepartments(teaRes.departments);
+          if (!selectedDeptId) setSelectedDeptId(teaRes.departments[0]._id);
         }
       }
       if (otRes?.success) setOtData(otRes);
@@ -70,19 +73,21 @@ export default function AdminDashboardPage() {
 
   const handleQuickLogTea = async (e) => {
     e.preventDefault();
-    if (!selectedDeptId || !teaCountInput) return;
+    if (!selectedDeptId || !deliveredLitersInput) return;
     setSubmittingTea(true);
     try {
       const todayStr = new Date().toISOString().split("T")[0];
-      const res = await fetch("/api/tea-count", {
+      const res = await fetch("/api/tea-delivery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           departmentId: selectedDeptId,
           date: todayStr,
+          shift: shiftInput,
           session: sessionInput,
-          count: Number(teaCountInput),
-          notes: "Quick log from Dashboard",
+          deliveredLiters: Number(deliveredLitersInput),
+          notes: "Quick dispatch from Admin Dashboard",
+          loggedBy: "Admin Dashboard",
         }),
       });
       if (res.ok) {
@@ -100,8 +105,15 @@ export default function AdminDashboardPage() {
   const filledChecksheets = reportData?.summary?.filledChecksheets ?? 0;
   const pendingChecksheets = Math.max(0, totalChecksheets - filledChecksheets);
   const fillupPct = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
-  const totalTeaCups = teaData?.totalCupsToday ?? 0;
-  const deptTotals = teaData?.deptTotals || {};
+  
+  const teaLitersSummary = teaDeliveryData?.summary || {
+    totalDeliveredLiters: 0,
+    totalReturnedLiters: 0,
+    totalConsumedLiters: 0,
+    totalWasteLiters: 0,
+    wastePercentage: 0,
+  };
+  const deptLitersSummary = teaDeliveryData?.deptSummary || [];
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-16 font-sans">
@@ -128,9 +140,10 @@ export default function AdminDashboardPage() {
             variant="default"
             size="default"
             onClick={() => setQuickTeaModal(true)}
+            className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
           >
-            <Coffee className="w-4 h-4 text-amber-300" />
-            <span>+ Log Tea Count</span>
+            <Coffee className="w-4 h-4 text-white" />
+            <span>+ Dispatch Tea (Liters)</span>
           </Button>
 
           <Button
@@ -198,21 +211,26 @@ export default function AdminDashboardPage() {
           <p className="text-[11px] text-slate-400 mt-1">Requires floor operator entry</p>
         </Card>
 
-        {/* KPI 3: Total Tea Cups Today */}
+        {/* KPI 3: Total Tea Dispatched Today (In Liters) */}
         <Card className="p-5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Tea Count (Today)
+              Tea Dispatched (Today)
             </span>
-            <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
               <Coffee className="w-4 h-4" />
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-indigo-600">{totalTeaCups}</span>
-            <span className="text-xs text-slate-500">Cups Served</span>
+            <span className="text-2xl font-extrabold text-amber-600 font-mono">
+              {teaLitersSummary.totalDeliveredLiters}
+            </span>
+            <span className="text-xs text-slate-500 font-medium">Liters</span>
           </div>
-          <p className="text-[11px] text-slate-500">Across {Object.keys(deptTotals).length} factory depts</p>
+          <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+            <span className="text-emerald-700 font-medium">{teaLitersSummary.totalConsumedLiters}L Used</span>
+            <span className="text-rose-600 font-semibold">{teaLitersSummary.totalWasteLiters}L Waste ({teaLitersSummary.wastePercentage}%)</span>
+          </div>
         </Card>
 
         {/* KPI 4: Active Factory Departments */}
@@ -227,7 +245,7 @@ export default function AdminDashboardPage() {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-extrabold text-slate-900">
-              {teaData?.departments?.length || 6}
+              {allDepartments.length || 10}
             </span>
             <span className="text-xs text-slate-500">Count Centers</span>
           </div>
@@ -362,7 +380,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        {/* RIGHT COLUMN: POINT 9 - DEPARTMENT-WISE TEA DISTRIBUTION */}
+        {/* RIGHT COLUMN: DEPARTMENT-WISE TEA LOGISTICS & WASTAGE (LITERS) */}
         <Card className="lg:col-span-7 p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2.5">
@@ -370,8 +388,8 @@ export default function AdminDashboardPage() {
                 <Coffee className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Department-wise Tea Count</h3>
-                <p className="text-[11px] text-slate-500">Real-time cup counts served to factory bays</p>
+                <h3 className="font-bold text-slate-900 text-sm">Department-wise Tea Distribution &amp; Wastage</h3>
+                <p className="text-[11px] text-slate-500">Real-time shop floor kettle logistics in Liters (Delivered vs Return)</p>
               </div>
             </div>
 
@@ -380,41 +398,61 @@ export default function AdminDashboardPage() {
               size="sm"
               asChild
             >
-              <Link href="/admin/tea-count">
-                Full Log Details →
+              <Link href="/admin/tea-count" className="text-indigo-600 font-semibold text-xs">
+                Full Tea Logistics &amp; Monthly →
               </Link>
             </Button>
           </div>
 
           {/* DEPARTMENT BREAKDOWN BARS */}
-          <div className="space-y-3.5">
-            {Object.keys(deptTotals).length === 0 ? (
+          <div className="space-y-3">
+            {deptLitersSummary.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                 <Coffee className="w-8 h-8 text-slate-300 mx-auto" />
-                <div className="font-semibold text-slate-700">No Tea Count Logged Yet Today</div>
+                <div className="font-semibold text-slate-700">No Tea Dispatched Yet Today</div>
                 <p className="text-[11px] text-slate-400">
-                  Click &quot;+ Log Tea Count&quot; or have floor operators record departmental tea logistics.
+                  Click &quot;+ Dispatch Tea (Liters)&quot; or have tea operator record departmental dispatches.
                 </p>
               </div>
             ) : (
-              Object.entries(deptTotals).map(([deptName, cups], idx) => {
-                const maxCups = Math.max(...Object.values(deptTotals), 1);
-                const barWidth = Math.round((cups / maxCups) * 100);
+              deptLitersSummary.map((dept, idx) => {
+                const delivered = dept.deliveredLiters || 0;
+                const consumed = dept.consumedLiters || 0;
+                const waste = dept.wasteLiters || 0;
+                const wastePct = dept.wastePct || 0;
 
                 return (
                   <div key={idx} className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-slate-800 flex items-center gap-2">
                         <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                        {deptName}
+                        {dept.departmentName}
                       </span>
-                      <span className="font-mono font-bold text-indigo-600 text-sm">{cups} cups</span>
+                      <div className="flex items-center gap-2 font-mono">
+                        <span className="font-bold text-indigo-700">{delivered} L</span>
+                        <span className="text-[10px] text-slate-400">({wastePct}% waste)</span>
+                      </div>
                     </div>
-                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+
+                    {/* Visual progress bar: Consumed (emerald) vs Waste (rose) */}
+                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
                       <div
-                        className="bg-indigo-600 h-full rounded-full transition-all duration-500"
-                        style={{ width: `${barWidth}%` }}
+                        className="bg-emerald-500 h-full transition-all duration-500"
+                        style={{
+                          width: `${delivered > 0 ? Math.round((consumed / delivered) * 100) : 100}%`,
+                        }}
+                        title={`Consumed: ${consumed}L`}
                       />
+                      <div
+                        className="bg-rose-500 h-full transition-all duration-500"
+                        style={{ width: `${wastePct}%` }}
+                        title={`Wastage: ${waste}L`}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] pt-0.5 text-slate-500">
+                      <span className="text-emerald-700 font-medium">Used: <strong>{consumed} L</strong></span>
+                      <span className="text-rose-600 font-semibold">Wastage: <strong>{waste} L</strong></span>
                     </div>
                   </div>
                 );
@@ -423,11 +461,10 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* Quick Footer Summary */}
-          <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100">
-            <span>Combined Total Today:</span>
-            <span className="font-mono font-extrabold text-slate-900 text-sm">
-              {totalTeaCups} Cups
-            </span>
+          <div className="pt-2 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100 font-mono">
+            <span>Combined Dispatched: <strong className="text-slate-900">{teaLitersSummary.totalDeliveredLiters} L</strong></span>
+            <span className="text-emerald-700">Used: <strong>{teaLitersSummary.totalConsumedLiters} L</strong></span>
+            <span className="text-rose-600">Waste: <strong>{teaLitersSummary.totalWasteLiters} L</strong></span>
           </div>
         </Card>
       </div>
@@ -574,13 +611,13 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      {/* Shadcn Dialog: Quick Log Tea Modal */}
+      {/* Shadcn Dialog: Quick Dispatch Tea (Liters) Modal */}
       <Dialog open={quickTeaModal} onOpenChange={setQuickTeaModal}>
         <DialogContent onClose={() => setQuickTeaModal(false)}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Coffee className="w-4 h-4 text-indigo-600" />
-              <span>Quick Log Department Tea Count</span>
+              <Coffee className="w-4 h-4 text-amber-600" />
+              <span>Quick Dispatch Tea to Department (In Liters)</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -592,10 +629,10 @@ export default function AdminDashboardPage() {
               <select
                 value={selectedDeptId}
                 onChange={(e) => setSelectedDeptId(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-amber-600 focus:bg-white"
                 required
               >
-                {teaData?.departments?.map((dept) => (
+                {allDepartments.map((dept) => (
                   <option key={dept._id} value={dept._id}>
                     {dept.name} ({dept.code})
                   </option>
@@ -603,7 +640,22 @@ export default function AdminDashboardPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                  Shift
+                </label>
+                <select
+                  value={shiftInput}
+                  onChange={(e) => setShiftInput(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-amber-600 focus:bg-white"
+                >
+                  <option value="SHIFT_1">Shift 1</option>
+                  <option value="GENERAL">General</option>
+                  <option value="SHIFT_2">Shift 2</option>
+                </select>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
                   Session
@@ -611,26 +663,26 @@ export default function AdminDashboardPage() {
                 <select
                   value={sessionInput}
                   onChange={(e) => setSessionInput(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-amber-600 focus:bg-white"
                 >
-                  <option value="MORNING">Morning Tea</option>
-                  <option value="EVENING">Evening Tea</option>
-                  <option value="NIGHT">Night Shift</option>
-                  <option value="SPECIAL">Special Batch</option>
+                  <option value="MORNING">Morning (1st)</option>
+                  <option value="EVENING">Evening (2nd)</option>
+                  <option value="NIGHT">Night Tea</option>
                 </select>
               </div>
 
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Cups Count
+                  Delivered (L)
                 </label>
                 <Input
                   type="number"
-                  min="0"
-                  value={teaCountInput}
-                  onChange={(e) => setTeaCountInput(e.target.value)}
+                  min="1"
+                  step="0.5"
+                  value={deliveredLitersInput}
+                  onChange={(e) => setDeliveredLitersInput(e.target.value)}
                   required
-                  className="font-mono"
+                  className="font-mono font-bold text-indigo-700"
                 />
               </div>
             </div>
@@ -647,8 +699,9 @@ export default function AdminDashboardPage() {
                 type="submit"
                 variant="default"
                 loading={submittingTea}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
               >
-                {submittingTea ? "Saving..." : "Save Count"}
+                {submittingTea ? "Dispatching..." : "Confirm Dispatch"}
               </Button>
             </DialogFooter>
           </form>

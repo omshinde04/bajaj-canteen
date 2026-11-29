@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -32,123 +32,191 @@ import {
   RefreshCw,
   CheckCircle2,
   Search,
-  X,
   Radio,
   ExternalLink,
   Layers,
   ArrowRight,
   TrendingDown,
+  BarChart3,
+  CalendarDays,
+  Clock,
+  Sparkles,
+  Camera,
+  AlertTriangle,
 } from "lucide-react";
 
-export default function TeaCountPage() {
-  const [activeTab, setActiveTab] = useState("LITERS"); // "LITERS" or "CUPS"
+export default function TeaLogisticsAdminPage() {
+  const [activeTab, setActiveTab] = useState("DAILY"); // "DAILY" or "MONTHLY"
   const [date, setDate] = useState("");
-  const [data, setData] = useState(null);
-  const [litersData, setLitersData] = useState(null);
+  const [month, setMonth] = useState("");
+  const [dailyData, setDailyData] = useState(null);
+  const [monthlyData, setMonthlyData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [loadingLiters, setLoadingLiters] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [selectedDeptId, setSelectedDeptId] = useState("");
-  const [session, setSession] = useState("MORNING");
-  const [count, setCount] = useState(100);
-  const [notes, setNotes] = useState("");
-  const [search, setSearch] = useState("");
+  const [departments, setDepartments] = useState([]);
+
+  // Modal for Direct Tea Dispatch (Liters)
+  const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
+  const [submittingDispatch, setSubmittingDispatch] = useState(false);
+  const [dispatchForm, setDispatchForm] = useState({
+    departmentId: "",
+    shift: "SHIFT_1",
+    session: "MORNING",
+    deliveredLiters: 20,
+    deliveryPhoto: "",
+    notes: "",
+  });
+
+  // Photo Preview Modal
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   useEffect(() => {
-    setDate(new Date().toISOString().split("T")[0]);
+    const today = new Date().toISOString().split("T")[0];
+    setDate(today);
+    setMonth(today.slice(0, 7)); // "YYYY-MM"
   }, []);
 
-  const fetchTeaCounts = async () => {
+  // Fetch Daily Data
+  const fetchDailyData = async () => {
     if (!date) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/tea-count?date=${date}`, { cache: "no-store" });
+      const res = await fetch(`/api/tea-delivery?date=${date}`, { cache: "no-store" });
       const json = await res.json();
       if (json.success) {
-        setData(json);
-        if (json.departments?.length > 0 && !selectedDeptId) {
-          setSelectedDeptId(json.departments[0]._id);
+        setDailyData(json);
+        if (json.departments?.length > 0) {
+          setDepartments(json.departments);
+          if (!dispatchForm.departmentId) {
+            setDispatchForm((p) => ({ ...p, departmentId: json.departments[0]._id }));
+          }
         }
       }
     } catch (e) {
-      console.error("Failed to fetch tea counts:", e);
+      console.error("Failed to fetch daily tea delivery data:", e);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchLitersData = async () => {
-    if (!date) return;
-    setLoadingLiters(true);
+  // Fetch Monthly Data
+  const fetchMonthlyData = async () => {
+    if (!month) return;
+    setLoading(true);
     try {
-      const res = await fetch(`/api/tea-delivery?date=${date}`, { cache: "no-store" });
+      const res = await fetch(`/api/tea-delivery?month=${month}`, { cache: "no-store" });
       const json = await res.json();
       if (json.success) {
-        setLitersData(json);
+        setMonthlyData(json);
       }
     } catch (e) {
-      console.error("Failed to fetch liters data:", e);
+      console.error("Failed to fetch monthly tea delivery data:", e);
     } finally {
-      setLoadingLiters(false);
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTeaCounts();
-    fetchLitersData();
-  }, [date]);
+    if (activeTab === "DAILY") {
+      fetchDailyData();
+    } else {
+      fetchMonthlyData();
+    }
+  }, [activeTab, date, month]);
 
-  const handleSaveTeaCount = async (e) => {
+  // Handle Dispatch Tea (Liters)
+  const handleDispatchSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedDeptId || count === undefined) return;
-    setSubmitting(true);
+    if (!dispatchForm.departmentId || !dispatchForm.deliveredLiters) return;
+    setSubmittingDispatch(true);
     try {
-      const res = await fetch("/api/tea-count", {
+      const res = await fetch("/api/tea-delivery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          departmentId: selectedDeptId,
           date,
-          session,
-          count: Number(count),
-          notes,
-          loggedBy: "Canteen Admin",
+          shift: dispatchForm.shift,
+          session: dispatchForm.session,
+          departmentId: dispatchForm.departmentId,
+          deliveredLiters: Number(dispatchForm.deliveredLiters),
+          deliveryPhoto: dispatchForm.deliveryPhoto,
+          notes: dispatchForm.notes,
+          loggedBy: "Admin Dispatch",
         }),
       });
       if (res.ok) {
-        setModalOpen(false);
-        setNotes("");
-        fetchTeaCounts();
+        setDispatchModalOpen(false);
+        setDispatchForm((p) => ({ ...p, deliveredLiters: 20, deliveryPhoto: "", notes: "" }));
+        fetchDailyData();
       }
     } catch (e) {
-      console.error(e);
+      console.error("Failed to dispatch tea:", e);
     } finally {
-      setSubmitting(false);
+      setSubmittingDispatch(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to remove this tea count record?")) return;
+  // Handle Delete Log
+  const handleDeleteLog = async (id) => {
+    if (!confirm("Are you sure you want to remove this tea delivery record?")) return;
     try {
-      const res = await fetch(`/api/tea-count?id=${id}`, { method: "DELETE" });
-      if (res.ok) fetchTeaCounts();
+      const res = await fetch(`/api/tea-delivery?id=${id}`, { method: "DELETE" });
+      if (res.ok) {
+        if (activeTab === "DAILY") fetchDailyData();
+        else fetchMonthlyData();
+      }
     } catch (e) {
-      console.error(e);
+      console.error("Failed to delete log:", e);
     }
   };
 
+  // Handle Photo Upload
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/uploads", { method: "POST", body: formData });
+      const d = await res.json();
+      if (d.success && d.url) {
+        setDispatchForm((p) => ({ ...p, deliveryPhoto: d.url }));
+      }
+    } catch (err) {
+      console.error("Photo upload failed:", err);
+    }
+  };
+
+  // Export CSV
   const handleExportCSV = () => {
-    if (activeTab === "CUPS") {
-      if (!data?.records || data.records.length === 0) return;
-      const headers = ["Department", "Date", "Session", "Count (Cups)", "Status", "Notes"];
-      const rows = data.records.map((r) => [
-        `"${r.departmentName}"`,
-        r.date,
-        r.session,
-        r.count,
-        r.deliveryStatus,
-        `"${r.notes || ""}"`,
+    if (activeTab === "DAILY") {
+      const logs = dailyData?.logs || [];
+      if (logs.length === 0) {
+        alert("No daily records to export.");
+        return;
+      }
+      const headers = [
+        "Department",
+        "Shift",
+        "Session",
+        "Delivered (L)",
+        "Returned (L)",
+        "Net Consumed (L)",
+        "Dept Wastage (L)",
+        "Status",
+        "Logged By",
+        "Notes",
+      ];
+      const rows = logs.map((l) => [
+        `"${l.departmentName}"`,
+        l.shift,
+        l.session,
+        l.deliveredLiters,
+        l.returnedLiters || 0,
+        l.consumedLiters || 0,
+        l.wasteLiters || 0,
+        l.status,
+        `"${l.loggedBy || ""}"`,
+        `"${l.notes || ""}"`,
       ]);
 
       const csvContent =
@@ -157,31 +225,33 @@ export default function TeaCountPage() {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement("a");
       link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `Bajaj_Canteen_TeaCount_Cups_${date}.csv`);
+      link.setAttribute("download", `Bajaj_Tea_Logistics_Daily_${date}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } else {
-      if (!litersData?.records || litersData.records.length === 0) return;
+      const days = monthlyData?.dailyBreakdown || [];
+      if (days.length === 0) {
+        alert("No monthly day-wise records to export.");
+        return;
+      }
       const headers = [
-        "Department",
-        "Shift",
         "Date",
+        "Dispatches Count",
         "Delivered (Liters)",
         "Returned (Liters)",
         "Net Consumed (Liters)",
         "Wastage (Liters)",
-        "Status",
+        "Wastage Rate %",
       ];
-      const rows = litersData.records.map((r) => [
-        `"${r.departmentName}"`,
-        r.shift,
-        r.date,
-        r.deliveredLiters,
-        r.returnedLiters || 0,
-        r.consumedLiters || 0,
-        r.wasteLiters || 0,
-        r.status,
+      const rows = days.map((d) => [
+        d.date,
+        d.dispatches,
+        d.deliveredLiters,
+        d.returnedLiters,
+        d.consumedLiters,
+        d.wasteLiters,
+        `${d.wastePct}%`,
       ]);
 
       const csvContent =
@@ -190,74 +260,100 @@ export default function TeaCountPage() {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement("a");
       link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `Bajaj_Canteen_Tea_Liters_Wastage_${date}.csv`);
+      link.setAttribute("download", `Bajaj_Tea_Wastage_Daywise_Monthly_${month}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     }
   };
 
-  const deptTotals = data?.departmentSummary || {};
-  const totalCups = data?.summary?.totalCups || 0;
-
-  const litersSummary = litersData?.summary || {
+  const dailySummary = dailyData?.summary || {
     totalDeliveredLiters: 0,
     totalReturnedLiters: 0,
     totalConsumedLiters: 0,
     totalWasteLiters: 0,
+    wastePercentage: 0,
+    totalDispatches: 0,
   };
+
+  const monthlySummary = monthlyData?.summary || {
+    totalDeliveredLiters: 0,
+    totalReturnedLiters: 0,
+    totalConsumedLiters: 0,
+    totalWasteLiters: 0,
+    wastePercentage: 0,
+    totalDispatches: 0,
+  };
+
+  const dailyLogs = dailyData?.logs || [];
+  const deptSummaryList = dailyData?.deptSummary || [];
+  const monthlyDays = monthlyData?.dailyBreakdown || [];
+  const monthlyDeptSummary = monthlyData?.deptSummary || [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
-      {/* HEADER */}
+      {/* HEADER SECTION */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
             <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-amber-600">
-              OPERATIONS &amp; TEA MANAGEMENT
+              OPERATIONS &amp; TEA LOGISTICS
             </span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-              SHEET 3 + POINT 9
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              100% IN LITERS • ZERO CUPS
             </span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
             <Coffee className="w-7 h-7 text-amber-500" />
-            <span>Tea Logistics &amp; Distribution</span>
+            <span>Tea Logistics &amp; Wastage Management</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor shop floor tea delivery kettles in Liters, returns &amp; wastage (Sheet 3), and department cup tallies (Point 9).
+            Monitor shop floor kettle distribution in Liters, calculate automated returns and wastage, and track monthly day-wise trends.
           </p>
         </div>
 
-        {/* Date Selector & Action Buttons */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-500 text-[11px] font-medium">Date:</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none"
-            />
-          </div>
-
-          {activeTab === "CUPS" && (
-            <Button
-              variant="default"
-              size="default"
-              onClick={() => setModalOpen(true)}
-            >
-              <Plus className="w-4 h-4 text-amber-300" />
-              <span>+ Log Tea Count</span>
-            </Button>
+        {/* Action Controls & Date/Month Selectors */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {activeTab === "DAILY" ? (
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <span className="text-slate-500 text-[11px] font-medium">Day:</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none"
+              />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
+              <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
+              <span className="text-slate-500 text-[11px] font-medium">Month:</span>
+              <input
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none"
+              />
+            </div>
           )}
+
+          <Button
+            variant="default"
+            size="default"
+            onClick={() => setDispatchModalOpen(true)}
+            className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
+          >
+            <Plus className="w-4 h-4 text-white" />
+            <span>+ Dispatch Tea (Liters)</span>
+          </Button>
 
           <Button
             variant="outline"
             size="default"
             onClick={handleExportCSV}
+            className="border-slate-200 hover:bg-slate-50 shadow-2xs"
           >
             <FileDown className="w-4 h-4 text-emerald-600" />
             <span>Export CSV</span>
@@ -266,166 +362,175 @@ export default function TeaCountPage() {
           <Button
             variant="outline"
             size="icon"
-            onClick={() => {
-              fetchTeaCounts();
-              fetchLitersData();
-            }}
-            disabled={loading || loadingLiters}
-            title="Refresh"
-            className="h-9 w-9"
+            onClick={() => (activeTab === "DAILY" ? fetchDailyData() : fetchMonthlyData())}
+            disabled={loading}
+            title="Refresh Data"
+            className="h-9 w-9 border-slate-200"
           >
-            <RefreshCw
-              className={`w-4 h-4 ${
-                loading || loadingLiters ? "animate-spin text-indigo-600" : ""
-              }`}
-            />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
           </Button>
         </div>
       </div>
 
-      {/* VIEW SELECTOR TABS */}
+      {/* VIEW TABS: DAILY DISPATCHES VS MONTHLY WASTAGE */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
-          onClick={() => setActiveTab("LITERS")}
+          onClick={() => setActiveTab("DAILY")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-            activeTab === "LITERS"
+            activeTab === "DAILY"
               ? "bg-amber-600 text-white shadow-xs"
               : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
           }`}
         >
           <Radio className="w-3.5 h-3.5" />
-          <span>Shop Floor Liters &amp; Wastage Log (Tea Operator - Sheet 3)</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-            {litersData?.records?.length || 0}
+          <span>Daily Dispatches &amp; Wastage ({date})</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "DAILY" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}>
+            {dailyLogs.length} logs
           </span>
         </button>
 
         <button
-          onClick={() => setActiveTab("CUPS")}
+          onClick={() => setActiveTab("MONTHLY")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-            activeTab === "CUPS"
+            activeTab === "MONTHLY"
               ? "bg-indigo-600 text-white shadow-xs"
               : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
           }`}
         >
-          <Coffee className="w-3.5 h-3.5" />
-          <span>Department Cups Distribution (Point 9 Master)</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-700">
-            {data?.records?.length || 0}
+          <BarChart3 className="w-3.5 h-3.5" />
+          <span>Monthly Wastage Analytics &amp; Day-wise Breakdown</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "MONTHLY" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}>
+            {month}
           </span>
         </button>
       </div>
 
-      {/* TAB 1: LITERS & WASTAGE LOG (SHEET 3) */}
-      {activeTab === "LITERS" && (
+      {/* ============================================================== */}
+      {/* TAB 1: DAILY DISPATCHES & WASTAGE                              */}
+      {/* ============================================================== */}
+      {activeTab === "DAILY" && (
         <div className="space-y-6">
-          {/* Liters KPI Overview Strip */}
+          {/* Daily KPI Metric Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="p-4 space-y-1 bg-white border-slate-200">
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
                 Total Delivered Tea
               </span>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold text-indigo-600 font-mono">
-                  {litersSummary.totalDeliveredLiters}
+                  {dailySummary.totalDeliveredLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">Liters</span>
               </div>
-              <p className="text-[11px] text-slate-400">Total tea dispatched to shop floors</p>
+              <p className="text-[11px] text-slate-400">Shop floor kettle dispatches</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200">
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
                 Net Consumed Tea
               </span>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold text-emerald-600 font-mono">
-                  {litersSummary.totalConsumedLiters}
+                  {dailySummary.totalConsumedLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">Liters</span>
               </div>
               <p className="text-[11px] text-slate-400">Delivered minus returned</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200">
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
               <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">
                 Returned Tea
               </span>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold text-amber-600 font-mono">
-                  {litersSummary.totalReturnedLiters}
+                  {dailySummary.totalReturnedLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">Liters</span>
               </div>
               <p className="text-[11px] text-slate-400">Brought back from kettles</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200">
-              <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">
-                Total Dept. Wastage
-              </span>
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">
+                  Total Dept. Wastage
+                </span>
+                <Badge variant={dailySummary.wastePercentage > 20 ? "destructive" : "secondary"} className="text-[10px] font-mono">
+                  {dailySummary.wastePercentage}% Waste
+                </Badge>
+              </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold text-rose-600 font-mono">
-                  {litersSummary.totalWasteLiters}
+                  {dailySummary.totalWasteLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">Liters</span>
               </div>
-              <p className="text-[11px] text-slate-400">Automatic: Wastage = Return Count</p>
+              <p className="text-[11px] text-slate-400">Automatic: Wastage = Returned</p>
             </Card>
           </div>
 
-          {/* Department Wastage Chart / Progress */}
-          {litersData?.deptBreakdown && litersData.deptBreakdown.length > 0 && (
-            <Card className="p-6 bg-white border-slate-200">
-              <h3 className="font-bold text-slate-900 text-sm mb-4">
-                Department-wise Delivery vs. Wastage (Liters)
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {litersData.deptBreakdown.map((dept, idx) => {
-                  const wastePct =
-                    dept.deliveredLiters > 0
-                      ? Math.round((dept.wasteLiters / dept.deliveredLiters) * 100)
-                      : 0;
+          {/* Department-wise Breakdown Cards (Progress bars) */}
+          {deptSummaryList.length > 0 && (
+            <Card className="p-5 bg-white border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-indigo-600" />
+                  <h3 className="font-bold text-slate-900 text-sm">
+                    Department-wise Delivery vs. Wastage (Liters)
+                  </h3>
+                </div>
+                <span className="text-[11px] text-slate-500 font-mono">
+                  {deptSummaryList.length} Departments Served
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {deptSummaryList.map((dept, idx) => {
+                  const delivered = dept.deliveredLiters || 0;
+                  const consumed = dept.consumedLiters || 0;
+                  const waste = dept.wasteLiters || 0;
+                  const wastePct = dept.wastePct || 0;
 
                   return (
                     <div
                       key={idx}
-                      className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
+                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 text-xs truncate">
                           {dept.departmentName}
                         </span>
-                        <span className="text-xs font-mono font-bold text-indigo-700">
-                          {dept.deliveredLiters} L
-                        </span>
+                        <Badge
+                          variant={wastePct > 20 ? "destructive" : "secondary"}
+                          className="text-[10px] font-mono font-bold"
+                        >
+                          {delivered} L
+                        </Badge>
                       </div>
+
+                      {/* Visual progress bar: Consumed (emerald) vs Waste (rose) */}
                       <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
                         <div
                           className="bg-emerald-500 h-full"
                           style={{
-                            width: `${
-                              dept.deliveredLiters > 0
-                                ? Math.round(
-                                    (dept.consumedLiters / dept.deliveredLiters) * 100
-                                  )
-                                : 100
-                            }%`,
+                            width: `${delivered > 0 ? Math.round((consumed / delivered) * 100) : 100}%`,
                           }}
-                          title="Consumed"
+                          title={`Consumed: ${consumed}L`}
                         />
                         <div
                           className="bg-rose-500 h-full"
                           style={{ width: `${wastePct}%` }}
-                          title="Wastage"
+                          title={`Wastage: ${waste}L`}
                         />
                       </div>
+
                       <div className="flex items-center justify-between text-[11px] pt-1">
                         <span className="text-emerald-700 font-medium">
-                          Used: {dept.consumedLiters} L
+                          Used: <strong>{consumed} L</strong>
                         </span>
                         <span className="text-rose-600 font-semibold">
-                          Waste: {dept.wasteLiters} L ({wastePct}%)
+                          Waste: <strong>{waste} L</strong> ({wastePct}%)
                         </span>
                       </div>
                     </div>
@@ -435,14 +540,21 @@ export default function TeaCountPage() {
             </Card>
           )}
 
-          {/* Table: Shop Floor Liters Dispatch Log */}
-          <Card className="overflow-hidden bg-white border-slate-200">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h3 className="font-bold text-slate-900 text-sm">
-                Shop Floor Delivery &amp; Return Logs ({date})
-              </h3>
-              <Link href="/operator/tea-delivery" className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1">
-                Open Tea Operator Terminal →
+          {/* Shop Floor Liters Dispatch Log Table */}
+          <Card className="overflow-hidden bg-white border-slate-200 shadow-2xs">
+            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+              <div className="flex items-center gap-2">
+                <Coffee className="w-4 h-4 text-amber-600" />
+                <h3 className="font-bold text-slate-900 text-sm">
+                  Shop Floor Delivery &amp; Return Logs ({date})
+                </h3>
+              </div>
+              <Link
+                href="/operator/tea-delivery"
+                className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1"
+              >
+                <span>Open Tea Operator Terminal</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
@@ -450,80 +562,286 @@ export default function TeaCountPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Department</TableHead>
-                  <TableHead>Shift</TableHead>
+                  <TableHead>Shift &amp; Session</TableHead>
                   <TableHead>Delivered (L)</TableHead>
                   <TableHead>Live Photo Proof</TableHead>
                   <TableHead>Returned (L)</TableHead>
-                  <TableHead>Total Consumed (L)</TableHead>
+                  <TableHead>Net Consumed (L)</TableHead>
                   <TableHead>Dept. Wastage (L)</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loadingLiters ? (
+                {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-8 text-center text-slate-400">
+                    <TableCell colSpan={9} className="py-12 text-center text-slate-400">
                       <Spinner className="mx-auto" />
-                      <span className="text-xs mt-2 block">Loading liters logistics...</span>
+                      <span className="text-xs mt-2 block">Loading daily tea logistics...</span>
                     </TableCell>
                   </TableRow>
-                ) : !litersData?.records || litersData.records.length === 0 ? (
+                ) : dailyLogs.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-8 text-center text-slate-400 text-xs">
-                      No tea liters log recorded for this date. Log entries via Tea Operator Terminal.
+                    <TableCell colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                      <Coffee className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      <span className="font-semibold text-slate-700 block">No tea liters log recorded for {date}</span>
+                      <span className="text-[11px] text-slate-400 mt-1 block">
+                        Log dispatches via Tea Operator Terminal or click &quot;+ Dispatch Tea (Liters)&quot; above.
+                      </span>
                     </TableCell>
                   </TableRow>
                 ) : (
-                  litersData.records.map((r) => (
-                    <TableRow key={r._id}>
-                      <TableCell className="font-semibold text-slate-900">
-                        {r.departmentName}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {r.shift}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-bold text-indigo-600 font-mono">
-                        {r.deliveredLiters} L
-                      </TableCell>
-                      <TableCell>
-                        {r.deliveryPhoto ? (
-                          <a
-                            href={r.deliveryPhoto}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline font-medium"
+                  dailyLogs.map((r) => {
+                    const isCompleted = r.status === "COMPLETED";
+                    return (
+                      <TableRow key={r._id} className="hover:bg-slate-50/80 transition-colors">
+                        <TableCell className="font-semibold text-slate-900">
+                          <div className="flex items-center gap-2">
+                            <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                            <span>{r.departmentName}</span>
+                          </div>
+                        </TableCell>
+
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="font-mono text-[11px]">
+                              {r.shift}
+                            </Badge>
+                            <span className="text-[10px] text-slate-400 font-medium uppercase">
+                              {r.session}
+                            </span>
+                          </div>
+                        </TableCell>
+
+                        <TableCell className="font-bold text-indigo-700 font-mono">
+                          {r.deliveredLiters} L
+                        </TableCell>
+
+                        <TableCell>
+                          {r.deliveryPhoto ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhoto(r.deliveryPhoto)}
+                              className="inline-flex items-center gap-1.5 text-xs text-indigo-600 font-semibold hover:underline cursor-pointer"
+                            >
+                              <img
+                                src={r.deliveryPhoto}
+                                alt="Proof"
+                                className="w-7 h-7 rounded-md object-cover border border-slate-200"
+                              />
+                              <span className="text-[11px]">View Proof</span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 text-xs">No photo</span>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="font-mono font-medium text-slate-700">
+                          {r.returnedLiters !== null && r.returnedLiters !== undefined
+                            ? `${r.returnedLiters} L`
+                            : "Pending"}
+                        </TableCell>
+
+                        <TableCell className="font-bold text-emerald-600 font-mono">
+                          {r.consumedLiters !== null && r.consumedLiters !== undefined
+                            ? `${r.consumedLiters} L`
+                            : "-"}
+                        </TableCell>
+
+                        <TableCell className="font-bold text-rose-600 font-mono">
+                          {r.wasteLiters !== null && r.wasteLiters !== undefined
+                            ? `${r.wasteLiters} L`
+                            : "-"}
+                        </TableCell>
+
+                        <TableCell>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                              isCompleted
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
                           >
-                            <ExternalLink className="w-3 h-3" />
-                            View Photo
-                          </a>
-                        ) : (
-                          <span className="text-slate-400 text-xs">No photo</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono font-medium text-slate-700">
-                        {r.returnedLiters !== null && r.returnedLiters !== undefined
-                          ? `${r.returnedLiters} L`
-                          : "Pending"}
-                      </TableCell>
-                      <TableCell className="font-bold text-emerald-600 font-mono">
-                        {r.consumedLiters !== null && r.consumedLiters !== undefined
-                          ? `${r.consumedLiters} L`
-                          : "-"}
-                      </TableCell>
-                      <TableCell className="font-bold text-rose-600 font-mono">
-                        {r.wasteLiters !== null && r.wasteLiters !== undefined
-                          ? `${r.wasteLiters} L`
-                          : "-"}
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isCompleted ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                              }`}
+                            />
+                            {isCompleted ? "Reconciled" : "Dispatched"}
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <button
+                            onClick={() => handleDeleteLog(r._id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            title="Remove log"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 2: MONTHLY WASTAGE ANALYTICS & DAY-WISE BREAKDOWN          */}
+      {/* ============================================================== */}
+      {activeTab === "MONTHLY" && (
+        <div className="space-y-6">
+          {/* Monthly KPI Metric Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
+                Total Monthly Dispatched
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-indigo-600 font-mono">
+                  {monthlySummary.totalDeliveredLiters}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">Liters</span>
+              </div>
+              <p className="text-[11px] text-slate-400">Total tea sent to floors in {month}</p>
+            </Card>
+
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
+                Total Monthly Consumed
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-emerald-600 font-mono">
+                  {monthlySummary.totalConsumedLiters}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">Liters</span>
+              </div>
+              <p className="text-[11px] text-slate-400">Net consumed by workforce</p>
+            </Card>
+
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
+              <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">
+                Total Monthly Wastage
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-rose-600 font-mono">
+                  {monthlySummary.totalWasteLiters}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">Liters Waste</span>
+              </div>
+              <p className="text-[11px] text-slate-400">Surplus returned from kettles</p>
+            </Card>
+
+            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
+              <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">
+                Overall Wastage Rate
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-amber-600 font-mono">
+                  {monthlySummary.wastePercentage}%
+                </span>
+                <span className="text-xs text-slate-500 font-medium">Wastage %</span>
+              </div>
+              <p className="text-[11px] text-slate-400">Benchmark target: Below 15%</p>
+            </Card>
+          </div>
+
+          {/* DAY-WISE WASTAGE LEDGER TABLE */}
+          <Card className="overflow-hidden bg-white border-slate-200 shadow-2xs">
+            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-indigo-600" />
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">
+                    Day-by-Day (Day-wise) Wastage Ledger ({month})
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Comprehensive daily log of dispatched tea, returns, and net wastage.
+                  </p>
+                </div>
+              </div>
+              <Badge variant="outline" className="font-mono text-xs">
+                {monthlyDays.length} Active Days
+              </Badge>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Dispatches</TableHead>
+                  <TableHead>Delivered (L)</TableHead>
+                  <TableHead>Returned (L)</TableHead>
+                  <TableHead>Consumed (L)</TableHead>
+                  <TableHead>Wastage (L)</TableHead>
+                  <TableHead>Wastage Rate</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-12 text-center text-slate-400">
+                      <Spinner className="mx-auto" />
+                      <span className="text-xs mt-2 block">Calculating monthly day-wise breakdown...</span>
+                    </TableCell>
+                  </TableRow>
+                ) : monthlyDays.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                      No tea logs found for month {month}.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  monthlyDays.map((d) => (
+                    <TableRow key={d.date} className="hover:bg-slate-50/80 transition-colors">
+                      <TableCell className="font-semibold text-slate-900 font-mono">
+                        {d.date}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={r.status === "RETURNED" ? "success" : "indigo"}
-                          className="text-[10px]"
-                        >
-                          {r.status === "RETURNED" ? "Returned & Verified" : "In Transit / Kept"}
+                        <Badge variant="secondary" className="font-mono text-xs">
+                          {d.dispatches} dispatches
                         </Badge>
+                      </TableCell>
+                      <TableCell className="font-bold text-indigo-700 font-mono">
+                        {d.deliveredLiters} L
+                      </TableCell>
+                      <TableCell className="font-mono text-amber-600 font-medium">
+                        {d.returnedLiters} L
+                      </TableCell>
+                      <TableCell className="font-mono font-bold text-emerald-600">
+                        {d.consumedLiters} L
+                      </TableCell>
+                      <TableCell className="font-mono font-bold text-rose-600">
+                        {d.wasteLiters} L
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
+                            d.wastePct > 25
+                              ? "bg-rose-100 text-rose-800"
+                              : d.wastePct > 15
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {d.wastePct}%
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <button
+                          onClick={() => {
+                            setDate(d.date);
+                            setActiveTab("DAILY");
+                          }}
+                          className="text-xs text-indigo-600 hover:underline font-semibold"
+                        >
+                          View Logs →
+                        </button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -531,321 +849,239 @@ export default function TeaCountPage() {
               </TableBody>
             </Table>
           </Card>
-        </div>
-      )}
 
-      {/* TAB 2: CUPS DISTRIBUTION (POINT 9) */}
-      {activeTab === "CUPS" && (
-        <div className="space-y-6">
-          {/* TOP TOTAL BANNER */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="p-5 space-y-1 bg-white border-slate-200">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Total Tea Served ({date})
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-indigo-600 font-mono">{totalCups}</span>
-                <span className="text-xs text-slate-500">Cups Total</span>
-              </div>
-            </Card>
-
-            <Card className="p-5 space-y-1 bg-white border-slate-200">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Highest Consuming Dept
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-xl font-bold text-slate-900 truncate">
-                  {Object.keys(deptTotals)[0] || "None"}
-                </span>
-                <span className="text-xs text-emerald-600 font-mono font-bold">
-                  ({Object.values(deptTotals)[0] || 0} cups)
-                </span>
-              </div>
-            </Card>
-
-            <Card className="p-5 space-y-1 bg-white border-slate-200">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Departments Served
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-slate-900 font-mono">
-                  {Object.keys(deptTotals).length}
-                </span>
-                <span className="text-xs text-slate-500">Lines Active</span>
-              </div>
-            </Card>
-          </div>
-
-          {/* DEPARTMENT-WISE CARDS SUMMARY */}
-          <Card className="p-6 space-y-4 bg-white border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Department-wise Breakdown ({date})</h3>
-              </div>
-              <span className="text-xs text-slate-500 font-mono">
-                {Object.keys(deptTotals).length} Departments
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {Object.entries(deptTotals).map(([deptName, cups], idx) => {
-                const max = Math.max(...Object.values(deptTotals), 1);
-                const pct = Math.round((cups / max) * 100);
-
-                return (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 hover:border-slate-300 transition"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900 text-xs truncate">{deptName}</span>
-                      <span className="font-mono font-extrabold text-indigo-600 text-sm">{cups} cups</span>
-                    </div>
-                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                      <div
-                        className="bg-indigo-600 h-full rounded-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
-                      <span>Factory Bay Line</span>
-                      <span className="text-emerald-600 font-semibold">✓ Logged &amp; Delivered</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          {/* DETAILED LOGS TABLE */}
-          <Card className="overflow-hidden bg-white border-slate-200">
-            <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">Individual Tea Log Entries ({date})</h3>
-                <span className="text-xs text-slate-500">
-                  Showing{" "}
-                  {(data?.records || []).filter((r) => {
-                    if (!search.trim()) return true;
-                    const q = search.toLowerCase();
-                    return (
-                      r.departmentName?.toLowerCase().includes(q) ||
-                      r.notes?.toLowerCase().includes(q) ||
-                      r.session?.toLowerCase().includes(q)
-                    );
-                  }).length}{" "}
-                  of {data?.records?.length || 0} entries
+          {/* Department Monthly Wastage Ranking Table */}
+          {monthlyDeptSummary.length > 0 && (
+            <Card className="p-5 bg-white border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-indigo-600" />
+                  <h3 className="font-bold text-slate-900 text-sm">
+                    Department Monthly Wastage Ranking ({month})
+                  </h3>
+                </div>
+                <span className="text-[11px] text-slate-500 font-mono">
+                  Sorted by Highest Delivery Volume
                 </span>
               </div>
 
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter by dept or notes..."
-                  className="pl-9 pr-8 py-1 text-xs h-8 bg-white"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Session</TableHead>
-                  <TableHead>Cups Count</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Logged By</TableHead>
-                  <TableHead>Notes</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="py-8 text-center text-slate-400">
-                      <div className="flex items-center justify-center gap-2">
-                        <Spinner size="sm" />
-                        <span>Loading tea counts...</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : !data?.records || data.records.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="py-8 text-center text-slate-400">
-                      No tea count logged for this date. Click &quot;+ Log Tea Count&quot; above to add.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  (data.records || [])
-                    .filter((r) => {
-                      if (!search.trim()) return true;
-                      const q = search.toLowerCase();
-                      return (
-                        r.departmentName?.toLowerCase().includes(q) ||
-                        r.notes?.toLowerCase().includes(q) ||
-                        r.session?.toLowerCase().includes(q)
-                      );
-                    })
-                    .map((r) => (
-                      <TableRow key={r._id}>
-                        <TableCell className="font-semibold text-slate-900 flex items-center gap-2">
-                          <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                          {r.departmentName}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Department Name</TableHead>
+                      <TableHead>Total Dispatches</TableHead>
+                      <TableHead>Delivered (L)</TableHead>
+                      <TableHead>Consumed (L)</TableHead>
+                      <TableHead>Wastage (L)</TableHead>
+                      <TableHead className="text-right">Monthly Wastage Rate</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {monthlyDeptSummary.map((dept, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell className="font-bold text-slate-900">
+                          {dept.departmentName}
                         </TableCell>
-                        <TableCell>
-                          <Badge variant="indigo" className="font-mono">
-                            {r.session}
-                          </Badge>
+                        <TableCell className="font-mono text-slate-600">
+                          {dept.records} batches
                         </TableCell>
-                        <TableCell className="font-mono font-extrabold text-indigo-600 text-sm">
-                          {r.count}
+                        <TableCell className="font-mono font-bold text-indigo-700">
+                          {dept.deliveredLiters} L
                         </TableCell>
-                        <TableCell>
-                          <Badge variant="success" className="gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            {r.deliveryStatus}
-                          </Badge>
+                        <TableCell className="font-mono font-bold text-emerald-600">
+                          {dept.consumedLiters} L
                         </TableCell>
-                        <TableCell className="text-slate-600">{r.loggedBy || "Canteen Staff"}</TableCell>
-                        <TableCell className="text-slate-500 truncate max-w-xs">{r.notes || "-"}</TableCell>
+                        <TableCell className="font-mono font-bold text-rose-600">
+                          {dept.wasteLiters} L
+                        </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(r._id)}
-                            title="Delete"
-                            className="h-8 w-8 text-slate-400 hover:text-rose-600"
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
+                              dept.wastePct > 20
+                                ? "bg-rose-100 text-rose-800"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                            {dept.wastePct}%
+                          </span>
                         </TableCell>
                       </TableRow>
-                    ))
-                )}
-              </TableBody>
-            </Table>
-          </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* Shadcn Dialog: Log Tea Modal (Cups) */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent onClose={() => setModalOpen(false)}>
+      {/* ============================================================== */}
+      {/* MODAL: DIRECT DISPATCH TEA (IN LITERS)                         */}
+      {/* ============================================================== */}
+      <Dialog open={dispatchModalOpen} onOpenChange={setDispatchModalOpen}>
+        <DialogContent className="max-w-md bg-white">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Coffee className="w-4 h-4 text-indigo-600" />
-              <span>Log Department Tea Count</span>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Coffee className="w-5 h-5 text-amber-600" />
+              <span>Direct Tea Dispatch (Liters)</span>
             </DialogTitle>
+            <p className="text-xs text-slate-500">
+              Dispatch tea directly to shop floor department in Liters with photo proof.
+            </p>
           </DialogHeader>
 
-          <form onSubmit={handleSaveTeaCount} className="space-y-4 text-xs">
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Factory Department
-              </label>
+          <form onSubmit={handleDispatchSubmit} className="space-y-4 text-xs">
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">Target Department</label>
               <select
-                value={selectedDeptId}
-                onChange={(e) => setSelectedDeptId(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                value={dispatchForm.departmentId}
+                onChange={(e) =>
+                  setDispatchForm((p) => ({ ...p, departmentId: e.target.value }))
+                }
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 font-medium"
                 required
               >
-                {data?.departments?.map((dept) => (
-                  <option key={dept._id} value={dept._id}>
-                    {dept.name} ({dept.code})
+                {departments.map((d) => (
+                  <option key={d._id} value={d._id}>
+                    {d.name} {d.plantLocation ? `(${d.plantLocation})` : ""}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Date
-                </label>
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                  className="font-mono"
-                />
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Shift</label>
+                <select
+                  value={dispatchForm.shift}
+                  onChange={(e) => setDispatchForm((p) => ({ ...p, shift: e.target.value }))}
+                  className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                >
+                  <option value="SHIFT_1">Shift 1 (06:00 - 14:00)</option>
+                  <option value="GENERAL">General Shift (08:30 - 17:00)</option>
+                  <option value="SHIFT_2">Shift 2 (14:00 - 22:00)</option>
+                </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                  Session
-                </label>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Session</label>
                 <select
-                  value={session}
-                  onChange={(e) => setSession(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
+                  value={dispatchForm.session}
+                  onChange={(e) => setDispatchForm((p) => ({ ...p, session: e.target.value }))}
+                  className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 >
-                  <option value="MORNING">Morning Tea</option>
-                  <option value="EVENING">Evening Tea</option>
-                  <option value="NIGHT">Night Shift</option>
-                  <option value="SPECIAL">Special Batch</option>
+                  <option value="MORNING">Morning (1st Tea)</option>
+                  <option value="EVENING">Evening (2nd Tea)</option>
+                  <option value="NIGHT">Night Tea</option>
                 </select>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Number of Tea Cups
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">
+                Delivered Quantity (in Liters)
               </label>
               <Input
                 type="number"
-                min="0"
-                value={count}
-                onChange={(e) => setCount(e.target.value)}
+                min="1"
+                step="0.5"
+                value={dispatchForm.deliveredLiters}
+                onChange={(e) =>
+                  setDispatchForm((p) => ({ ...p, deliveredLiters: e.target.value }))
+                }
+                className="font-mono text-sm font-bold text-indigo-700"
                 required
-                placeholder="e.g. 150"
-                className="font-mono"
               />
+              <span className="text-[10px] text-slate-400 mt-0.5 block">
+                Standard kettle capacity: 20L - 25L
+              </span>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                Remarks / Notes (Optional)
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">
+                Delivery Photo Proof (Optional)
               </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100"
+                />
+              </div>
+              {dispatchForm.deliveryPhoto && (
+                <div className="mt-2 flex items-center gap-2">
+                  <img
+                    src={dispatchForm.deliveryPhoto}
+                    alt="Upload Preview"
+                    className="w-12 h-12 rounded object-cover border"
+                  />
+                  <span className="text-[11px] text-emerald-600 font-semibold">
+                    ✓ Photo attached
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">Dispatch Notes</label>
               <Input
                 type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Line 2 extra tea requested"
+                placeholder="e.g. Dispatched 20L kettle to Bay 3 supervisor"
+                value={dispatchForm.notes}
+                onChange={(e) => setDispatchForm((p) => ({ ...p, notes: e.target.value }))}
               />
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="pt-2">
               <Button
                 type="button"
-                variant="ghost"
-                onClick={() => setModalOpen(false)}
+                variant="outline"
+                onClick={() => setDispatchModalOpen(false)}
+                disabled={submittingDispatch}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                variant="default"
-                disabled={submitting}
+                disabled={submittingDispatch}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
               >
-                {submitting ? "Saving..." : "Save Record"}
+                {submittingDispatch ? "Dispatching..." : "Confirm Tea Dispatch"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* ============================================================== */}
+      {/* MODAL: PHOTO PROOF PREVIEW                                     */}
+      {/* ============================================================== */}
+      {previewPhoto && (
+        <Dialog open={Boolean(previewPhoto)} onOpenChange={() => setPreviewPhoto(null)}>
+          <DialogContent className="max-w-xl bg-white p-4">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Camera className="w-4 h-4 text-indigo-600" />
+                <span>Tea Kettle Delivery Evidence Photo</span>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-2 overflow-hidden rounded-xl border border-slate-200">
+              <img
+                src={previewPhoto}
+                alt="Delivery Proof"
+                className="w-full h-auto max-h-[70vh] object-contain"
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setPreviewPhoto(null)}>
+                Close Preview
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -277,6 +277,18 @@ async function runQATestMatrix() {
   assert(teaGetData.summary?.totalDeliveredLiters === 25, `Delivered liters verified: 25 L`);
   assert(teaGetData.summary?.totalConsumedLiters === 19, `Net consumed calculated (25 - 6 = 19 L): ${teaGetData.summary?.totalConsumedLiters} L`);
 
+  // 5B. Monthly Day-wise Tea Wastage Query
+  const currentMonth = today.slice(0, 7);
+  const monthlyRes = await fetch(`${BASE_URL}/api/tea-delivery?month=${currentMonth}`, {
+    headers: { Cookie: `bajaj_token=${sessions["admin@bajaj.com"]}` },
+  });
+  const monthlyData = await monthlyRes.json();
+  assert(monthlyRes.ok && monthlyData.success, "Admin retrieved monthly tea wastage analytics");
+  assert(Array.isArray(monthlyData.dailyBreakdown), "Monthly day-wise ledger is an array");
+  assert(monthlyData.dailyBreakdown.length > 0, "Monthly day-wise ledger contains today's record");
+  assert(monthlyData.dailyBreakdown[0].wasteLiters === 6, "Day-wise wastage calculated correctly (6 L)");
+  assert(monthlyData.summary?.wastePercentage === 24, "Monthly wastage percentage calculated (6/25 = 24%)");
+
   // 6. OT Supervisor: Overtime Attendance Workflow
   console.log("\n--- PHASE 6: OT SUPERVISOR - DEPARTMENT OVERTIME ROSTER ---");
   const otEngineToken = sessions["ot.engine@bajaj.com"];

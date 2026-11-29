@@ -74,6 +74,19 @@ export async function GET(req) {
       totalWasteLiters: teaDeliveryLogs.reduce((acc, r) => acc + (r.wasteLiters || 0), 0),
     };
 
+    // Group Tea Liters by Department
+    const teaLitersByDepartment = {};
+    teaDeliveryLogs.forEach((tl) => {
+      const dName = tl.departmentName || "Other";
+      if (!teaLitersByDepartment[dName]) {
+        teaLitersByDepartment[dName] = { delivered: 0, returned: 0, consumed: 0, waste: 0 };
+      }
+      teaLitersByDepartment[dName].delivered += tl.deliveredLiters || 0;
+      teaLitersByDepartment[dName].returned += tl.returnedLiters || 0;
+      teaLitersByDepartment[dName].consumed += tl.consumedLiters || 0;
+      teaLitersByDepartment[dName].waste += tl.wasteLiters || 0;
+    });
+
     // 5. Canteen Counter & Plates Audit (Sheets 1 & 2)
     const counterFilter = reportType === "monthly" ? { date: { $regex: `^${month}` } } : { date };
     const counterLogs = await CounterLog.find(counterFilter).sort({ date: -1, shift: 1 }).lean();
@@ -113,6 +126,7 @@ export async function GET(req) {
         ...overtimeSummary,
       },
       teaByDepartment: teaByDept,
+      teaLitersByDepartment,
       teaRecords,
       submissions,
       checksheets,

@@ -4,19 +4,30 @@ import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import Department from "@/models/Department";
 import Notification from "@/models/Notification";
 
-
 export async function GET(req) {
   try {
     await connectDB();
     const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const month = searchParams.get("month"); // e.g. "2026-11"
+    const date = searchParams.get("date");   // e.g. "2026-11-29"
     const shift = searchParams.get("shift");
 
-    const filter = { date };
+    let filter = {};
+    const isMonthly = Boolean(month && !date);
+
+    if (isMonthly) {
+      filter.date = { $regex: `^${month}` };
+    } else {
+      filter.date = date || new Date().toISOString().split("T")[0];
+    }
+
     if (shift) filter.shift = shift;
 
     const [logs, departments] = await Promise.all([
-      TeaDeliveryLog.find(filter).populate("department", "name code plantLocation").sort({ createdAt: -1 }).lean(),
+      TeaDeliveryLog.find(filter)
+        .populate("department", "name code plantLocation")
+        .sort({ date: -1, createdAt: -1 })
+        .lean(),
       Department.find({ isActive: true }).select("name code plantLocation").lean(),
     ]);
 
@@ -27,42 +38,106 @@ export async function GET(req) {
     let totalWasteLiters = 0;
 
     const deptBreakdown = {};
+    const dayMap = {};
 
     logs.forEach((log) => {
-      totalDeliveredLiters += log.deliveredLiters || 0;
-      totalReturnedLiters += log.returnedLiters || 0;
-      totalConsumedLiters += log.consumedLiters || 0;
-      totalWasteLiters += log.wasteLiters || 0;
+      const delivered = log.deliveredLiters || 0;
+      const returned = log.returnedLiters || 0;
+      const consumed = log.consumedLiters || 0;
+      const waste = log.wasteLiters || 0;
+
+      totalDeliveredLiters += delivered;
+      totalReturnedLiters += returned;
+      totalConsumedLiters += consumed;
+      totalWasteLiters += waste;
 
       const dName = log.departmentName || log.department?.name || "Other";
       if (!deptBreakdown[dName]) {
         deptBreakdown[dName] = {
+          departmentName: dName,
           delivered: 0,
+          deliveredLiters: 0,
           returned: 0,
+          returnedLiters: 0,
           consumed: 0,
+          consumedLiters: 0,
           waste: 0,
+          wasteLiters: 0,
           records: 0,
         };
       }
-      deptBreakdown[dName].delivered += log.deliveredLiters || 0;
-      deptBreakdown[dName].returned += log.returnedLiters || 0;
-      deptBreakdown[dName].consumed += log.consumedLiters || 0;
-      deptBreakdown[dName].waste += log.wasteLiters || 0;
+      deptBreakdown[dName].delivered += delivered;
+      deptBreakdown[dName].deliveredLiters += delivered;
+      deptBreakdown[dName].returned += returned;
+      deptBreakdown[dName].returnedLiters += returned;
+      deptBreakdown[dName].consumed += consumed;
+      deptBreakdown[dName].consumedLiters += consumed;
+      deptBreakdown[dName].waste += waste;
+      deptBreakdown[dName].wasteLiters += waste;
       deptBreakdown[dName].records += 1;
+
+      // Group day-wise for monthly ledger
+      const logDay = log.date;
+      if (!dayMap[logDay]) {
+        dayMap[logDay] = {
+          date: logDay,
+          deliveredLiters: 0,
+          returnedLiters: 0,
+          consumedLiters: 0,
+          wasteLiters: 0,
+          dispatches: 0,
+        };
+      }
+      dayMap[logDay].deliveredLiters += delivered;
+      dayMap[logDay].returnedLiters += returned;
+      dayMap[logDay].consumedLiters += consumed;
+      dayMap[logDay].wasteLiters += waste;
+      dayMap[logDay].dispatches += 1;
     });
+
+    const wastePercentage =
+      totalDeliveredLiters > 0
+        ? Math.round((totalWasteLiters / totalDeliveredLiters) * 100)
+        : 0;
+
+    // Convert deptBreakdown to sorted array
+    const deptSummary = Object.values(deptBreakdown).map((dept) => ({
+      ...dept,
+      wastePct:
+        dept.deliveredLiters > 0
+          ? Math.round((dept.wasteLiters / dept.deliveredLiters) * 100)
+          : 0,
+    })).sort((a, b) => b.deliveredLiters - a.deliveredLiters);
+
+    // Convert dayMap to sorted day-wise array (sorted by date descending)
+    const dailyBreakdown = Object.values(dayMap).map((d) => ({
+      ...d,
+      wastePct:
+        d.deliveredLiters > 0
+          ? Math.round((d.wasteLiters / d.deliveredLiters) * 100)
+          : 0,
+    })).sort((a, b) => b.date.localeCompare(a.date));
 
     return NextResponse.json({
       success: true,
-      date,
+      period: isMonthly ? month : (date || new Date().toISOString().split("T")[0]),
+      isMonthly,
+      date: isMonthly ? null : (date || new Date().toISOString().split("T")[0]),
+      month: isMonthly ? month : null,
       summary: {
         totalDeliveredLiters,
         totalReturnedLiters,
         totalConsumedLiters,
         totalWasteLiters,
+        wastePercentage,
+        totalDispatches: logs.length,
         totalDepartmentsServed: Object.keys(deptBreakdown).length,
       },
       deptBreakdown,
+      deptSummary,
+      dailyBreakdown,
       logs,
+      records: logs, // Backward compatibility alias
       departments,
     });
   } catch (error) {
@@ -204,6 +279,32 @@ export async function PATCH(req) {
     });
   } catch (error) {
     console.error("PATCH /api/tea-delivery error:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// 3. Delete Tea Log (Admin utility)
+export async function DELETE(req) {
+  try {
+    await connectDB();
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json({ error: "Log ID is required" }, { status: 400 });
+    }
+
+    const deleted = await TeaDeliveryLog.findByIdAndDelete(id);
+    if (!deleted) {
+      return NextResponse.json({ error: "Log record not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Tea delivery log removed successfully",
+    });
+  } catch (error) {
+    console.error("DELETE /api/tea-delivery error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

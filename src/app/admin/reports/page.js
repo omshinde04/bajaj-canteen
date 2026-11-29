@@ -111,17 +111,8 @@ export default function ReportsAndDownloadsPage() {
     csvRows.push(["Completion Rate", `${data.summary.fillupPercentage}%`]);
     csvRows.push([]);
 
-    // 2. Department-wise Tea Count (Cups)
-    csvRows.push(["2. DEPARTMENT-WISE TEA DISTRIBUTION (CUPS)"]);
-    csvRows.push(["Department Name", "Cups Count"]);
-    Object.entries(data.teaByDepartment || {}).forEach(([dept, count]) => {
-      csvRows.push([`"${dept}"`, count]);
-    });
-    csvRows.push(["Total Tea Cups", data.summary.totalTeaCount]);
-    csvRows.push([]);
-
-    // 3. Shop Floor Tea Liters & Wastage Log (Sheet 3)
-    csvRows.push(["3. SHOP FLOOR TEA DISTRIBUTION & WASTAGE (LITERS)"]);
+    // 2. Shop Floor Tea Liters & Wastage Log (Sheet 3)
+    csvRows.push(["2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE (LITERS)"]);
     csvRows.push(["Total Delivered Liters", data.summary.totalDeliveredLiters || 0]);
     csvRows.push(["Total Returned Liters", data.summary.totalReturnedLiters || 0]);
     csvRows.push(["Net Consumed Liters", data.summary.totalConsumedLiters || 0]);
@@ -138,6 +129,7 @@ export default function ReportsAndDownloadsPage() {
         tl.wasteLiters || 0,
       ]);
     });
+    csvRows.push([]);
     csvRows.push([]);
 
     // 4. Canteen Counters & Plate Counts (Sheets 1 & 2)
@@ -362,12 +354,14 @@ export default function ReportsAndDownloadsPage() {
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
             <span className="text-[10px] uppercase font-bold text-slate-500 block">
-              Tea Cups Tallied
+              Tea Dispatched (Liters)
             </span>
             <span className="text-2xl font-extrabold text-amber-600 font-mono">
-              {data?.summary?.totalTeaCount || 0}
+              {data?.summary?.totalDeliveredLiters || 0} L
             </span>
-            <div className="text-[11px] text-slate-500 mt-0.5">Line deliveries</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              Waste: {data?.summary?.totalWasteLiters || 0} L
+            </div>
           </div>
         </div>
 

@@ -22,6 +22,7 @@ export default function AdminSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [teaDeliveredLiters, setTeaDeliveredLiters] = useState(0);
   const [user, setUser] = useState({ name: "Super Administrator", role: { name: "Super Admin", code: "SUPER_ADMIN" }, email: "admin@bajaj.com" });
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -36,6 +37,15 @@ export default function AdminSidebar() {
       } catch (e) {
         // fail silently for offline
       }
+
+      try {
+        const todayStr = new Date().toISOString().split("T")[0];
+        const teaRes = await fetch(`/api/tea-delivery?date=${todayStr}`, { cache: "no-store" });
+        const teaJson = await teaRes.json();
+        if (teaJson.success && teaJson.summary) {
+          setTeaDeliveredLiters(teaJson.summary.totalDeliveredLiters || 0);
+        }
+      } catch (e) {}
 
       try {
         const userRes = await fetch("/api/auth/me");
@@ -61,7 +71,13 @@ export default function AdminSidebar() {
   const navItems = [
     { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard, badge: "Live" },
     { label: "Checksheets", href: "/admin/checksheets", icon: FileSpreadsheet },
-    { label: "Tea Count", href: "/admin/tea-count", icon: Coffee, badge: "Dept-wise", highlight: true },
+    {
+      label: "Tea Logistics",
+      href: "/admin/tea-count",
+      icon: Coffee,
+      badge: teaDeliveredLiters > 0 ? `${teaDeliveredLiters} L` : "Liters",
+      highlight: true,
+    },
     { label: "Departments", href: "/admin/departments", icon: Building2 },
     { label: "Reports & Downloads", href: "/admin/reports", icon: FileDown },
     { label: "Report Dispatch", href: "/admin/dispatch", icon: MailCheck, badge: "Mail / WA" },
