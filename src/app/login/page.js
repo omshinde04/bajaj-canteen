@@ -347,7 +347,7 @@ function LoginForm() {
         </div>
 
         {/* Dynamic Preset Cards */}
-        <div className={`grid ${activePresetTab === "OPERATIONS" ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"} gap-2`}>
+        <div className={`grid ${activePresetTab === "OPERATIONS" ? "grid-cols-1 xs:grid-cols-2" : "grid-cols-1 xs:grid-cols-2 sm:grid-cols-3"} gap-2`}>
           {filteredPresets.map((preset, idx) => {
             const Icon = preset.icon;
             return (
@@ -356,19 +356,19 @@ function LoginForm() {
                 type="button"
                 disabled={loading || success}
                 onClick={() => handleQuickLogin(preset)}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 text-left transition-all group shadow-2xs cursor-pointer flex flex-col justify-between space-y-2"
+                className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 text-left transition-all group shadow-2xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
                 title={`Click to log in instantly as ${preset.title}`}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-transform">
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between mb-1 gap-1">
+                    <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-transform shrink-0">
                       <Icon className="w-3.5 h-3.5" />
                     </span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${preset.badgeColor}`}>
+                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border truncate ${preset.badgeColor}`}>
                       {preset.badge}
                     </span>
                   </div>
-                  <div className="text-slate-900 font-bold text-xs group-hover:text-indigo-600 transition-colors">
+                  <div className="text-slate-900 font-bold text-xs group-hover:text-indigo-600 transition-colors truncate">
                     {preset.title}
                   </div>
                   <div className="text-slate-500 text-[10px] truncate leading-tight">
@@ -378,7 +378,7 @@ function LoginForm() {
 
                 <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-indigo-600 font-bold">
                   <span>Sign In</span>
-                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>
               </button>
             );
@@ -508,7 +508,7 @@ export default function LoginPage() {
         </div>
 
         {/* RIGHT COLUMN: Ultra-Clean SaaS Login Experience */}
-        <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 lg:p-12 relative bg-white overflow-y-auto">
+        <div className="flex-1 flex flex-col justify-between p-4 sm:p-10 lg:p-12 relative bg-white overflow-y-auto">
           {/* Mobile Top Header (Hidden on Desktop) */}
           <div className="flex items-center justify-between lg:hidden mb-6 relative z-10">
             <div className="flex items-center gap-2.5">

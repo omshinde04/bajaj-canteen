@@ -249,7 +249,7 @@ export default function OvertimeOperatorPage() {
       )}
 
       {/* OVERVIEW METRICS CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
         <div className="bg-gradient-to-br from-blue-500/10 to-blue-500/5 border border-blue-200/80 rounded-2xl p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">2-Hour OT</span>
@@ -300,7 +300,7 @@ export default function OvertimeOperatorPage() {
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
           Select Applicable Factory Shift
         </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-2">
           {SHIFTS.map((s) => {
             const isSelected = selectedShift === s.id;
             return (

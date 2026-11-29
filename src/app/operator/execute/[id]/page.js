@@ -466,7 +466,7 @@ export default function CheckSheetExecutionWizard({ params }) {
                       </div>
 
                       {/* Controls */}
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 w-full sm:w-auto justify-start sm:justify-end">
                         {/* 1. Boolean Toggle */}
                         {field.fieldType === "boolean" && (
                           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white border border-slate-200">
@@ -540,7 +540,7 @@ export default function CheckSheetExecutionWizard({ params }) {
                             value={currentResp.value || ""}
                             onChange={(e) => handleValueChange(field, e.target.value)}
                             placeholder="Record observation..."
-                            className="w-44 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600"
+                            className="w-full sm:w-44 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600"
                           />
                         )}
                       </div>

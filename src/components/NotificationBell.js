@@ -167,7 +167,7 @@ export default function NotificationBell({ role = "ADMIN" }) {
 
       {/* Flyout Dropdown Modal */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden font-sans animate-in fade-in-50 slide-in-from-top-2 duration-150">
+        <div className="absolute -right-14 sm:right-0 mt-2 w-[calc(100vw-24px)] max-w-[360px] sm:max-w-[400px] rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden font-sans animate-in fade-in-50 slide-in-from-top-2 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/80">
             <div className="flex items-center gap-2">

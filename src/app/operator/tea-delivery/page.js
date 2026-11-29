@@ -278,7 +278,7 @@ export default function TeaDeliveryOperatorPage() {
       </div>
 
       {/* 4 TOP AUTOMATED KPI CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* 1. Delivered */}
         <Card className="p-4 space-y-1 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
@@ -418,7 +418,8 @@ export default function TeaDeliveryOperatorPage() {
               </div>
             ) : (
               <>
-                <Table>
+                <div className="overflow-x-auto">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Department</TableHead>
@@ -507,6 +508,7 @@ export default function TeaDeliveryOperatorPage() {
                     })}
                   </TableBody>
                 </Table>
+              </div>
 
                 {/* Pagination Controls */}
                 {logsList.length > 0 && (

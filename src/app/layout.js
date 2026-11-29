@@ -18,13 +18,19 @@ export const metadata = {
   description: "Enterprise Operational Management & Administration Portal",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
+
 export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full dark`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col bg-[#09090C] text-zinc-100 antialiased font-sans">
+      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-slate-900 antialiased font-sans">
         {children}
       </body>
     </html>

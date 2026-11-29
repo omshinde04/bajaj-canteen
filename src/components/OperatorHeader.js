@@ -11,11 +11,14 @@ import {
   CheckCircle2,
   Sparkles,
   LogOut,
+  Menu,
 } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
+import { useSidebar } from "@/components/SidebarContext";
 
 export default function OperatorHeader() {
   const router = useRouter();
+  const { toggle } = useSidebar();
   const [currentTime, setCurrentTime] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -47,10 +50,21 @@ export default function OperatorHeader() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-6 flex items-center justify-between sticky top-0 z-40 font-sans shadow-2xs">
-      {/* Left: Quick Search Bar */}
-      <div className="flex items-center gap-4">
-        <div className="relative w-64 md:w-80 hidden sm:block">
+    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 font-sans shadow-2xs">
+      {/* Left: Hamburger menu on mobile + Quick Search Bar */}
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        {/* Mobile Hamburger Menu Toggle Button (visible on < lg) */}
+        <button
+          type="button"
+          onClick={toggle}
+          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          aria-label="Toggle navigation drawer"
+          title="Toggle Navigation"
+        >
+          <Menu className="w-5 h-5 text-slate-700" />
+        </button>
+
+        <div className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -60,25 +74,25 @@ export default function OperatorHeader() {
         </div>
       </div>
 
-      {/* Center: Active Shift Execution Status Pill */}
-      <div className="hidden lg:flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-700 font-mono">
+      {/* Center: Active Shift Execution Status Pill (Responsive) */}
+      <div className="hidden md:flex items-center gap-2 sm:gap-3 px-3 py-1 rounded-full bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-700 font-mono">
         <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-indigo-950 font-bold">Shift 1 &amp; General</span>
-          <span className="text-indigo-300">•</span>
-          <span className="text-indigo-700">06:00 – 14:00</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <span className="text-indigo-950 font-bold">Shift 1 &amp; Gen</span>
+          <span className="text-indigo-300 hidden sm:inline">•</span>
+          <span className="text-indigo-700 hidden sm:inline">06:00 – 14:00</span>
         </div>
-        <div className="w-px h-3.5 bg-indigo-200" />
-        <div className="flex items-center gap-1.5 text-indigo-600">
+        <div className="w-px h-3.5 bg-indigo-200 hidden lg:block" />
+        <div className="hidden lg:flex items-center gap-1.5 text-indigo-600">
           <Clock className="w-3.5 h-3.5 text-indigo-500" />
           <span>{currentTime || "08:30:00"} IST</span>
         </div>
       </div>
 
       {/* Right Actions: Notifications, Status & 1-Click Logout */}
-      <div className="flex items-center gap-3">
-        {/* Plant Online Pill */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Plant Online Pill (Desktop only) */}
+        <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>Akurdi Plant • Floor Active</span>
         </div>
@@ -90,8 +104,9 @@ export default function OperatorHeader() {
         <button
           onClick={handleLogout}
           disabled={loggingOut}
-          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition border border-transparent hover:border-rose-200 cursor-pointer"
+          className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition border border-transparent hover:border-rose-200 cursor-pointer"
           title="Sign Out / Logout"
+          aria-label="Sign Out"
         >
           <LogOut className="w-4 h-4" />
         </button>

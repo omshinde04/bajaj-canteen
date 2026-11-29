@@ -354,7 +354,7 @@ export default function BiscuitAuditPage() {
       </div>
 
       {/* Product Selection Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0 pb-1">
         {PRODUCTS.map((prod) => {
           const isSelected = selectedProduct === prod.id;
           return (

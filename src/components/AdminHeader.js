@@ -7,11 +7,14 @@ import {
   LogOut,
   Clock,
   X,
+  Menu,
 } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
+import { useSidebar } from "@/components/SidebarContext";
 
 export default function AdminHeader() {
   const router = useRouter();
+  const { toggle } = useSidebar();
   const [user, setUser] = useState({ name: "Admin", role: { name: "Admin" }, email: "admin@bajaj.com" });
   const [loggingOut, setLoggingOut] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
@@ -45,10 +48,21 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-6 flex items-center justify-between sticky top-0 z-40 shadow-xs">
-      {/* Search / Context bar */}
-      <div className="flex items-center gap-4">
-        <form onSubmit={handleHeaderSearch} className="relative w-64 md:w-80 hidden sm:block">
+    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 shadow-xs font-sans">
+      {/* Left: Mobile Hamburger Toggle + Search / Context bar */}
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        {/* Mobile Hamburger Menu Button (visible on screens < lg) */}
+        <button
+          type="button"
+          onClick={toggle}
+          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          aria-label="Toggle navigation drawer"
+          title="Toggle Navigation"
+        >
+          <Menu className="w-5 h-5 text-slate-700" />
+        </button>
+
+        <form onSubmit={handleHeaderSearch} className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -68,26 +82,26 @@ export default function AdminHeader() {
           )}
         </form>
 
-        {/* Live Shift Pill */}
-        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-xs text-indigo-700">
-          <Clock className="w-3.5 h-3.5 text-indigo-600" />
-          <span className="font-semibold text-indigo-900">Shift A Active</span>
-          <span className="text-[10px] text-indigo-500 font-mono">(06:00 – 14:00)</span>
+        {/* Live Shift Pill (Responsive) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-[11px] sm:text-xs text-indigo-700 shrink-0">
+          <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+          <span className="font-semibold text-indigo-900">Shift A</span>
+          <span className="text-[10px] text-indigo-500 font-mono hidden sm:inline">(06:00 – 14:00)</span>
         </div>
       </div>
 
       {/* Right User Bar */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* In-App Live Notifications Bell */}
         <NotificationBell role="ADMIN" />
 
         {/* User Badge */}
-        <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-xs">
+        <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-slate-200">
+          <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
             {user.name?.[0] || "A"}
           </div>
           <div className="hidden md:block text-left">
-            <div className="text-xs font-semibold text-slate-900">{user.name}</div>
+            <div className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">{user.name}</div>
             <div className="text-[10px] text-indigo-600 font-medium">{user.role?.name || "Admin"}</div>
           </div>
 
@@ -95,8 +109,9 @@ export default function AdminHeader() {
           <button
             onClick={handleLogout}
             disabled={loggingOut}
-            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition ml-1"
+            className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
             title="Sign Out"
+            aria-label="Sign Out"
           >
             <LogOut className="w-4 h-4" />
           </button>

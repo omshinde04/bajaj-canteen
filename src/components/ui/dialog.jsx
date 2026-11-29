@@ -24,7 +24,7 @@ const DialogContent = React.forwardRef(
     <div
       ref={ref}
       className={cn(
-        "relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 space-y-5 shadow-xl animate-in zoom-in-95 duration-150",
+        "relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-xl animate-in zoom-in-95 duration-150",
         className
       )}
       {...props}
@@ -33,7 +33,7 @@ const DialogContent = React.forwardRef(
       {onClose && (
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 rounded-full p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
         >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>

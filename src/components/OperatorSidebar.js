@@ -19,11 +19,14 @@ import {
   Activity,
   CheckCircle2,
   AlertCircle,
+  X,
 } from "lucide-react";
+import { useSidebar } from "@/components/SidebarContext";
 
 export default function OperatorSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { isOpen, close } = useSidebar();
 
   const [user, setUser] = useState({
     name: "Ramesh Pawar",
@@ -87,7 +90,8 @@ export default function OperatorSidebar() {
       const totalC = counterRes?.summary?.totalCounters || 6;
       const teaL = teaRes?.summary?.totalDeliveredLiters || 0;
       const totalS = csRes?.checkSheets?.length || 54;
-      const doneS = subRes?.submissions?.filter((s) => s.status === "APPROVED" || s.status === "SUBMITTED")?.length || 1;
+      const doneS =
+        subRes?.submissions?.filter((s) => s.status === "APPROVED" || s.status === "SUBMITTED")?.length || 1;
 
       setMetrics({
         readyCounters: readyC,
@@ -99,7 +103,7 @@ export default function OperatorSidebar() {
     });
 
     return () => clearInterval(interval);
-  }, []);
+  }, [pathname]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -111,13 +115,12 @@ export default function OperatorSidebar() {
     }
   };
 
-  const isAdmin =
-    user?.role?.code === "SUPER_ADMIN" ||
-    user?.role?.code === "ADMIN";
+  const roleCode = user?.role?.code || "OPERATOR";
+  const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
 
-  const roleCode = user?.role?.code;
-
+  // Navigation Items customized per Role
   let navigationItems = [];
+
   if (roleCode === "OPERATOR_1") {
     navigationItems = [
       {
@@ -128,17 +131,17 @@ export default function OperatorSidebar() {
         badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
       },
       {
-        label: "Counters & Plates",
+        label: "Meal Counters",
         href: "/operator/counters",
         icon: UtensilsCrossed,
-        badge: "Shift 1/Gen/2/3/VIP",
+        badge: "5 Shifts & VIP",
         badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-100",
       },
       {
-        label: "Biscuit Audit",
+        label: "Biscuit Stock Audit",
         href: "/operator/biscuit-audit",
         icon: PackageCheck,
-        badge: "Shared Sync",
+        badge: "Daily Parle-G",
         badgeColor: "bg-purple-50 text-purple-700 border-purple-100",
       },
     ];
@@ -200,39 +203,39 @@ export default function OperatorSidebar() {
         label: "Overview",
         href: "/operator",
         icon: LayoutDashboard,
-        badge: "Live",
+        badge: "Floor Hub",
         badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
       },
       {
-        label: "Counters & Plates",
+        label: "Meal Counters (Op 1)",
         href: "/operator/counters",
         icon: UtensilsCrossed,
-        badge: "Food Service",
+        badge: "5 Shifts & VIP",
         badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-100",
       },
       {
-        label: "Tea Logistics",
+        label: "Checksheets (Op 2)",
+        href: "/operator/checksheets",
+        icon: ClipboardCheck,
+        badge: "54 Catalog",
+        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
+      },
+      {
+        label: "Tea Logistics (Op 3)",
         href: "/operator/tea-delivery",
         icon: Coffee,
         badge: "Liters Log",
         badgeColor: "bg-amber-50 text-amber-700 border-amber-100",
       },
       {
-        label: "54 Checksheets",
-        href: "/operator/checksheets",
-        icon: ClipboardCheck,
-        badge: `${metrics.totalSheets} Active`,
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "Biscuit Audit",
+        label: "Biscuit Stock Audit",
         href: "/operator/biscuit-audit",
         icon: PackageCheck,
-        badge: "Ledger",
+        badge: "Shared Sync",
         badgeColor: "bg-purple-50 text-purple-700 border-purple-100",
       },
       {
-        label: "Overtime (OT) Log",
+        label: "Department Overtime",
         href: "/operator/overtime",
         icon: Clock,
         badge: "6 Depts",
@@ -241,24 +244,37 @@ export default function OperatorSidebar() {
     ];
   }
 
-  return (
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 h-screen sticky top-0 overflow-hidden z-30 font-sans shadow-xs">
+  const renderSidebarContent = (isMobile = false) => (
+    <>
       {/* TOP & MIDDLE SCROLLABLE SECTION */}
       <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {/* Brand Header */}
-        <div className="flex items-center gap-3 px-2 pt-1 pb-1">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center font-bold text-white text-base shadow-sm">
-            B
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-sm tracking-tight text-slate-900">BAJAJ FLOOR</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
-                TERMINAL
-              </span>
+        <div className="flex items-center justify-between px-2 pt-1 pb-1">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center font-bold text-white text-base shadow-sm">
+              B
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">Operations &amp; Canteen Hub</p>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-sm tracking-tight text-slate-900">BAJAJ FLOOR</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                  TERMINAL
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium">Operations &amp; Canteen Hub</p>
+            </div>
           </div>
+
+          {isMobile && (
+            <button
+              type="button"
+              onClick={close}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              title="Close navigation drawer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Menu */}
@@ -278,6 +294,9 @@ export default function OperatorSidebar() {
                 <Link
                   key={idx}
                   href={item.href}
+                  onClick={() => {
+                    if (isMobile) close();
+                  }}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isActive
                       ? "bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-r-2 border-indigo-600"
@@ -306,7 +325,7 @@ export default function OperatorSidebar() {
           </nav>
         </div>
 
-        {/* LIVE SHIFT TELEMETRY CARD (ELEGANTLY UTILIZING EMPTY SPACE) */}
+        {/* LIVE SHIFT TELEMETRY CARD */}
         <div className="rounded-xl bg-slate-50 border border-slate-200/90 p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -318,65 +337,22 @@ export default function OperatorSidebar() {
             </span>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-              <span>Shift 1 &amp; General</span>
-              <span className="text-indigo-600 font-mono text-[11px]">{shiftProgress}%</span>
+          <div className="space-y-1">
+            <div className="flex justify-between text-[11px] font-medium text-slate-600">
+              <span>Shift 1 Active (06:00 - 14:00)</span>
+              <span className="font-mono text-indigo-600 font-bold">{shiftProgress}%</span>
             </div>
-            <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mt-1.5">
+            <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">
               <div
                 className="bg-indigo-600 h-full rounded-full transition-all duration-500"
                 style={{ width: `${shiftProgress}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1 font-mono">
-              <span>06:00 AM</span>
-              <span>02:00 PM</span>
-            </div>
           </div>
         </div>
 
-        {/* QUICK GLANCE OPERATIONAL METRICS WIDGET */}
-        <div className="rounded-xl bg-white border border-slate-200/80 p-3 space-y-2 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Shift Progress Snapshot
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 flex items-center gap-1.5 text-[11px]">
-                <UtensilsCrossed className="w-3 h-3 text-emerald-600" />
-                Food Counters
-              </span>
-              <span className="font-bold text-slate-800 text-[11px] font-mono">
-                {metrics.readyCounters}/{metrics.totalCounters} Ready
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 flex items-center gap-1.5 text-[11px]">
-                <Coffee className="w-3 h-3 text-amber-600" />
-                Tea Dispatched
-              </span>
-              <span className="font-bold text-slate-800 text-[11px] font-mono">
-                {metrics.teaDeliveredLiters} L
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 flex items-center gap-1.5 text-[11px]">
-                <ClipboardCheck className="w-3 h-3 text-indigo-600" />
-                Checklists
-              </span>
-              <span className="font-bold text-slate-800 text-[11px] font-mono">
-                {metrics.completedSheets}/{metrics.totalSheets} Done
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* FACILITY CALLOUT / KITCHEN DESK */}
-        <div className="rounded-xl bg-indigo-50/50 border border-indigo-100 p-3 space-y-1">
+        {/* Plant Facility Badge */}
+        <div className="rounded-xl bg-indigo-50/50 border border-indigo-100/80 p-3 space-y-1">
           <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-900 uppercase tracking-wider">
             <Building2 className="w-3 h-3 text-indigo-600" />
             <span>Akurdi Complex</span>
@@ -394,7 +370,10 @@ export default function OperatorSidebar() {
           <div className="pt-1">
             <Link
               href="/admin/dashboard"
-              className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition"
+              onClick={() => {
+                if (isMobile) close();
+              }}
+              className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-indigo-600" />
@@ -406,7 +385,7 @@ export default function OperatorSidebar() {
         )}
       </div>
 
-      {/* DOCKED BOTTOM USER PROFILE & LOGOUT BAR (EXACTLY AS REQUESTED) */}
+      {/* DOCKED BOTTOM USER PROFILE & LOGOUT BAR */}
       <div className="p-3 border-t border-slate-200 bg-slate-50/90 space-y-2">
         <div className="flex items-center justify-between gap-2">
           {/* User Avatar & Info */}
@@ -447,6 +426,31 @@ export default function OperatorSidebar() {
           <span>{loggingOut ? "Signing out..." : "Logout Session"}</span>
         </button>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* DESKTOP SIDEBAR (Permanent on >= lg screens) */}
+      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200 flex-col justify-between shrink-0 h-screen sticky top-0 overflow-hidden z-30 font-sans shadow-xs">
+        {renderSidebarContent(false)}
+      </aside>
+
+      {/* MOBILE SLIDE-OUT DRAWER (Rendered on < lg screens when toggled) */}
+      {isOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex font-sans">
+          {/* Backdrop Blur Overlay */}
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            onClick={close}
+          />
+
+          {/* Slide-in Drawer Container */}
+          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200 border-r border-slate-200">
+            {renderSidebarContent(true)}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

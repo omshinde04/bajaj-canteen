@@ -280,7 +280,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* QUICK STATS CARDS STRIP */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
             <BellRing className="w-5 h-5" />
@@ -359,7 +359,7 @@ export default function NotificationsPage() {
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           {/* Channel Filter */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-slate-500 font-semibold mr-1">Channel:</span>
             {[
               { id: "ALL", label: "All Channels" },
@@ -385,7 +385,7 @@ export default function NotificationsPage() {
           </div>
 
           {/* Direction Filter */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-slate-500 font-semibold mr-1">Direction:</span>
             {[
               { id: "ALL", label: "All" },

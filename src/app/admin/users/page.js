@@ -326,7 +326,7 @@ export default function UsersPage() {
       </div>
 
       {/* Staff Table */}
-      <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs">
+      <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>

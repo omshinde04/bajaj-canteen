@@ -920,7 +920,7 @@ export default function OperatorCountersPage() {
       )}
 
       {/* 2. TOP TABS SWITCHER: 5 DEDICATED SEPARATE TABS */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
         {/* TAB 1: SHIFT 1 */}
         <button
           onClick={() => setActiveTab("SHIFT_1")}
@@ -1211,7 +1211,7 @@ export default function OperatorCountersPage() {
 
           {/* 4 MEAL TABS INSIDE VIP */}
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">Meal Selection:</span>
               {["BREAKFAST", "LUNCH", "SNACKS", "DINNER"].map((m) => (
                 <button

@@ -516,10 +516,10 @@ function CheckSheetsContent() {
       </div>
 
       {/* TABS SWITCHER: POINT 2 (MASTER CRUD) vs POINT 3 (CHECK STATUS) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab("master")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "master"
               ? "bg-indigo-600 text-white shadow-xs"
               : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
@@ -531,7 +531,7 @@ function CheckSheetsContent() {
 
         <button
           onClick={() => setActiveTab("status")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "status"
               ? "bg-indigo-600 text-white shadow-xs"
               : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
@@ -620,7 +620,7 @@ function CheckSheetsContent() {
       {/* VIEW 1: POINT 2 - TOTAL CHECKSHEETS CRUD MASTER */}
       {activeTab === "master" ? (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs">
+          <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
             {loading ? (
               <LoaderBlock text="Loading check sheet records..." />
             ) : checkSheets.length === 0 ? (

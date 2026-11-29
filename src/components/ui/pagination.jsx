@@ -196,8 +196,8 @@ export function ShadcnPaginationBar({
         )}
       </div>
 
-      <Pagination className="w-auto mx-0">
-        <PaginationContent>
+      <Pagination className="w-auto mx-0 max-w-full overflow-x-auto py-0.5">
+        <PaginationContent className="flex-wrap justify-center gap-1">
           {!compact && (
             <PaginationItem>
               <button
@@ -205,7 +205,7 @@ export function ShadcnPaginationBar({
                 onClick={() => onPageChange && onPageChange(1)}
                 disabled={safeCurrentPage === 1}
                 title="First Page"
-                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-all shadow-xs cursor-pointer h-8 w-8 flex items-center justify-center"
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-all shadow-xs cursor-pointer h-8 w-8 flex items-center justify-center shrink-0"
               >
                 <ChevronsLeft className="w-3.5 h-3.5" />
               </button>
@@ -223,14 +223,14 @@ export function ShadcnPaginationBar({
             pages.map((p, idx) => {
               if (p === "...") {
                 return (
-                  <PaginationItem key={`ellipsis-${idx}`}>
+                  <PaginationItem key={`ellipsis-${idx}`} className="hidden sm:inline-block">
                     <PaginationEllipsis />
                   </PaginationItem>
                 );
               }
               const isCurrent = p === safeCurrentPage;
               return (
-                <PaginationItem key={`page-${p}`}>
+                <PaginationItem key={`page-${p}`} className={!isCurrent ? "hidden sm:inline-block" : ""}>
                   <PaginationLink
                     isActive={isCurrent}
                     onClick={() => onPageChange && onPageChange(p)}
@@ -261,7 +261,7 @@ export function ShadcnPaginationBar({
                 onClick={() => onPageChange && onPageChange(safeTotalPages)}
                 disabled={safeCurrentPage === safeTotalPages}
                 title="Last Page"
-                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-all shadow-xs cursor-pointer h-8 w-8 flex items-center justify-center"
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-all shadow-xs cursor-pointer h-8 w-8 flex items-center justify-center shrink-0"
               >
                 <ChevronsRight className="w-3.5 h-3.5" />
               </button>

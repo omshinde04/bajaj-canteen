@@ -171,7 +171,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* TOP KPI CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* KPI 1: Checksheet Fill-up */}
         <Card className="p-5 space-y-2">
           <div className="flex items-center justify-between">

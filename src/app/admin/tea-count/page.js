@@ -410,10 +410,10 @@ export default function TeaLogisticsAdminPage() {
       </div>
 
       {/* VIEW TABS: DAILY DISPATCHES VS MONTHLY WASTAGE */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab("DAILY")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
             activeTab === "DAILY"
               ? "bg-amber-600 text-white shadow-xs"
               : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
@@ -428,7 +428,7 @@ export default function TeaLogisticsAdminPage() {
 
         <button
           onClick={() => setActiveTab("MONTHLY")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
             activeTab === "MONTHLY"
               ? "bg-indigo-600 text-white shadow-xs"
               : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
@@ -448,7 +448,7 @@ export default function TeaLogisticsAdminPage() {
       {activeTab === "DAILY" && (
         <div className="space-y-6">
           {/* Daily KPI Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
                 Total Delivered Tea
@@ -751,7 +751,7 @@ export default function TeaLogisticsAdminPage() {
       {activeTab === "MONTHLY" && (
         <div className="space-y-6">
           {/* Monthly KPI Metric Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
                 Total Monthly Dispatched

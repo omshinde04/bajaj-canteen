@@ -318,7 +318,7 @@ export default function ReportsAndDownloadsPage() {
         </div>
 
         {/* 1. EXECUTIVE SUMMARY NUMBERS */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
             <span className="text-[10px] uppercase font-bold text-slate-500 block">
               Scheduled Checksheets

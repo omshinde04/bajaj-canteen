@@ -229,7 +229,7 @@ export default function DepartmentsPage() {
       </Card>
 
       {/* Table Container */}
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>
