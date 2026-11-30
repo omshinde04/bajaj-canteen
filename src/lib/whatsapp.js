@@ -1,6 +1,7 @@
 import {
   getOperationalAuditData,
   generateExcelBuffer,
+  generateExcelWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
 
@@ -389,7 +390,7 @@ export async function sendWhatsAppReportMessage({
     ``,
     `📥 *OFFICIAL REPORT ATTACHMENTS & DOWNLOADS:*`,
     `• 📄 Audit PDF: ${hostUrl}/api/reports/export?date=${date}&format=pdf`,
-    `• 📈 Excel Ledger: ${hostUrl}/api/reports/export?date=${date}&format=excel`,
+    `• 📊 Excel Workbook (.xlsx): ${hostUrl}/api/reports/export?date=${date}&format=excel`,
     ``,
     `🔒 *3-TIER GOVERNANCE SIGN-OFF:*`,
     `• Prepared By: Suresh Gaikwad (Operator 2)`,
@@ -476,22 +477,22 @@ export async function sendWhatsAppReportMessage({
         }
       }
 
-      // Send Excel/CSV Document
+      // Send Genuine Microsoft Excel (.xlsx) Document
       if (includeExcel && auditData) {
         try {
-          const excelBuffer = generateExcelBuffer(auditData);
+          const excelBuffer = await generateExcelWorkbookBuffer(auditData);
           const excelUpload = await uploadWhatsAppMedia({
             fileBuffer: excelBuffer,
-            mimeType: "text/csv",
-            filename: `Bajaj_Canteen_Ledger_${date}.csv`,
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            filename: `Bajaj_Canteen_Ledger_${date}.xlsx`,
           });
 
           if (excelUpload.success && excelUpload.mediaId) {
             const excelDocResult = await sendWhatsAppDocument({
               to: formattedPhone,
               mediaId: excelUpload.mediaId,
-              filename: `Bajaj_Canteen_Ledger_${date}.csv`,
-              caption: `📈 Official Bajaj Auto Canteen Operations Ledger (Excel/CSV) - ${date}`,
+              filename: `Bajaj_Canteen_Ledger_${date}.xlsx`,
+              caption: `📊 Official Bajaj Auto Canteen Operations Ledger (.xlsx) - ${date}`,
             });
             attachments.push({ type: "EXCEL", ...excelDocResult });
           }
@@ -519,7 +520,7 @@ export async function sendWhatsAppReportMessage({
     reportText: fullReportText,
     attachments: [
       ...(includePdf ? [{ type: "PDF", filename: `Bajaj_Canteen_Audit_${date}.pdf`, simulated: true }] : []),
-      ...(includeExcel ? [{ type: "EXCEL", filename: `Bajaj_Canteen_Ledger_${date}.csv`, simulated: true }] : []),
+      ...(includeExcel ? [{ type: "EXCEL", filename: `Bajaj_Canteen_Ledger_${date}.xlsx`, simulated: true }] : []),
     ],
   };
 }

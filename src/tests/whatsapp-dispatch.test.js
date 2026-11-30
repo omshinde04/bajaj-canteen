@@ -7,7 +7,7 @@ import {
   sendWhatsAppDocument,
   uploadWhatsAppMedia,
 } from "@/lib/whatsapp";
-import { generateExcelBuffer } from "@/lib/report-generator";
+import { generateExcelBuffer, generateExcelWorkbookBuffer } from "@/lib/report-generator";
 
 describe("Meta WhatsApp Cloud API Service & Formatting", () => {
   it("cleans phone numbers into E.164 format without + sign", () => {
@@ -129,6 +129,48 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(content).toContain("Machine Shop");
     expect(content).toContain("Main Line Counter");
     expect(content).toContain("Paint Shop Bay");
+  });
+
+  it("generates genuine binary Excel (.xlsx) workbook with multi-tab structure", async () => {
+    const mockReportData = {
+      date: "2026-11-30",
+      summary: {
+        totalChecksheets: 55,
+        filledChecksheets: 52,
+        pendingChecksheets: 3,
+        fillupPercentage: 95,
+        totalDefectsCount: 1,
+        totalDeliveredLiters: 120,
+        totalReturnedLiters: 8,
+        totalConsumedLiters: 112,
+        totalWasteLiters: 8,
+        teaWastageRate: 7,
+        totalPreparedPlates: 600,
+        totalConsumedPlates: 575,
+        totalBalancePlates: 25,
+        plateConsumptionRate: 96,
+        totalTwoHourOT: 15,
+        totalThreeHourOT: 10,
+        totalOvertimeCount: 25,
+      },
+      teaLogs: [
+        { departmentName: "Machine Shop", shift: "Shift A", deliveredLiters: 40, returnedLiters: 2, consumedLiters: 38, wasteLiters: 2 },
+      ],
+      counterLogs: [
+        { counterName: "Main Line Counter", shift: "Shift A", status: "Ready", totalPlates: 300, consumedPlates: 290, balancePlates: 10 },
+      ],
+      overtimeLogs: [
+        { departmentName: "Paint Shop Bay", date: "2026-11-30", shift: "General", twoHourCount: 10, threeHourCount: 5, totalCount: 15, submittedByName: "Ramesh Kulkarni" },
+      ],
+    };
+
+    const xlsxBuffer = await generateExcelWorkbookBuffer(mockReportData);
+    expect(Buffer.isBuffer(xlsxBuffer)).toBe(true);
+    expect(xlsxBuffer.length).toBeGreaterThan(1000);
+
+    // Verify PK zip header signature for .xlsx OpenXML format
+    expect(xlsxBuffer[0]).toBe(0x50); // 'P'
+    expect(xlsxBuffer[1]).toBe(0x4b); // 'K'
   });
 
   it("safely generates WhatsApp Document payload for PDF and Excel files", async () => {

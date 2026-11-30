@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   getOperationalAuditData,
   generateExcelBuffer,
+  generateExcelWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
 
@@ -14,9 +15,24 @@ export async function GET(req) {
 
     const reportData = await getOperationalAuditData(date);
 
-    if (format === "excel" || format === "csv" || format === "xlsx") {
+    if (format === "excel" || format === "xlsx") {
+      const buffer = await generateExcelWorkbookBuffer(reportData);
+      const filename = `Bajaj_Canteen_Ledger_${date}.xlsx`;
+      const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
+
+      return new NextResponse(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": disposition,
+          "Cache-Control": "public, max-age=60, s-maxage=60",
+        },
+      });
+    }
+
+    if (format === "csv") {
       const buffer = generateExcelBuffer(reportData);
-      const filename = `Bajaj_Canteen_Audit_${date}.csv`;
+      const filename = `Bajaj_Canteen_Ledger_${date}.csv`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
       return new NextResponse(buffer, {
