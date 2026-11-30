@@ -1,6 +1,9 @@
 import { connectDB } from "@/lib/db";
 import CheckSheet from "@/models/CheckSheet";
 import Submission from "@/models/Submission";
+import Department from "@/models/Department";
+import Shift from "@/models/Shift";
+import User from "@/models/User";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
@@ -15,8 +18,13 @@ export async function getOperationalAuditData(dateStr) {
   await connectDB();
   const date = dateStr || new Date().toISOString().split("T")[0];
 
-  const startOfDay = new Date(`${date}T00:00:00.000Z`);
-  const endOfDay = new Date(`${date}T23:59:59.999Z`);
+  // Boundaries for Indian Standard Time (IST, UTC+5:30)
+  const startOfDay = isNaN(new Date(`${date}T00:00:00+05:30`).getTime())
+    ? new Date(`${date}T00:00:00.000Z`)
+    : new Date(`${date}T00:00:00+05:30`);
+  const endOfDay = isNaN(new Date(`${date}T23:59:59.999+05:30`).getTime())
+    ? new Date(`${date}T23:59:59.999Z`)
+    : new Date(`${date}T23:59:59.999+05:30`);
 
   const [
     checksheets,
@@ -27,8 +35,11 @@ export async function getOperationalAuditData(dateStr) {
   ] = await Promise.all([
     CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
     Submission.find({ createdAt: { $gte: startOfDay, $lte: endOfDay } })
+      .populate("checkSheet", "code title category frequency slaHours")
       .populate("department", "name code")
-      .populate("submittedBy", "name employeeId")
+      .populate("shift", "name code")
+      .populate("submittedBy", "name employeeId role")
+      .sort({ createdAt: -1 })
       .lean(),
     TeaDeliveryLog.find({ date }).lean(),
     CounterLog.find({ date }).lean(),
@@ -40,13 +51,59 @@ export async function getOperationalAuditData(dateStr) {
   const pendingChecksheets = Math.max(0, totalChecksheets - filledChecksheets);
   const fillupPercentage = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
 
+  // Extract structured defect items across all executed checksheets
+  const defectRecords = [];
   let totalDefectsCount = 0;
+
   submissions.forEach((s) => {
-    if (s.hasDefects) totalDefectsCount++;
-    else if (s.responses && Array.isArray(s.responses)) {
-      if (s.responses.some((r) => r.isConforming === false)) totalDefectsCount++;
+    const failedResponses = (s.responses || []).filter((r) => r.isConforming === false);
+    const isDefective = Boolean(s.hasDefects || failedResponses.length > 0);
+
+    if (isDefective) {
+      const itemsCount = failedResponses.length > 0 ? failedResponses.length : 1;
+      totalDefectsCount += itemsCount;
+
+      defectRecords.push({
+        submissionId: String(s._id),
+        checksheetCode: s.checkSheet?.code || "CHS-INSP",
+        checksheetTitle: s.checkSheet?.title || "Operational Checksheet",
+        category: s.checkSheet?.category || "General",
+        departmentName: s.department?.name || "Canteen Facility",
+        departmentCode: s.department?.code || "",
+        shiftName: s.shift?.name || "Shift A",
+        operatorName: s.submittedBy?.name || "Floor Operator",
+        operatorId: s.submittedBy?.employeeId || "",
+        complianceScore: s.complianceScore != null ? s.complianceScore : 75,
+        status: s.status || "SUBMITTED",
+        submittedAt: s.createdAt,
+        notes: s.notes || "",
+        failedItems: failedResponses.length > 0
+          ? failedResponses.map((f) => ({
+              fieldId: f.fieldId,
+              label: f.label || "Inspection Item",
+              value: f.value != null
+                ? typeof f.value === "boolean"
+                  ? f.value ? "YES" : "NO / FAILED"
+                  : String(f.value)
+                : "NON-CONFORMING",
+              unit: f.unit || "",
+              remarks: f.remarks?.trim() || "Defect logged by operator during inspection",
+            }))
+          : [
+              {
+                fieldId: "flagged_non_conformity",
+                label: s.notes || "Operational Non-Conformity",
+                value: s.status || "FLAGGED",
+                unit: "",
+                remarks: s.rejectionReason || s.supervisorRemarks || "Corrective action required on floor",
+              },
+            ],
+      });
     }
   });
+
+  const flaggedChecksheetsCount = defectRecords.length;
+  const compliantChecksheetsCount = Math.max(0, filledChecksheets - flaggedChecksheetsCount);
 
   const totalDeliveredLiters = teaLogs.reduce((acc, t) => acc + (t.deliveredLiters || 0), 0);
   const totalReturnedLiters = teaLogs.reduce((acc, t) => acc + (t.returnedLiters || 0), 0);
@@ -70,6 +127,8 @@ export async function getOperationalAuditData(dateStr) {
     pendingChecksheets,
     fillupPercentage,
     totalDefectsCount,
+    flaggedChecksheetsCount,
+    compliantChecksheetsCount,
     totalDeliveredLiters,
     totalReturnedLiters,
     totalConsumedLiters,
@@ -89,6 +148,7 @@ export async function getOperationalAuditData(dateStr) {
     summary,
     checksheets,
     submissions,
+    defectRecords,
     teaLogs,
     counterLogs,
     overtimeLogs,
@@ -100,7 +160,7 @@ export async function getOperationalAuditData(dateStr) {
  * Formatted with UTF-8 BOM for instant, pristine rendering in Microsoft Excel and Google Sheets.
  */
 export function generateExcelBuffer(reportData) {
-  const { date, summary, checksheets, submissions, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const { date, summary, checksheets, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
 
   const rows = [];
   rows.push(["BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX"]);
@@ -117,7 +177,12 @@ export function generateExcelBuffer(reportData) {
   rows.push(["Scheduled Checksheets", summary.totalChecksheets || 0, "50+ Target", "Monitored"]);
   rows.push(["Executed Checksheets", summary.filledChecksheets || 0, "-", `${summary.fillupPercentage || 0}% Completed`]);
   rows.push(["Pending Checksheets", summary.pendingChecksheets || 0, "0 Target", summary.pendingChecksheets === 0 ? "Compliant" : "Action Due"]);
-  rows.push(["Defects Detected", summary.totalDefectsCount || 0, "0 Defect Target", summary.totalDefectsCount === 0 ? "Zero Defects" : "Corrective Action Required"]);
+  rows.push([
+    "Defects Detected",
+    `${summary.totalDefectsCount || 0} Defect(s)`,
+    "0 Defect Target",
+    (summary.totalDefectsCount || 0) === 0 ? "Zero Defects (100% Compliant)" : "⚠️ Corrective Action Required (See Defect Register)",
+  ]);
   rows.push(["Tea Dispatched to Floors", `${summary.totalDeliveredLiters || 0} Liters`, "-", "Delivered in Kettles"]);
   rows.push(["Tea Returned / Wastage", `${summary.totalWasteLiters || 0} Liters`, "< 5% Target", `${summary.teaWastageRate || 0}% Wastage Rate`]);
   rows.push(["Net Tea Consumed on Floors", `${summary.totalConsumedLiters || 0} Liters`, "-", "Logged Net Intake"]);
@@ -194,9 +259,47 @@ export function generateExcelBuffer(reportData) {
   }
   rows.push([]);
 
-  // SECTION 5: 3-TIER SIGN-OFF
+  // SECTION 5: CHECKSHEET DEFECT REGISTER & CORRECTIVE ACTIONS (CAPA)
   rows.push(["================================================================="]);
-  rows.push(["5. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF"]);
+  rows.push(["5. CHECKSHEET QUALITY DEFECT REGISTER & CORRECTIVE ACTION (CAPA)"]);
+  rows.push(["================================================================="]);
+  rows.push([
+    "Checksheet Code",
+    "Checksheet Title",
+    "Department",
+    "Shift",
+    "Operator",
+    "Defective Inspection Item",
+    "Recorded Finding",
+    "Operator Remarks",
+    "Compliance Score",
+    "Action Required",
+  ]);
+  if (defectRecords && defectRecords.length > 0) {
+    defectRecords.forEach((rec) => {
+      rec.failedItems.forEach((f) => {
+        rows.push([
+          rec.checksheetCode,
+          rec.checksheetTitle,
+          rec.departmentName,
+          rec.shiftName,
+          rec.operatorName,
+          f.label,
+          f.value,
+          f.remarks,
+          `${rec.complianceScore}%`,
+          "Immediate Floor Rectification & Re-inspection",
+        ]);
+      });
+    });
+  } else {
+    rows.push(["Zero defects flagged today. All executed checksheets achieved 100% compliance.", "", "", "", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
+  // SECTION 6: 3-TIER SIGN-OFF
+  rows.push(["================================================================="]);
+  rows.push(["6. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF"]);
   rows.push(["================================================================="]);
   rows.push(["Prepared & Reconciled By", "Suresh Gaikwad", "Floor Operations In-charge", "VERIFIED"]);
   rows.push(["Verified & Audited By", "Kavita Joshi", "Food Safety & HACCP Quality Officer", "APPROVED"]);
@@ -223,7 +326,7 @@ export function generateExcelBuffer(reportData) {
  * Generate a genuine Microsoft Excel (.xlsx) Binary Workbook with styled tables and multi-sheet tabs.
  */
 export async function generateExcelWorkbookBuffer(reportData) {
-  const { date, summary, checksheets, submissions, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const { date, summary, checksheets, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Bajaj Auto Operations";
@@ -241,13 +344,19 @@ export async function generateExcelWorkbookBuffer(reportData) {
     size: 11,
   };
 
+  const defectHeaderFill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF991B1B" }, // Crimson / Dark Red
+  };
+
   // 1. EXECUTIVE SUMMARY SHEET
   const wsSummary = wb.addWorksheet("Audit Summary");
   wsSummary.columns = [
     { header: "Operational KPI Metric", key: "metric", width: 34 },
-    { header: "Recorded Value", key: "val", width: 22 },
+    { header: "Recorded Value", key: "val", width: 24 },
     { header: "Audit Target / SLA", key: "target", width: 22 },
-    { header: "Compliance Status", key: "status", width: 24 },
+    { header: "Compliance Status", key: "status", width: 38 },
   ];
 
   wsSummary.getRow(1).eachCell((cell) => {
@@ -260,7 +369,12 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { metric: "Scheduled Checksheets", val: summary.totalChecksheets || 0, target: "50+ Target", status: "Monitored" },
     { metric: "Executed Checksheets", val: summary.filledChecksheets || 0, target: "-", status: `${summary.fillupPercentage || 0}% Completed` },
     { metric: "Pending Checksheets", val: summary.pendingChecksheets || 0, target: "0 Target", status: summary.pendingChecksheets === 0 ? "Compliant" : "Action Due" },
-    { metric: "Defects Flagged", val: summary.totalDefectsCount || 0, target: "0 Defect Target", status: summary.totalDefectsCount === 0 ? "Zero Defects" : "Corrective Action Required" },
+    {
+      metric: "Defects Flagged",
+      val: `${summary.totalDefectsCount || 0} Defect(s)`,
+      target: "0 Defect Target",
+      status: (summary.totalDefectsCount || 0) === 0 ? "Zero Defects (100% Compliant)" : "⚠️ Corrective Action Required (See Defect Register Tab)",
+    },
     { metric: "Tea Dispatched to Floors", val: `${summary.totalDeliveredLiters || 0} Liters`, target: "-", status: "Delivered in Kettles" },
     { metric: "Tea Returned / Wastage", val: `${summary.totalWasteLiters || 0} Liters`, target: "< 5% Target", status: `${summary.teaWastageRate || 0}% Wastage Rate` },
     { metric: "Net Tea Consumed on Floors", val: `${summary.totalConsumedLiters || 0} Liters`, target: "-", status: "Logged Net Intake" },
@@ -274,6 +388,23 @@ export async function generateExcelWorkbookBuffer(reportData) {
 
   summaryMetrics.forEach((m) => wsSummary.addRow(m));
 
+  // Highlight defects row if defects exist
+  if ((summary.totalDefectsCount || 0) > 0) {
+    const defectRow = wsSummary.getRow(5);
+    defectRow.eachCell((cell) => {
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFFEE2E2" },
+      };
+      cell.font = {
+        name: "Calibri",
+        bold: true,
+        color: { argb: "FF991B1B" },
+      };
+    });
+  }
+
   // Add 3-Tier Sign-Off at bottom of summary
   wsSummary.addRow([]);
   wsSummary.addRow(["OFFICIAL 3-TIER GOVERNANCE SIGN-OFF", "", "", ""]);
@@ -281,7 +412,122 @@ export async function generateExcelWorkbookBuffer(reportData) {
   wsSummary.addRow(["Verified & Audited By", "Kavita Joshi", "Food Safety & HACCP Lead", "APPROVED"]);
   wsSummary.addRow(["Authorized & Dispatched By", "Super Administrator", "Plant Administration", "AUTHORIZED"]);
 
-  // 2. TEA LOGS SHEET
+  // 2. DEDICATED DEFECT REGISTER & CAPA WORKSHEET
+  const wsDefects = wb.addWorksheet("Defect Register & CAPA");
+  wsDefects.columns = [
+    { header: "Checksheet Code", key: "code", width: 16 },
+    { header: "Checksheet Title", key: "title", width: 38 },
+    { header: "Department / Bay", key: "dept", width: 28 },
+    { header: "Shift", key: "shift", width: 16 },
+    { header: "Operator / Filled By", key: "operator", width: 24 },
+    { header: "Defective Inspection Item", key: "item", width: 42 },
+    { header: "Recorded Finding", key: "finding", width: 20 },
+    { header: "Operator Remarks & Observations", key: "remarks", width: 38 },
+    { header: "Score", key: "score", width: 14 },
+    { header: "Status", key: "status", width: 18 },
+    { header: "Required Corrective Action", key: "action", width: 36 },
+  ];
+
+  wsDefects.getRow(1).eachCell((cell) => {
+    cell.fill = defectHeaderFill;
+    cell.font = headerFont;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+
+  if (defectRecords && defectRecords.length > 0) {
+    defectRecords.forEach((rec) => {
+      rec.failedItems.forEach((f) => {
+        const row = wsDefects.addRow({
+          code: rec.checksheetCode,
+          title: rec.checksheetTitle,
+          dept: rec.departmentName,
+          shift: rec.shiftName,
+          operator: rec.operatorName,
+          item: f.label,
+          finding: f.value,
+          remarks: f.remarks,
+          score: `${rec.complianceScore}%`,
+          status: rec.status,
+          action: "Floor Remediation & Supervisor Sign-off",
+        });
+
+        row.getCell("finding").font = { bold: true, color: { argb: "FFDC2626" } };
+        row.getCell("action").font = { bold: true, color: { argb: "FF991B1B" } };
+        row.alignment = { vertical: "middle", wrapText: true };
+      });
+    });
+  } else {
+    wsDefects.addRow({
+      code: "-",
+      title: "Zero Defects Flagged",
+      dept: "All Departments",
+      shift: "All Shifts",
+      operator: "-",
+      item: "All parameters compliant with HACCP / GMP standards",
+      finding: "PASS",
+      remarks: "100% Compliant",
+      score: "100%",
+      status: "APPROVED",
+      action: "No Action Required",
+    });
+  }
+
+  // 3. EXECUTED CHECKSHEETS WORKSHEET
+  if (submissions && submissions.length > 0) {
+    const wsExecuted = wb.addWorksheet("Executed Checksheets");
+    wsExecuted.columns = [
+      { header: "Code", key: "code", width: 16 },
+      { header: "Checksheet Title", key: "title", width: 38 },
+      { header: "Department", key: "dept", width: 26 },
+      { header: "Shift", key: "shift", width: 16 },
+      { header: "Submitted By", key: "by", width: 22 },
+      { header: "Time", key: "time", width: 14 },
+      { header: "Score", key: "score", width: 14 },
+      { header: "Defects", key: "defects", width: 14 },
+      { header: "Defects Summary", key: "summary", width: 45 },
+      { header: "Quality Status", key: "status", width: 18 },
+    ];
+
+    wsExecuted.getRow(1).eachCell((cell) => {
+      cell.fill = headerFill;
+      cell.font = headerFont;
+      cell.alignment = { vertical: "middle", horizontal: "center" };
+    });
+
+    submissions.forEach((s) => {
+      const failed = (s.responses || []).filter((r) => r.isConforming === false);
+      const isDef = Boolean(s.hasDefects || failed.length > 0);
+      const defSummary = isDef
+        ? failed.length > 0
+          ? failed.map((f) => `${f.label}: ${f.remarks || "Defective"}`).join("; ")
+          : s.notes || "Operational Non-Conformity"
+        : "None (All Conforming)";
+
+      const row = wsExecuted.addRow({
+        code: s.checkSheet?.code || "CHS-INSP",
+        title: s.checkSheet?.title || "Operational Checksheet",
+        dept: s.department?.name || "General Bay",
+        shift: s.shift?.name || "Shift A",
+        by: s.submittedBy?.name || "Operator",
+        time: s.createdAt ? new Date(s.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+        score: `${s.complianceScore != null ? s.complianceScore : 100}%`,
+        defects: isDef ? (failed.length || 1) : 0,
+        summary: defSummary,
+        status: isDef ? "DEFECTIVE" : "COMPLIANT",
+      });
+
+      if (isDef) {
+        row.getCell("status").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        row.getCell("status").font = { bold: true, color: { argb: "FF991B1B" } };
+      } else {
+        row.getCell("status").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } };
+        row.getCell("status").font = { bold: true, color: { argb: "FF166534" } };
+      }
+      row.alignment = { vertical: "middle", wrapText: true };
+    });
+  }
+
+  // 4. TEA LOGS SHEET
   const wsTea = wb.addWorksheet("Tea Distribution");
   wsTea.columns = [
     { header: "Department / Bay", key: "dept", width: 28 },
@@ -310,7 +556,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     });
   }
 
-  // 3. MEAL COUNTERS SHEET
+  // 5. MEAL COUNTERS SHEET
   const wsCounters = wb.addWorksheet("Meal Counters");
   wsCounters.columns = [
     { header: "Counter Name", key: "name", width: 26 },
@@ -337,7 +583,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     });
   }
 
-  // 4. OVERTIME SHEET
+  // 6. OVERTIME SHEET
   const wsOvertime = wb.addWorksheet("Factory Overtime");
   wsOvertime.columns = [
     { header: "Department Bay", key: "dept", width: 28 },
@@ -366,7 +612,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     });
   }
 
-  // 5. CHECKSHEETS MASTER SHEET
+  // 7. CHECKSHEETS MASTER SHEET
   if (checksheets && checksheets.length > 0) {
     const wsChecksheets = wb.addWorksheet("Checksheets Master");
     wsChecksheets.columns = [
@@ -399,7 +645,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
  * Generate official PDF Report Buffer via Puppeteer and Headless Chrome.
  */
 export async function generatePdfBuffer(reportData) {
-  const { date, summary, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const { date, summary, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -424,7 +670,9 @@ export async function generatePdfBuffer(reportData) {
     
     .section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; border-left: 3px solid #4338ca; padding-left: 6px; margin: 14px 0 6px 0; }
     
-    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
     th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; font-weight: 700; color: #334155; }
     td { border: 1px solid #e2e8f0; padding: 5px 8px; color: #0f172a; }
     tr:nth-child(even) td { background: #f8fafc; }
@@ -461,14 +709,14 @@ export async function generatePdfBuffer(reportData) {
       <div class="card-sub">${summary.filledChecksheets || 0}/${summary.totalChecksheets || 0} Executed</div>
     </div>
     <div class="card">
-      <div class="card-label">Tea Dispatched</div>
-      <div class="card-val">${summary.totalDeliveredLiters || 0} L</div>
-      <div class="card-sub">Consumed: ${summary.totalConsumedLiters || 0} L</div>
+      <div class="card-label">Defects Flagged</div>
+      <div class="card-val" style="color: ${(summary.totalDefectsCount || 0) > 0 ? '#dc2626' : '#16a34a'}">${summary.totalDefectsCount || 0}</div>
+      <div class="card-sub">${(summary.totalDefectsCount || 0) > 0 ? 'Corrective Action Required' : 'Zero Defects Flagged'}</div>
     </div>
     <div class="card">
-      <div class="card-label">Tea Wastage Rate</div>
-      <div class="card-val" style="color: ${summary.teaWastageRate > 5 ? '#dc2626' : '#16a34a'}">${summary.teaWastageRate || 0}%</div>
-      <div class="card-sub">${summary.totalWasteLiters || 0} Liters Returned</div>
+      <div class="card-label">Tea Dispatched / Wastage</div>
+      <div class="card-val">${summary.totalDeliveredLiters || 0} L</div>
+      <div class="card-sub" style="color: ${summary.teaWastageRate > 5 ? '#dc2626' : '#16a34a'}">Wastage: ${summary.totalWasteLiters || 0}L (${summary.teaWastageRate || 0}%)</div>
     </div>
     <div class="card">
       <div class="card-label">Meal Service Plates</div>
@@ -477,7 +725,83 @@ export async function generatePdfBuffer(reportData) {
     </div>
   </div>
 
-  <div class="section-title">1. Shop Floor Tea Distribution &amp; Wastage Log</div>
+  <!-- SECTION 1: QUALITY AUDIT & DEFECT REGISTER -->
+  <div class="section-title" style="color: ${defectRecords && defectRecords.length > 0 ? '#b91c1c' : '#0f172a'}; border-left-color: ${defectRecords && defectRecords.length > 0 ? '#b91c1c' : '#4338ca'};">
+    1. Checksheet Quality Audit &amp; Defect Register (CAPA)
+  </div>
+
+  ${
+    defectRecords && defectRecords.length > 0
+      ? `
+      <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:8px 12px; margin-bottom:10px; font-size:10px; color:#991b1b; display:flex; align-items:center; gap:8px;">
+        <span style="font-size:16px;">⚠️</span>
+        <div>
+          <strong>Corrective Action Alert:</strong> <strong>${summary.totalDefectsCount} non-conforming item(s)</strong> detected across <strong>${defectRecords.length} executed checksheet(s)</strong>. Immediate floor remediation and supervisor re-inspection required.
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr style="background:#fee2e2;">
+            <th style="width: 25%; border-color:#fca5a5; color:#991b1b;">Checksheet &amp; Code</th>
+            <th style="width: 18%; border-color:#fca5a5; color:#991b1b;">Department &amp; Shift</th>
+            <th style="width: 15%; border-color:#fca5a5; color:#991b1b;">Operator</th>
+            <th style="width: 22%; border-color:#fca5a5; color:#991b1b;">Defective Parameter / Item</th>
+            <th style="width: 20%; border-color:#fca5a5; color:#991b1b;">Finding &amp; Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${defectRecords
+            .map((rec) =>
+              rec.failedItems
+                .map(
+                  (item, idx) => `
+                <tr style="background: ${idx % 2 === 0 ? '#fff' : '#fff5f5'};">
+                  ${
+                    idx === 0
+                      ? `<td rowspan="${rec.failedItems.length}" style="vertical-align:top; border-color:#fecaca;">
+                          <strong style="color:#991b1b; font-size:10.5px;">${rec.checksheetCode}</strong><br/>
+                          <span style="color:#0f172a; font-weight:600; font-size:9.5px;">${rec.checksheetTitle}</span><br/>
+                          <span style="display:inline-block; margin-top:3px; padding:1px 6px; background:#fee2e2; color:#991b1b; border-radius:3px; font-size:8.5px; font-weight:700;">Score: ${rec.complianceScore}%</span>
+                        </td>
+                        <td rowspan="${rec.failedItems.length}" style="vertical-align:top; border-color:#fecaca;">
+                          <strong>${rec.departmentName}</strong><br/>
+                          <span style="color:#64748b; font-size:9px;">${rec.shiftName}</span>
+                        </td>
+                        <td rowspan="${rec.failedItems.length}" style="vertical-align:top; border-color:#fecaca;">
+                          <strong>${rec.operatorName}</strong><br/>
+                          <span style="color:#64748b; font-size:8.5px;">${rec.submittedAt ? new Date(rec.submittedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-"}</span>
+                        </td>`
+                      : ""
+                  }
+                  <td style="border-color:#fecaca;">
+                    <strong style="color:#b91c1c;">${item.label}</strong><br/>
+                    <span style="color:#dc2626; font-size:8.5px; font-weight:700; text-transform:uppercase;">Status: ${item.value}</span>
+                  </td>
+                  <td style="border-color:#fecaca;">
+                    <div style="color:#7f1d1d; font-style:italic; font-weight:500;">&ldquo;${item.remarks}&rdquo;</div>
+                    <span style="display:inline-block; margin-top:3px; font-size:8px; color:#b91c1c; font-weight:700; background:#fee2e2; padding:1px 4px; border-radius:2px;">⚠️ ACTION DUE</span>
+                  </td>
+                </tr>`
+                )
+                .join("")
+            )
+            .join("")}
+        </tbody>
+      </table>
+      `
+      : `
+      <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:10px; color:#166534; display:flex; align-items:center; gap:8px;">
+        <span style="font-size:16px;">✅</span>
+        <div>
+          <strong>Zero Defects Flagged:</strong> All ${submissions ? submissions.length : 0} executed checksheets achieved 100% operational &amp; HACCP hygiene compliance. No non-conformities reported.
+        </div>
+      </div>
+      `
+  }
+
+  <!-- SECTION 2: TEA DISTRIBUTION -->
+  <div class="section-title">2. Shop Floor Tea Distribution &amp; Wastage Log</div>
   <table>
     <thead>
       <tr>
@@ -509,7 +833,8 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
-  <div class="section-title">2. Canteen Meal Counter Readiness &amp; Plate Reconciliations</div>
+  <!-- SECTION 3: CANTEEN COUNTERS -->
+  <div class="section-title">3. Canteen Meal Counter Readiness &amp; Plate Reconciliations</div>
   <table>
     <thead>
       <tr>
@@ -518,7 +843,7 @@ export async function generatePdfBuffer(reportData) {
         <th>Status</th>
         <th>Prepared Plates</th>
         <th>Consumed Plates</th>
-        <th>Balance Balance</th>
+        <th>Balance Plates</th>
       </tr>
     </thead>
     <tbody>
@@ -541,7 +866,8 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
-  <div class="section-title">3. Factory Overtime (OT) Participant Headcount</div>
+  <!-- SECTION 4: OVERTIME -->
+  <div class="section-title">4. Factory Overtime (OT) Participant Headcount</div>
   <table>
     <thead>
       <tr>
@@ -573,6 +899,7 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
+  <!-- SECTION 5: 3-TIER GOVERNANCE SIGN-OFF -->
   <div class="sign-section">
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
       Official 3-Tier Governance Sign-Off &bull; Standard Operating Procedure SOP-OPS-04

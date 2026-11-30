@@ -124,7 +124,8 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(content).toContain("2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE LOG");
     expect(content).toContain("3. CANTEEN MEAL COUNTER READINESS");
     expect(content).toContain("4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER");
-    expect(content).toContain("5. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF");
+    expect(content).toContain("5. CHECKSHEET QUALITY DEFECT REGISTER & CORRECTIVE ACTION");
+    expect(content).toContain("OFFICIAL 3-TIER GOVERNANCE SIGN-OFF");
     // Check Values
     expect(content).toContain("Machine Shop");
     expect(content).toContain("Main Line Counter");

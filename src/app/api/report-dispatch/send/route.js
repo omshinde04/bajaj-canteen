@@ -9,6 +9,7 @@ import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
 import { recordAuditLog } from "@/lib/audit";
 import { sendWhatsAppReportMessage, formatDailyReportParameters } from "@/lib/whatsapp";
+import { getOperationalAuditData } from "@/lib/report-generator";
 
 export async function POST(req) {
   try {
@@ -50,49 +51,9 @@ export async function POST(req) {
       });
     }
 
-    // 2. Aggregate Operational Metrics for the Report Date
-    const startOfDay = new Date(`${reportDate}T00:00:00.000Z`);
-    const endOfDay = new Date(`${reportDate}T23:59:59.999Z`);
-
-    const [
-      totalChecksheets,
-      submissions,
-      teaLogs,
-      counterLogs,
-      overtimeLogs,
-    ] = await Promise.all([
-      CheckSheet.countDocuments({ isActive: true }),
-      Submission.find({ createdAt: { $gte: startOfDay, $lte: endOfDay } }).select("hasDefects").lean(),
-      TeaDeliveryLog.find({ date: reportDate }).lean(),
-      CounterLog.find({ date: reportDate }).lean(),
-      OvertimeLog.find({ date: reportDate }).lean(),
-    ]);
-
-    const filledChecksheets = submissions.length;
-    const fillupPercentage = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
-
-    const totalDeliveredLiters = teaLogs.reduce((acc, t) => acc + (t.deliveredLiters || 0), 0);
-    const totalConsumedLiters = teaLogs.reduce((acc, t) => acc + (t.consumedLiters || 0), 0);
-    const totalWasteLiters = teaLogs.reduce((acc, t) => acc + (t.wasteLiters || 0), 0);
-    const teaWastageRate = totalDeliveredLiters > 0 ? Math.round((totalWasteLiters / totalDeliveredLiters) * 100) : 0;
-
-    const totalConsumedPlates = counterLogs.reduce((acc, c) => acc + (c.consumedPlates || 0), 0);
-    const totalBalancePlates = counterLogs.reduce((acc, c) => acc + (c.balancePlates || 0), 0);
-
-    const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
-
-    const summaryData = {
-      totalChecksheets,
-      filledChecksheets,
-      fillupPercentage,
-      totalDeliveredLiters,
-      totalConsumedLiters,
-      totalWasteLiters,
-      teaWastageRate,
-      totalConsumedPlates,
-      totalBalancePlates,
-      totalOvertimeCount,
-    };
+    // 2. Fetch Aggregated Operational Metrics and Defect Records for Report Date
+    const reportData = await getOperationalAuditData(reportDate);
+    const summaryData = reportData.summary;
 
     // 3. Dispatch to Each Recipient
     const dispatchResults = [];
@@ -115,6 +76,7 @@ export async function POST(req) {
         dateStr: reportDate,
         includePdf: recipient.includePdf !== false,
         includeExcel: recipient.includeExcel !== false,
+        reportData,
       });
 
       const messageStatus = sendResult.success ? "SENT" : "FAILED";
@@ -122,7 +84,7 @@ export async function POST(req) {
       // 4. Log in Notification system
       const notificationRecord = await Notification.create({
         title: `Daily Canteen Audit WhatsApp Dispatch (${reportDate})`,
-        message: `Official operations audit summary dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${fillupPercentage}%, Tea: ${totalDeliveredLiters}L, Wastage: ${totalWasteLiters}L, Plates: ${totalConsumedPlates}, OT: ${totalOvertimeCount} workers.${sendResult.attachments?.length ? ` Attachments: ${sendResult.attachments.map(a => a.filename).join(", ")}` : ""}`,
+        message: `Official operations audit summary dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${summaryData.fillupPercentage}%, Defects: ${summaryData.totalDefectsCount || 0}, Tea: ${summaryData.totalDeliveredLiters}L, Wastage: ${summaryData.totalWasteLiters}L, Plates: ${summaryData.totalConsumedPlates}, OT: ${summaryData.totalOvertimeCount} workers.${sendResult.attachments?.length ? ` Attachments: ${sendResult.attachments.map(a => a.filename).join(", ")}` : ""}`,
         channel: "WHATSAPP",
         direction: "OUTGOING",
         sender: "Bajaj Automated Dispatch System",

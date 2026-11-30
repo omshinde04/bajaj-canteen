@@ -386,20 +386,55 @@ export async function sendWhatsAppReportMessage({
   const date = dateStr || new Date().toISOString().split("T")[0];
   const hostUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || "http://localhost:3000";
 
-  const fullReportText = [
+  let auditData = reportData;
+  if (!auditData) {
+    try {
+      auditData = await getOperationalAuditData(date);
+    } catch (dataErr) {
+      console.warn("Could not retrieve audit data for report dispatch:", dataErr?.message);
+    }
+  }
+
+  const effectiveSummary = auditData?.summary || summary;
+  const defectRecords = auditData?.defectRecords || [];
+
+  const fullReportLines = [
     `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
     `📅 *Date:* ${date} | *Facility:* Akurdi Industrial Complex`,
     ``,
     `Hello *${recipientName}*, here is today's verified operational ledger:`,
     ``,
     `✅ *OPERATIONAL KPI SUMMARY:*`,
-    `• 📋 *Checksheets SLA:* ${summary.fillupPercentage || 0}% (${summary.filledChecksheets || 0}/${summary.totalChecksheets || 0} Executed)`,
-    `• ☕ *Tea Dispatched:* ${summary.totalDeliveredLiters || 0} Liters`,
-    `• ☕ *Net Tea Consumed:* ${summary.totalConsumedLiters || 0} Liters`,
-    `• ⚠️ *Tea Wastage:* ${summary.totalWasteLiters || 0} Liters (${summary.teaWastageRate || 0}%)`,
-    `• 🍽️ *Meal Service Plates:* ${summary.totalConsumedPlates || 0} Consumed (Balance: ${summary.totalBalancePlates || 0})`,
-    `• ⏱️ *Factory Overtime:* ${summary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
+    `• 📋 *Checksheets SLA:* ${effectiveSummary.fillupPercentage || 0}% (${effectiveSummary.filledChecksheets || 0}/${effectiveSummary.totalChecksheets || 0} Executed)`,
+    `• ⚠️ *Defects Flagged:* ${effectiveSummary.totalDefectsCount || 0} (${(effectiveSummary.totalDefectsCount || 0) > 0 ? "Corrective Action Required" : "Zero Defects"})`,
+    `• ☕ *Tea Dispatched:* ${effectiveSummary.totalDeliveredLiters || 0} Liters`,
+    `• ☕ *Net Tea Consumed:* ${effectiveSummary.totalConsumedLiters || 0} Liters`,
+    `• ⚠️ *Tea Wastage:* ${effectiveSummary.totalWasteLiters || 0} Liters (${effectiveSummary.teaWastageRate || 0}%)`,
+    `• 🍽️ *Meal Service Plates:* ${effectiveSummary.totalConsumedPlates || 0} Consumed (Balance: ${effectiveSummary.totalBalancePlates || 0})`,
+    `• ⏱️ *Factory Overtime:* ${effectiveSummary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
     ``,
+  ];
+
+  if (defectRecords.length > 0) {
+    fullReportLines.push(`🚨 *QUALITY DEFECT REGISTER (${effectiveSummary.totalDefectsCount || defectRecords.length} Issues):*`);
+    defectRecords.forEach((rec) => {
+      fullReportLines.push(`• *${rec.checksheetCode}* - ${rec.checksheetTitle}`);
+      fullReportLines.push(`  📍 Dept: ${rec.departmentName} (${rec.shiftName}) | Op: ${rec.operatorName}`);
+      rec.failedItems.forEach((f) => {
+        fullReportLines.push(`  ⚠️ *Defect:* ${f.label} [${f.value}]`);
+        if (f.remarks) {
+          fullReportLines.push(`  💬 *Remark:* "${f.remarks}"`);
+        }
+      });
+      fullReportLines.push(`  🔧 *Action:* Floor remediation required`);
+    });
+    fullReportLines.push(``);
+  } else {
+    fullReportLines.push(`✅ *QUALITY STATUS:* Zero Defects (100% Compliant across all executed checksheets)`);
+    fullReportLines.push(``);
+  }
+
+  fullReportLines.push(
     `📥 *OFFICIAL REPORT ATTACHMENTS & DOWNLOADS:*`,
     `• 📄 Audit PDF: ${hostUrl}/api/reports/export?date=${date}&format=pdf`,
     `• 📊 Excel Workbook (.xlsx): ${hostUrl}/api/reports/export?date=${date}&format=excel`,
@@ -409,8 +444,10 @@ export async function sendWhatsAppReportMessage({
     `• Verified By: Kavita Joshi (HACCP Lead)`,
     `• Dispatched By: Super Administrator`,
     ``,
-    `_Generated automatically via Bajaj Canteen Operations OS 2.0_`,
-  ].join("\n");
+    `_Generated automatically via Bajaj Canteen Operations OS 2.0_`
+  );
+
+  const fullReportText = fullReportLines.join("\n");
 
   if (token && phoneId) {
     try {
@@ -424,11 +461,11 @@ export async function sendWhatsAppReportMessage({
         bodyParameters: [
           recipientName,
           date,
-          `${summary.fillupPercentage || 0}%`,
-          summary.totalDeliveredLiters || 0,
-          `${summary.totalWasteLiters || 0} (${summary.teaWastageRate || 0}%)`,
-          summary.totalConsumedPlates || 0,
-          summary.totalOvertimeCount || 0,
+          `${effectiveSummary.fillupPercentage || 0}%`,
+          effectiveSummary.totalDeliveredLiters || 0,
+          `${effectiveSummary.totalWasteLiters || 0} (${effectiveSummary.teaWastageRate || 0}%)`,
+          effectiveSummary.totalConsumedPlates || 0,
+          effectiveSummary.totalOvertimeCount || 0,
         ],
       });
 
@@ -455,15 +492,6 @@ export async function sendWhatsAppReportMessage({
 
       // 3. Dispatch PDF & Excel Attachments if requested
       const attachments = [];
-      let auditData = reportData;
-
-      if ((includePdf || includeExcel) && !auditData) {
-        try {
-          auditData = await getOperationalAuditData(date);
-        } catch (dataErr) {
-          console.warn("Could not retrieve audit data for document export:", dataErr?.message);
-        }
-      }
 
       // Send PDF Document
       if (includePdf && auditData) {

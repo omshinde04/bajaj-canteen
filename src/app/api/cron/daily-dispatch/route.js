@@ -11,6 +11,7 @@ import DispatchSchedule from "@/models/DispatchSchedule";
 import CronExecutionLog from "@/models/CronExecutionLog";
 import { recordAuditLog } from "@/lib/audit";
 import { sendWhatsAppReportMessage } from "@/lib/whatsapp";
+import { getOperationalAuditData } from "@/lib/report-generator";
 import {
   getOrCreateDispatchSchedule,
   isCronDueNow,
@@ -75,46 +76,9 @@ async function executeDailyDispatch(req) {
       });
     }
 
-    // 4. Aggregate daily operations data
-    const startOfDay = new Date(`${todayStr}T00:00:00.000Z`);
-    const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
-
-    const [
-      totalChecksheets,
-      submissions,
-      teaLogs,
-      counterLogs,
-      overtimeLogs,
-    ] = await Promise.all([
-      CheckSheet.countDocuments({ isActive: true }),
-      Submission.find({ createdAt: { $gte: startOfDay, $lte: endOfDay } }).select("hasDefects").lean(),
-      TeaDeliveryLog.find({ date: todayStr }).lean(),
-      CounterLog.find({ date: todayStr }).lean(),
-      OvertimeLog.find({ date: todayStr }).lean(),
-    ]);
-
-    const filledChecksheets = submissions.length;
-    const fillupPercentage = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
-    const totalDeliveredLiters = teaLogs.reduce((acc, t) => acc + (t.deliveredLiters || 0), 0);
-    const totalConsumedLiters = teaLogs.reduce((acc, t) => acc + (t.consumedLiters || 0), 0);
-    const totalWasteLiters = teaLogs.reduce((acc, t) => acc + (t.wasteLiters || 0), 0);
-    const teaWastageRate = totalDeliveredLiters > 0 ? Math.round((totalWasteLiters / totalDeliveredLiters) * 100) : 0;
-    const totalConsumedPlates = counterLogs.reduce((acc, c) => acc + (c.consumedPlates || 0), 0);
-    const totalBalancePlates = counterLogs.reduce((acc, c) => acc + (c.balancePlates || 0), 0);
-    const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
-
-    const summaryData = {
-      totalChecksheets,
-      filledChecksheets,
-      fillupPercentage,
-      totalDeliveredLiters,
-      totalConsumedLiters,
-      totalWasteLiters,
-      teaWastageRate,
-      totalConsumedPlates,
-      totalBalancePlates,
-      totalOvertimeCount,
-    };
+    // 4. Aggregate daily operations data and defect register
+    const reportData = await getOperationalAuditData(todayStr);
+    const summaryData = reportData.summary;
 
     // 5. Batch Dispatch to WhatsApp (with PDF and Excel attachments as configured)
     const dispatchResults = [];
@@ -133,6 +97,7 @@ async function executeDailyDispatch(req) {
         dateStr: todayStr,
         includePdf,
         includeExcel,
+        reportData,
       });
 
       const messageStatus = sendResult.success ? "SENT" : "FAILED";
