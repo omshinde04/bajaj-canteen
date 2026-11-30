@@ -69,6 +69,7 @@ export default function ReportDispatchPage() {
   const [testSending, setTestSending] = useState(null);
   const [batchSending, setBatchSending] = useState(false);
   const [successToast, setSuccessToast] = useState("");
+  const [errorToast, setErrorToast] = useState("");
 
   // Cron schedule state
   const [cronSettings, setCronSettings] = useState(null);
@@ -200,6 +201,8 @@ export default function ReportDispatchPage() {
 
   const handleSendTestReport = async (recipient) => {
     setTestSending(recipient._id);
+    setSuccessToast("");
+    setErrorToast("");
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
@@ -210,15 +213,19 @@ export default function ReportDispatchPage() {
       if (data.success) {
         fetchRecipients();
         const result = data.results?.[0];
+        if (result?.status === "FAILED") {
+          showErrorToast(result.error || "WhatsApp delivery failed via Meta Cloud API.");
+          return;
+        }
         const modeNotice = result?.simulated ? " (Simulation Mode)" : " (Live Meta Cloud API)";
         const templateNote = result?.notice ? " (Official template)" : "";
         showToast(`WhatsApp report dispatched to ${recipient.name}${templateNote}!${modeNotice} Check your WhatsApp.`);
       } else {
-        alert(`Failed to dispatch WhatsApp message: ${data.error}`);
+        showErrorToast(data.error || "Failed to dispatch WhatsApp message.");
       }
     } catch (e) {
       console.error(e);
-      alert("Error triggering WhatsApp dispatch.");
+      showErrorToast("Error triggering WhatsApp dispatch.");
     } finally {
       setTestSending(null);
     }
@@ -227,6 +234,8 @@ export default function ReportDispatchPage() {
   const handleBatchDispatch = async () => {
     if (!confirm("Are you sure you want to dispatch today's automated audit report to all active daily WhatsApp recipients?")) return;
     setBatchSending(true);
+    setSuccessToast("");
+    setErrorToast("");
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
@@ -236,13 +245,20 @@ export default function ReportDispatchPage() {
       const data = await res.json();
       if (data.success) {
         fetchRecipients();
-        showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} delivered via Meta Cloud API! Check your WhatsApp.`);
+        if (data.failedCount > 0 && data.dispatchedCount === 0) {
+          const firstError = data.results?.find((r) => r.status === "FAILED")?.error || "All dispatches failed via Meta Cloud API.";
+          showErrorToast(`WhatsApp batch failed (0/${data.results?.length || 0} delivered): ${firstError}`);
+        } else if (data.failedCount > 0) {
+          showToast(`WhatsApp batch partial: ${data.dispatchedCount} sent, ${data.failedCount} failed.`);
+        } else {
+          showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} delivered via Meta Cloud API! Check your WhatsApp.`);
+        }
       } else {
-        alert(`Batch dispatch error: ${data.error}`);
+        showErrorToast(data.error || "Batch dispatch error.");
       }
     } catch (e) {
       console.error(e);
-      alert("Error executing batch dispatch.");
+      showErrorToast("Error executing batch dispatch.");
     } finally {
       setBatchSending(false);
     }
@@ -311,7 +327,12 @@ export default function ReportDispatchPage() {
 
   const showToast = (msg) => {
     setSuccessToast(msg);
-    setTimeout(() => setSuccessToast(""), 4000);
+    setTimeout(() => setSuccessToast(""), 5000);
+  };
+
+  const showErrorToast = (msg) => {
+    setErrorToast(msg);
+    setTimeout(() => setErrorToast(""), 8000);
   };
 
   return (
@@ -442,11 +463,34 @@ export default function ReportDispatchPage() {
         </button>
       </div>
 
-      {/* TOAST NOTIFICATION */}
+      {/* TOAST NOTIFICATIONS */}
       {successToast && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-xs animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span className="font-medium">{successToast}</span>
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span className="font-medium">{successToast}</span>
+          </div>
+          <button
+            onClick={() => setSuccessToast("")}
+            className="text-emerald-700 hover:text-emerald-950 font-bold px-1.5 cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
+      {errorToast && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span className="font-medium">{errorToast}</span>
+          </div>
+          <button
+            onClick={() => setErrorToast("")}
+            className="text-rose-700 hover:text-rose-950 font-bold px-1.5 cursor-pointer"
+          >
+            &times;
+          </button>
         </div>
       )}
 

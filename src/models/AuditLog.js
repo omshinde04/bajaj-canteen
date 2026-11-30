@@ -33,6 +33,12 @@ const AuditLogSchema = new mongoose.Schema(
         "SUBMISSION_APPROVED",
         "SUBMISSION_REJECTED",
         "SUBMISSION_FLAGGED",
+        "WHATSAPP_REPORT_DISPATCH",
+        "CRON_DAILY_WHATSAPP_DISPATCH",
+        "CRON_SCHEDULE_UPDATED",
+        "RECIPIENT_ADDED",
+        "RECIPIENT_UPDATED",
+        "RECIPIENT_DELETED",
       ],
     },
     module: {
