@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import StockAudit from "@/models/StockAudit";
 import Notification from "@/models/Notification";
-
+import { authenticateRequest } from "@/lib/rbac";
 
 const PRODUCTS = [
   { id: "parle-g", name: "Parle-G" },
@@ -14,6 +14,11 @@ const PRODUCTS = [
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
@@ -118,6 +123,11 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const body = await req.json();
 

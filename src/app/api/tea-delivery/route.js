@@ -3,9 +3,15 @@ import { connectDB } from "@/lib/db";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import Department from "@/models/Department";
 import Notification from "@/models/Notification";
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { searchParams } = new URL(req.url);
     const month = searchParams.get("month"); // e.g. "2026-11"
@@ -166,6 +172,11 @@ export async function GET(req) {
 // 1. Deliver Tea (Stage 1)
 export async function POST(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const body = await req.json();
 

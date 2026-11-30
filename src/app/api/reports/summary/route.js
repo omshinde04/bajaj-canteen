@@ -8,9 +8,15 @@ import CounterLog from "@/models/CounterLog";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import StockAudit from "@/models/StockAudit";
 import OvertimeLog from "@/models/OvertimeLog";
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { searchParams } = new URL(req.url);
 

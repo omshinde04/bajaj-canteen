@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Notification from "@/models/Notification";
 import { recordAuditLog } from "@/lib/audit";
-
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { searchParams } = new URL(req.url);
     const channel = searchParams.get("channel"); // NORMAL, WHATSAPP, EMAIL
@@ -68,6 +73,11 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const body = await req.json();
     const { title, message, channel, recipient, priority } = body;
@@ -107,6 +117,11 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const body = await req.json();
     const { id, markAllRead } = body;

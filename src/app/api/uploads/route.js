@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { uploadToCloudinary, isCloudinaryConfigured } from "@/lib/cloudinary";
+import { authenticateRequest } from "@/lib/rbac";
 
 // In-Memory Rate Limiter: max 30 uploads per minute per IP
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -47,8 +48,32 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 Megabytes
 
+function validateMagicBytes(buffer) {
+  if (!buffer || buffer.length < 4) return false;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return true;
+  // GIF: GIF87a or GIF89a
+  if (buffer.toString("ascii", 0, 3) === "GIF") return true;
+  // WebP: RIFF .... WEBP
+  if (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") return true;
+  // HEIC / HEIF / ISO Media (ftyp box)
+  if (buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp") return true;
+
+  return false;
+}
+
 export async function POST(req) {
   try {
+    // 0. Authenticate Caller
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(
+        { success: false, error: auth.error || "Authentication required to upload media." },
+        { status: auth.status || 401 }
+      );
+    }
     // 1. Rate Limiting Check
     const ip =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -112,10 +137,30 @@ export async function POST(req) {
       );
     }
 
-    const rawExt = file.name ? path.extname(file.name) || ".jpg" : ".jpg";
-    const filename = `evidence_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${rawExt}`;
+    // 5. Deep Inspection: Validate Magic File Signatures (Anti-Spoofing)
+    if (!validateMagicBytes(buffer)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid file content: File signature does not match permitted image formats (JPEG, PNG, WebP, GIF, HEIC).",
+        },
+        { status: 400 }
+      );
+    }
 
-    // 5. Cloudinary Production Upload with Graceful Fallback
+    const extMap = {
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/png": ".png",
+      "image/webp": ".webp",
+      "image/gif": ".gif",
+      "image/heic": ".heic",
+      "image/heif": ".heif",
+    };
+    const safeExt = extMap[mimeType] || ".jpg";
+    const filename = `evidence_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${safeExt}`;
+
+    // 6. Cloudinary Production Upload with Graceful Fallback
     if (isCloudinaryConfigured) {
       try {
         const cloudResult = await uploadToCloudinary(buffer, {

@@ -4,41 +4,27 @@ import OvertimeLog from "@/models/OvertimeLog";
 import Department from "@/models/Department";
 import User from "@/models/User";
 import Notification from "@/models/Notification";
-
-function decodeJwt(token) {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const jsonStr = atob(base64);
-    return JSON.parse(jsonStr);
-  } catch (err) {
-    return null;
-  }
-}
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
-    const token = req.cookies.get("bajaj_token")?.value;
-    const payload = token ? decodeJwt(token) : null;
+    const currentUser = auth.user;
 
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
     const shift = searchParams.get("shift"); // optional: "GENERAL", "SHIFT_1", "SHIFT_2", "SHIFT_3"
     let departmentId = searchParams.get("departmentId");
 
-    // Fetch user details if authenticated
-    let currentUser = null;
-    if (payload?.userId) {
-      currentUser = await User.findById(payload.userId).populate("role department").lean();
-    }
-
-    const isOTSupervisor = currentUser?.role?.code === "OT_SUPERVISOR";
-
     // If OT Supervisor, strictly force their department
+    const isOTSupervisor = currentUser?.role?.code === "OT_SUPERVISOR";
     if (isOTSupervisor && currentUser?.department) {
-      departmentId = currentUser.department._id.toString();
+      departmentId = currentUser.department._id ? currentUser.department._id.toString() : currentUser.department.toString();
     }
 
     // Production departments list
@@ -104,15 +90,13 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    await connectDB();
-    const token = req.cookies.get("bajaj_token")?.value;
-    const payload = token ? decodeJwt(token) : null;
-
-    let currentUser = null;
-    if (payload?.userId) {
-      currentUser = await User.findById(payload.userId).populate("role department").lean();
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
+    await connectDB();
+    const currentUser = auth.user;
     const isOTSupervisor = currentUser?.role?.code === "OT_SUPERVISOR";
     const body = await req.json();
 

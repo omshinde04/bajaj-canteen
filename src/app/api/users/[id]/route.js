@@ -31,6 +31,20 @@ export const PATCH = requirePermission("manage_users")(async (req, { params, use
     }
 
     await connectDB();
+
+    const targetUser = await User.findById(id).populate("role");
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // Protected Account Defense: Prevent self-deactivation or demoting primary super admin
+    if (user._id?.toString() === id.toString() && parsed.data.isActive === false) {
+      return NextResponse.json({ error: "Forbidden: You cannot deactivate your own active administrative account." }, { status: 400 });
+    }
+    if (targetUser.role?.code === "SUPER_ADMIN" && parsed.data.roleId && user.role?.code !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Only a Super Administrator can modify another Super Admin account." }, { status: 403 });
+    }
+
     const updatePayload = { ...parsed.data };
     if (updatePayload.roleId) {
       updatePayload.role = updatePayload.roleId;
@@ -79,7 +93,23 @@ export const PATCH = requirePermission("manage_users")(async (req, { params, use
 export const DELETE = requirePermission("manage_users")(async (req, { params, user }) => {
   try {
     const { id } = await params;
+
+    // Prevent self-deletion
+    if (user._id?.toString() === id.toString()) {
+      return NextResponse.json({ error: "Forbidden: You cannot delete or deactivate your own account." }, { status: 400 });
+    }
+
     await connectDB();
+
+    const targetUser = await User.findById(id).populate("role");
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // Protect Super Admin from being deleted
+    if (targetUser.role?.code === "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden: The root Super Administrator account cannot be deleted or deactivated." }, { status: 403 });
+    }
 
     // Toggle active status or soft delete
     const updated = await User.findByIdAndUpdate(id, { isActive: false }, { new: true });

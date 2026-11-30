@@ -12,6 +12,7 @@ import CronExecutionLog from "@/models/CronExecutionLog";
 import { recordAuditLog } from "@/lib/audit";
 import { sendWhatsAppReportMessage } from "@/lib/whatsapp";
 import { getOperationalAuditData } from "@/lib/report-generator";
+import { authenticateRequest } from "@/lib/rbac";
 import {
   getOrCreateDispatchSchedule,
   isCronDueNow,
@@ -28,13 +29,20 @@ async function executeDailyDispatch(req) {
     const authHeader = req.headers.get("authorization") || "";
     const querySecret = url.searchParams.get("secret");
 
-    // 1. Verify Cron Security Key (if CRON_SECRET is configured and not forced from internal admin)
+    // 1. Verify Cron Security Key or Authenticated Admin Session
     const expectedSecret = process.env.CRON_SECRET?.trim();
-    if (expectedSecret && !isForced) {
-      const token = authHeader.replace(/^Bearer\s+/i, "").trim() || querySecret;
-      if (token !== expectedSecret) {
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim() || querySecret;
+    const isCronAuthorized = expectedSecret && token === expectedSecret;
+
+    if (!isCronAuthorized) {
+      const auth = await authenticateRequest(req);
+      const isAdmin =
+        auth.authenticated &&
+        (auth.user?.role?.code === "SUPER_ADMIN" || auth.user?.role?.code === "ADMIN");
+
+      if (!isAdmin) {
         return NextResponse.json(
-          { success: false, error: "Unauthorized cron execution request." },
+          { success: false, error: "Unauthorized: Valid CRON_SECRET or Admin session required." },
           { status: 401 }
         );
       }

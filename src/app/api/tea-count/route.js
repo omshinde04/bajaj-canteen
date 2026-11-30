@@ -3,10 +3,15 @@ import { connectDB } from "@/lib/db";
 import TeaCount from "@/models/TeaCount";
 import Department from "@/models/Department";
 import { recordAuditLog } from "@/lib/audit";
-
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
@@ -57,6 +62,11 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const body = await req.json();
     const { departmentId, date, session, count, notes, loggedBy } = body;

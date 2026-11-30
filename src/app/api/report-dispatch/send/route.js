@@ -10,9 +10,24 @@ import OvertimeLog from "@/models/OvertimeLog";
 import { recordAuditLog } from "@/lib/audit";
 import { sendWhatsAppReportMessage, formatDailyReportParameters } from "@/lib/whatsapp";
 import { getOperationalAuditData } from "@/lib/report-generator";
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function POST(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    const isAuthorized =
+      auth.user?.role?.code === "SUPER_ADMIN" ||
+      auth.user?.role?.code === "ADMIN" ||
+      auth.user?.role?.permissions?.includes("manage_settings") ||
+      auth.user?.role?.permissions?.includes("export");
+
+    if (!isAuthorized) {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin privileges required to dispatch reports." }, { status: 403 });
+    }
+
     await connectDB();
     const body = await req.json();
     const { recipientId, all, frequency = "DAILY", date, templateName = "canteen_daily_report_v1" } = body;

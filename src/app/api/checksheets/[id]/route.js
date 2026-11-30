@@ -5,9 +5,15 @@ import CheckSheet from "@/models/CheckSheet";
 import Department from "@/models/Department";
 import Shift from "@/models/Shift";
 import { recordAuditLog } from "@/lib/audit";
+import { authenticateRequest, requirePermission } from "@/lib/rbac";
 
 export async function GET(req, { params }) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+
     await connectDB();
     const { id } = await params;
 
@@ -23,11 +29,11 @@ export async function GET(req, { params }) {
     return NextResponse.json({ success: true, checkSheet });
   } catch (error) {
     console.error("Error fetching check sheet:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
 
-export async function DELETE(req, { params }) {
+export const DELETE = requirePermission("manage_checksheets")(async (req, { params, user }) => {
   try {
     await connectDB();
     const { id } = await params;
@@ -39,20 +45,23 @@ export async function DELETE(req, { params }) {
     }
 
     await recordAuditLog({
+      actorId: user._id,
+      actorName: user.name,
       action: "CHECKSHEET_DELETED",
       targetId: id,
       module: "CheckSheet",
       details: { title: deleted.title, code: deleted.code },
+      req,
     });
 
     return NextResponse.json({ success: true, message: "Check sheet deleted successfully" });
   } catch (error) {
     console.error("Error deleting check sheet:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
-}
+});
 
-export async function PUT(req, { params }) {
+export const PUT = requirePermission("manage_checksheets")(async (req, { params, user }) => {
   try {
     await connectDB();
     const { id } = await params;
@@ -75,19 +84,20 @@ export async function PUT(req, { params }) {
     }
 
     await recordAuditLog({
+      actorId: user._id,
+      actorName: user.name,
       action: "CHECKSHEET_UPDATED",
       targetId: id,
       module: "CheckSheet",
       details: { title: updated.title, code: updated.code },
+      req,
     });
 
     return NextResponse.json({ success: true, checkSheet: updated });
   } catch (error) {
     console.error("Error updating check sheet:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(req, { params }) {
-  return PUT(req, { params });
-}
+export const PATCH = PUT;

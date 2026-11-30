@@ -69,7 +69,7 @@ export async function POST(req) {
       });
 
       return NextResponse.json(
-        { error: "Invalid credentials or account inactive" },
+        { error: "Invalid email or password" },
         { status: 401 }
       );
     }
@@ -87,7 +87,7 @@ export async function POST(req) {
       });
 
       return NextResponse.json(
-        { error: "Invalid credentials" },
+        { error: "Invalid email or password" },
         { status: 401 }
       );
     }

@@ -8,9 +8,26 @@ import {
   formatTimeRemaining,
 } from "@/lib/cron-scheduler";
 import { recordAuditLog } from "@/lib/audit";
+import { authenticateRequest } from "@/lib/rbac";
 
-export async function GET() {
+function checkAdminPermission(user) {
+  return (
+    user?.role?.code === "SUPER_ADMIN" ||
+    user?.role?.code === "ADMIN" ||
+    user?.role?.permissions?.includes("manage_settings")
+  );
+}
+
+export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    if (!checkAdminPermission(auth.user)) {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required." }, { status: 403 });
+    }
+
     await connectDB();
     const schedule = await getOrCreateDispatchSchedule();
 
@@ -44,6 +61,14 @@ export async function GET() {
 
 export async function PUT(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    if (!checkAdminPermission(auth.user)) {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required." }, { status: 403 });
+    }
+
     await connectDB();
     const body = await req.json();
     const {

@@ -51,6 +51,14 @@ export const PATCH = requirePermission("approve")(async (req, { params, user }) 
 
     const userId = user._id || user.id;
 
+    // Strict Business Logic: Prevent self-approval (Maker-Checker Segregation)
+    if (submission.submittedBy && String(submission.submittedBy) === String(userId)) {
+      return NextResponse.json(
+        { error: "Forbidden: Self-approval is strictly prohibited under factory HACCP SOP. A different supervisor must verify." },
+        { status: 403 }
+      );
+    }
+
     // Generate SHA-256 Digital Signature Hash
     const signaturePayload = `${submission._id}:${userId}:${now.toISOString()}:${newStatus}`;
     const signatureHash = crypto

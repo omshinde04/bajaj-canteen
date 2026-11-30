@@ -5,9 +5,15 @@ import {
   generateExcelWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
+import { authenticateRequest } from "@/lib/rbac";
 
 export async function GET(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
     const format = (searchParams.get("format") || "pdf").toLowerCase();
@@ -59,6 +65,7 @@ export async function GET(req) {
       },
     });
   } catch (error) {
+    if (error?.digest === "NEXT_PRERENDER_INTERRUPTED") throw error;
     console.error("Report Export API Error:", error);
     return NextResponse.json(
       { success: false, error: error.message || "Failed to generate report export" },
