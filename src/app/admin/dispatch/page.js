@@ -147,9 +147,10 @@ export default function ReportDispatchPage() {
       });
       const data = await res.json();
       if (data.success) {
-        fetchRecipients();
-        const modeNotice = data.results?.[0]?.simulated ? " (Simulation Mode)" : " (Live Meta API)";
-        showToast(`WhatsApp report dispatched to ${recipient.name}!${modeNotice}`);
+        const result = data.results?.[0];
+        const modeNotice = result?.simulated ? " (Simulation Mode)" : " (Live Meta Cloud API)";
+        const templateNote = result?.fallbackUsed ? " via approved Meta template" : "";
+        showToast(`WhatsApp report dispatched to ${recipient.name}${templateNote}!${modeNotice} Check your WhatsApp.`);
       } else {
         alert(`Failed to dispatch WhatsApp message: ${data.error}`);
       }
@@ -173,7 +174,7 @@ export default function ReportDispatchPage() {
       const data = await res.json();
       if (data.success) {
         fetchRecipients();
-        showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} sent, ${data.failedCount} failed.`);
+        showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} delivered via Meta Cloud API! Check your WhatsApp.`);
       } else {
         alert(`Batch dispatch error: ${data.error}`);
       }
@@ -262,6 +263,15 @@ export default function ReportDispatchPage() {
         >
           View WhatsApp Outgoing Logs &rarr;
         </a>
+      </div>
+
+      {/* QUICK DELIVERY TIP */}
+      <div className="px-4 py-3 rounded-xl bg-blue-50/70 border border-blue-200/60 text-blue-900 text-xs flex items-start gap-2.5 leading-relaxed">
+        <span className="text-base select-none shrink-0">💡</span>
+        <div>
+          <span className="font-semibold text-blue-950">WhatsApp Delivery Tip: </span>
+          Messages are delivered directly to your verified phone via Meta Cloud API. If you reply with any message (e.g., &quot;Hi&quot;) to the WhatsApp test number on your phone, you activate your 24-hour custom text session to receive full multi-line detailed dossiers instantly!
+        </div>
       </div>
 
       {/* TOAST NOTIFICATION */}

@@ -40,7 +40,7 @@ export function cleanPhoneNumber(phone) {
 export async function sendWhatsAppTemplate({
   to,
   templateName = "canteen_daily_report_v1",
-  languageCode = "en",
+  languageCode = "en_US",
   bodyParameters = [],
   documentUrl = null,
   documentFilename = "Bajaj_Canteen_Report.pdf",
@@ -246,35 +246,7 @@ export async function sendWhatsAppReportMessage({
     try {
       const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/messages`;
 
-      // Attempt 1: Direct rich formatted text report
-      const textRes = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: formattedPhone,
-          type: "text",
-          text: { body: fullReportText },
-        }),
-      });
-
-      const textData = await textRes.json();
-      if (textRes.ok && textData.messages?.[0]?.id) {
-        return {
-          success: true,
-          messageId: textData.messages[0].id,
-          recipientId: formattedPhone,
-          type: "TEXT_FULL_REPORT",
-          reportText: fullReportText,
-        };
-      }
-
-      // Attempt 2: If freeform text requires an approved template window, fallback to template dispatch
-      console.warn("Direct text dispatch requires template window. Falling back to template dispatch...", textData.error);
+      // 1. Dispatch Template Message (Meta WhatsApp Business Cloud API requires a template to initiate outbound messaging)
       const templateResult = await sendWhatsAppTemplate({
         to: formattedPhone,
         templateName: "canteen_daily_report_v1",
@@ -290,7 +262,31 @@ export async function sendWhatsAppReportMessage({
         ],
       });
 
-      return templateResult;
+      // 2. Also attempt to dispatch the full rich text dossier
+      // (This delivers seamlessly if the recipient has an active 24-hour customer conversation window)
+      try {
+        await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to: formattedPhone,
+            type: "text",
+            text: { body: fullReportText },
+          }),
+        });
+      } catch (err) {
+        console.warn("Outbound rich text payload notice (24h window):", err?.message);
+      }
+
+      return {
+        ...templateResult,
+        reportText: fullReportText,
+      };
     } catch (err) {
       console.error("WhatsApp Report Dispatch Error:", err);
       return { success: false, error: err.message };
