@@ -1,0 +1,199 @@
+/**
+ * META WHATSAPP BUSINESS CLOUD API INTEGRATION UTILITY (OPTION A)
+ * Official Graph API v21.0 implementation for automated canteen audit dispatch.
+ */
+
+/**
+ * Standardize phone number into E.164 international format without '+' sign.
+ * E.g., "+91 98220 12345" -> "919822012345"
+ *       "9822012345"      -> "919822012345"
+ *       "09822012345"     -> "919822012345"
+ */
+export function cleanPhoneNumber(phone) {
+  if (!phone) return "";
+  let digits = String(phone).replace(/\D/g, "");
+
+  // If 11 digits starting with 0 (Indian local trunk prefix), replace leading 0 with 91
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = "91" + digits.slice(1);
+  }
+
+  // If standard 10-digit Indian mobile number, prepend India country code 91
+  if (digits.length === 10) {
+    digits = "91" + digits;
+  }
+
+  return digits;
+}
+
+/**
+ * Dispatch an approved Message Template via Meta WhatsApp Cloud API.
+ * 
+ * @param {Object} options
+ * @param {string} options.to - Recipient phone number (e.g. "+91 98220 12345")
+ * @param {string} options.templateName - Approved template name (e.g. "canteen_daily_report_v1")
+ * @param {string} [options.languageCode="en"] - Language code (e.g. "en", "en_US", "mr", "hi")
+ * @param {Array<string|number>} [options.bodyParameters=[]] - Dynamic template body variables ({{1}}, {{2}}...)
+ * @param {string} [options.documentUrl] - Optional public HTTPS URL for attached PDF
+ * @param {string} [options.documentFilename] - Optional filename for attached document
+ */
+export async function sendWhatsAppTemplate({
+  to,
+  templateName = "canteen_daily_report_v1",
+  languageCode = "en",
+  bodyParameters = [],
+  documentUrl = null,
+  documentFilename = "Bajaj_Canteen_Report.pdf",
+}) {
+  const formattedPhone = cleanPhoneNumber(to);
+  if (!formattedPhone || formattedPhone.length < 10) {
+    return {
+      success: false,
+      error: `Invalid phone number format: "${to}". Must contain at least 10 digits.`,
+    };
+  }
+
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+
+  // Build the official Meta Cloud API components structure
+  const components = [];
+
+  // 1. Header component (if document PDF is provided)
+  if (documentUrl) {
+    components.push({
+      type: "header",
+      parameters: [
+        {
+          type: "document",
+          document: {
+            link: documentUrl,
+            filename: documentFilename || "Bajaj_Canteen_Audit_Report.pdf",
+          },
+        },
+      ],
+    });
+  }
+
+  // 2. Body component (for positional variables {{1}}, {{2}}...)
+  if (bodyParameters && bodyParameters.length > 0) {
+    components.push({
+      type: "body",
+      parameters: bodyParameters.map((val) => ({
+        type: "text",
+        text: String(val != null ? val : ""),
+      })),
+    });
+  }
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: formattedPhone,
+    type: "template",
+    template: {
+      name: templateName,
+      language: {
+        code: languageCode,
+      },
+      ...(components.length > 0 ? { components } : {}),
+    },
+  };
+
+  // If live credentials are provided in .env.local, make actual HTTP request to Meta Graph API
+  if (token && phoneId) {
+    try {
+      const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/messages`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        console.error("Meta WhatsApp Cloud API Error:", data.error || data);
+        return {
+          success: false,
+          error: data.error?.message || "Failed to dispatch WhatsApp message via Meta Cloud API",
+          details: data.error,
+          payload,
+          simulated: false,
+        };
+      }
+
+      const messageId = data.messages?.[0]?.id || null;
+      return {
+        success: true,
+        messageId,
+        recipientId: data.contacts?.[0]?.wa_id || formattedPhone,
+        simulated: false,
+        payload,
+      };
+    } catch (err) {
+      console.error("Meta WhatsApp Fetch Network Error:", err);
+      return {
+        success: false,
+        error: err.message || "Network error connecting to Meta WhatsApp Cloud API",
+        simulated: false,
+      };
+    }
+  }
+
+  // Fallback Simulation Mode (when live tokens are not yet added to .env.local)
+  const mockMessageId = `sim_wamid_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  console.log(`[WHATSAPP SIMULATION MODE] Message to ${formattedPhone} processed with payload:`, payload);
+
+  return {
+    success: true,
+    simulated: true,
+    messageId: mockMessageId,
+    recipientPhone: formattedPhone,
+    notice: "Live Meta credentials not configured. Simulation logged successfully. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID to .env.local to activate real dispatch.",
+    payload,
+  };
+}
+
+/**
+ * Format daily operational summary values for Meta template body parameters.
+ */
+export function formatDailyReportParameters(summary = {}, recipientName = "Manager", dateStr = "") {
+  return [
+    recipientName || "Operations Manager",                                  // {{1}} Recipient Name
+    dateStr || new Date().toISOString().split("T")[0],                      // {{2}} Date
+    `${summary.fillupPercentage || 0}%`,                                    // {{3}} Checksheets SLA
+    `${summary.totalDeliveredLiters || 0}L`,                                // {{4}} Tea Delivered
+    `${summary.totalConsumedLiters || 0}L`,                                 // {{5}} Tea Consumed
+    `${summary.totalWasteLiters || 0}L (${summary.teaWastageRate || 0}%)`,  // {{6}} Tea Wastage
+    summary.totalConsumedPlates || 0,                                       // {{7}} Meal Plates Consumed
+    summary.totalBalancePlates || 0,                                        // {{8}} Leftover Balance
+    `${summary.totalOvertimeCount || 0} Workers`,                           // {{9}} Total Overtime
+  ];
+}
+
+/**
+ * Format critical defect parameters for instant push notification template.
+ */
+export function formatDefectAlertParameters({
+  recipientName = "Supervisor",
+  checksheetCode = "",
+  checksheetTitle = "",
+  parameterName = "",
+  defectObservation = "",
+  loggedBy = "",
+  timeStr = "",
+}) {
+  return [
+    recipientName,                                        // {{1}} Supervisor Name
+    checksheetCode ? `${checksheetCode} - ${checksheetTitle}` : checksheetTitle, // {{2}} Checksheet
+    parameterName || "General Inspection Point",          // {{3}} Parameter
+    defectObservation || "Non-conformance flagged",       // {{4}} Observation
+    loggedBy || "Floor Operator",                         // {{5}} Logged By
+    timeStr || new Date().toLocaleTimeString("en-IN"),    // {{6}} Timestamp
+  ];
+}

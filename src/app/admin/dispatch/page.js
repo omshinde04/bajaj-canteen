@@ -38,6 +38,7 @@ export default function ReportDispatchPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
   const [testSending, setTestSending] = useState(null);
+  const [batchSending, setBatchSending] = useState(false);
   const [successToast, setSuccessToast] = useState("");
 
   const [formData, setFormData] = useState({
@@ -136,12 +137,52 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleSendTestReport = (recipient) => {
+  const handleSendTestReport = async (recipient) => {
     setTestSending(recipient._id);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/report-dispatch/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientId: recipient._id }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        fetchRecipients();
+        const modeNotice = data.results?.[0]?.simulated ? " (Simulation Mode)" : " (Live Meta API)";
+        showToast(`WhatsApp report dispatched to ${recipient.name}!${modeNotice}`);
+      } else {
+        alert(`Failed to dispatch WhatsApp message: ${data.error}`);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error triggering WhatsApp dispatch.");
+    } finally {
       setTestSending(null);
-      showToast(`Test Report dispatched to ${recipient.name} via Email & WhatsApp!`);
-    }, 1200);
+    }
+  };
+
+  const handleBatchDispatch = async () => {
+    if (!confirm("Are you sure you want to dispatch today's automated audit report to all active daily WhatsApp recipients?")) return;
+    setBatchSending(true);
+    try {
+      const res = await fetch("/api/report-dispatch/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true, frequency: "DAILY" }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        fetchRecipients();
+        showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} sent, ${data.failedCount} failed.`);
+      } else {
+        alert(`Batch dispatch error: ${data.error}`);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error executing batch dispatch.");
+    } finally {
+      setBatchSending(false);
+    }
   };
 
   const showToast = (msg) => {
@@ -169,7 +210,19 @@ export default function ReportDispatchPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            variant="default"
+            size="default"
+            onClick={handleBatchDispatch}
+            disabled={batchSending || recipients.length === 0}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer font-semibold shadow-xs"
+            title="Dispatch today's audit report to all active WhatsApp recipients"
+          >
+            <Send className={`w-4 h-4 mr-1.5 ${batchSending ? "animate-spin" : ""}`} />
+            <span>{batchSending ? "Dispatching WhatsApp..." : "Dispatch Daily WhatsApp"}</span>
+          </Button>
+
           <Button
             variant="default"
             size="default"
@@ -190,6 +243,25 @@ export default function ReportDispatchPage() {
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
           </Button>
         </div>
+      </div>
+
+      {/* META CLOUD API (OPTION A) TELEMETRY BANNER */}
+      <div className="p-3.5 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+          <div>
+            <span className="font-bold text-emerald-400 mr-2">Meta WhatsApp Cloud API (Option A):</span>
+            <span className="text-slate-300">
+              Direct official gateway active. Automated daily EOD batch dispatch scheduled.
+            </span>
+          </div>
+        </div>
+        <a
+          href="/admin/notifications?channel=WHATSAPP"
+          className="text-indigo-300 hover:text-white underline font-mono text-[11px] shrink-0"
+        >
+          View WhatsApp Outgoing Logs &rarr;
+        </a>
       </div>
 
       {/* TOAST NOTIFICATION */}
@@ -252,6 +324,24 @@ export default function ReportDispatchPage() {
                       Monthly Report (Active)
                     </Badge>
                   )}
+                </div>
+
+                {/* Last Dispatched Timestamp */}
+                <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1.5 pt-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                  <span>
+                    Last Sent:{" "}
+                    <b>
+                      {r.lastSentAt
+                        ? new Date(r.lastSentAt).toLocaleString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "Never"}
+                    </b>
+                  </span>
                 </div>
               </div>
 
