@@ -162,9 +162,13 @@ export async function sendWhatsAppTemplate({
 
       if (!res.ok || data.error) {
         console.error("Meta WhatsApp Cloud API Error:", data.error || data);
+        let errorMsg = data.error?.message || "Failed to dispatch WhatsApp message via Meta Cloud API";
+        if (data.error?.code === 190) {
+          errorMsg = "Meta WhatsApp Access Token has expired. Please generate a fresh access token in Meta Developer Portal (Step 1. Try it out > Generate token) and update WHATSAPP_ACCESS_TOKEN in .env.local.";
+        }
         return {
           success: false,
-          error: data.error?.message || "Failed to dispatch WhatsApp message via Meta Cloud API",
+          error: errorMsg,
           details: data.error,
           payload,
           simulated: false,
@@ -239,9 +243,13 @@ export async function uploadWhatsAppMedia({ fileBuffer, mimeType, filename = "do
     const data = await res.json();
     if (!res.ok || !data.id) {
       console.warn("Meta Media Upload Notice:", data.error || data);
+      let errorMsg = data.error?.message || "Failed to upload document to Meta Media API";
+      if (data.error?.code === 190) {
+        errorMsg = "Meta WhatsApp Access Token has expired. Please refresh WHATSAPP_ACCESS_TOKEN in .env.local.";
+      }
       return {
         success: false,
-        error: data.error?.message || "Failed to upload document to Meta Media API",
+        error: errorMsg,
       };
     }
 
@@ -318,9 +326,13 @@ export async function sendWhatsAppDocument({
       const data = await res.json();
       if (!res.ok || data.error) {
         console.warn("WhatsApp Document Dispatch Warning:", data.error || data);
+        let errorMsg = data.error?.message || "Failed to send WhatsApp document";
+        if (data.error?.code === 190) {
+          errorMsg = "Meta WhatsApp Access Token has expired. Please refresh WHATSAPP_ACCESS_TOKEN in .env.local.";
+        }
         return {
           success: false,
-          error: data.error?.message || "Failed to send WhatsApp document",
+          error: errorMsg,
           details: data.error,
         };
       }
