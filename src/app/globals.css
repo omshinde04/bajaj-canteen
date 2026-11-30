@@ -72,22 +72,42 @@ body {
 }
 
 /* ========================================================================= */
-/* PRODUCTION-GRADE PRINT & PDF STYLESHEET                                  */
+/* PRODUCTION-GRADE PRINT & MULTI-PAGE PDF STYLESHEET                       */
 /* ========================================================================= */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 8mm 10mm 8mm;
+    margin: 12mm 10mm 12mm 10mm;
+  }
+
+  /* Force exact color reproduction and disable browser quirks */
+  *, *:before, *:after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
   }
 
   html, body {
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     background-color: #ffffff !important;
     color: #0f172a !important;
-    font-size: 9.5pt !important;
+    font-size: 8.5pt !important;
     line-height: 1.3 !important;
   }
 
-  /* Force hide all navigation chrome and non-print UI */
+  /* CRITICAL: Chrome / Blink clips multi-page printing if any ancestor or wrapper has overflow: auto/scroll/hidden or fixed height */
+  div, main, section, article, table, tbody, thead, tr, td, th,
+  .overflow-x-auto, .overflow-y-auto, .overflow-auto, [class*="overflow-"] {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* Force hide all navigation chrome, sidebar, header, buttons, inputs and non-print UI */
   header, aside, nav, button, input, select, .print\:hidden {
     display: none !important;
   }
@@ -98,28 +118,67 @@ body {
     width: 100% !important;
     max-width: 100% !important;
     overflow: visible !important;
+    display: block !important;
   }
 
-  /* Clean table borders and avoid awkward page row cuts */
+  /* Table multi-page flow and repeating headers */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
 
-  tr, td, th {
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  /* Prevent row splitting across page breaks */
+  tr {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
+  th {
+    padding: 6px 8px !important;
+    font-size: 8pt !important;
+    background-color: #f1f5f9 !important;
+    color: #334155 !important;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+  }
+
+  td {
+    padding: 5px 8px !important;
+    font-size: 8.5pt !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  /* Keep headings with their tables to avoid orphan headers at the bottom of a page */
+  h1, h2, h3, h4, h5 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* For sections that must stay together (e.g. 3-tier sign-off footer, KPI strip) */
+  .print-avoid-break,
   .print\:break-inside-avoid {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
-  /* Remove box shadows in print */
-  * {
-    box-shadow: none !important;
-    text-shadow: none !important;
+  /* Display hidden table rows when printing so all paginated records print */
+  .print-show-row,
+  .print\:table-row {
+    display: table-row !important;
+  }
+
+  /* Crisp borders on badges in black-and-white or color print */
+  .badge, [class*="badge"], span[class*="rounded"] {
+    border: 1px solid #cbd5e1 !important;
   }
 }
 

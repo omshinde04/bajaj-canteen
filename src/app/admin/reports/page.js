@@ -61,6 +61,7 @@ export default function ReportsAndDownloadsPage() {
   const [loading, setLoading] = useState(true);
   const [generatedTimestamp, setGeneratedTimestamp] = useState("");
   const [currentYear, setCurrentYear] = useState("2026");
+  const [isPrinting, setIsPrinting] = useState(false);
 
   // 4. Pagination States for Individual Tables
   const [teaPage, setTeaPage] = useState(1);
@@ -73,6 +74,20 @@ export default function ReportsAndDownloadsPage() {
   const [biscuitPageSize, setBiscuitPageSize] = useState(10);
   const [checksheetPage, setChecksheetPage] = useState(1);
   const [checksheetPageSize, setChecksheetPageSize] = useState(10);
+
+  // Listen to browser print events (Cmd+P, Ctrl+P, browser menu)
+  useEffect(() => {
+    const handleBeforePrint = () => setIsPrinting(true);
+    const handleAfterPrint = () => setIsPrinting(false);
+
+    window.addEventListener("beforeprint", handleBeforePrint);
+    window.addEventListener("afterprint", handleAfterPrint);
+
+    return () => {
+      window.removeEventListener("beforeprint", handleBeforePrint);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, []);
 
   // Initialize dates on mount
   useEffect(() => {
@@ -368,11 +383,18 @@ export default function ReportsAndDownloadsPage() {
 
   // Trigger Native PDF Print
   const handlePrintPDF = () => {
-    window.print();
+    setIsPrinting(true);
+    // Give React time to flush all table rows into the DOM before print snapshot
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => {
+        setIsPrinting(false);
+      }, 500);
+    }, 150);
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black">
+    <div className="space-y-6 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
       {/* ========================================================================= */}
       {/* TOP HEADER & ACTION CONTROLS (HIDDEN DURING PDF PRINT)                    */}
       {/* ========================================================================= */}
@@ -777,7 +799,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 2. TIME-SERIES PERIODIC BREAKDOWN TABLE (FOR MONTHLY OR YEARLY) */}
         {data?.periodicBreakdown && data.periodicBreakdown.length > 0 && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-indigo-600" />
@@ -790,7 +812,7 @@ export default function ReportsAndDownloadsPage() {
               </span>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
               <Table>
                 <TableHeader className="bg-slate-50 print:bg-slate-100">
                   <TableRow>
@@ -827,7 +849,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 3. MODULE A: TEA LITERS LOGISTICS & WASTAGE (SHEET 3) */}
         {(selectedModule === "ALL" || selectedModule === "TEA") && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <Coffee className="w-4 h-4 text-amber-600" />
@@ -841,11 +863,11 @@ export default function ReportsAndDownloadsPage() {
             </div>
 
             {filteredTeaLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
                 No tea distribution records logged for this period and filter.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
                 <Table>
                   <TableHeader className="bg-slate-50 print:bg-slate-100">
                     <TableRow>
@@ -860,26 +882,29 @@ export default function ReportsAndDownloadsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredTeaLogs.slice((teaPage - 1) * teaPageSize, teaPage * teaPageSize).map((t) => (
-                      <TableRow key={t._id}>
-                        <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-600">{t.date}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {t.shift}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-indigo-700">{t.deliveredLiters} L</TableCell>
-                        <TableCell className="font-mono text-slate-600">{t.returnedLiters || 0} L</TableCell>
-                        <TableCell className="font-mono font-bold text-emerald-700">{t.consumedLiters || 0} L</TableCell>
-                        <TableCell className="font-mono font-bold text-rose-600">{t.wasteLiters || 0} L</TableCell>
-                        <TableCell className="text-right">
-                          <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px]">
-                            {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredTeaLogs.map((t, idx) => {
+                      const isPageMatch = idx >= (teaPage - 1) * teaPageSize && idx < teaPage * teaPageSize;
+                      return (
+                        <TableRow key={t._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                          <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{t.date}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {t.shift}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-indigo-700">{t.deliveredLiters} L</TableCell>
+                          <TableCell className="font-mono text-slate-600">{t.returnedLiters || 0} L</TableCell>
+                          <TableCell className="font-mono font-bold text-emerald-700">{t.consumedLiters || 0} L</TableCell>
+                          <TableCell className="font-mono font-bold text-rose-600">{t.wasteLiters || 0} L</TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px]">
+                              {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
 
@@ -906,7 +931,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 4. MODULE B: CANTEEN COUNTERS & PLATES (SHEETS 1 & 2) */}
         {(selectedModule === "ALL" || selectedModule === "COUNTERS") && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <UtensilsCrossed className="w-4 h-4 text-emerald-600" />
@@ -922,11 +947,11 @@ export default function ReportsAndDownloadsPage() {
             </div>
 
             {filteredCounterLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
                 No meal counter records logged for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
                 <Table>
                   <TableHeader className="bg-slate-50 print:bg-slate-100">
                     <TableRow>
@@ -940,28 +965,31 @@ export default function ReportsAndDownloadsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredCounterLogs.slice((counterPage - 1) * counterPageSize, counterPage * counterPageSize).map((c) => (
-                      <TableRow key={c._id}>
-                        <TableCell className="font-semibold text-slate-900">{getCounterTitle(c)}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-600">{c.date}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {getShiftLabel(c.shift)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={c.status === "CLOSED" ? "indigo" : c.status === "OPEN" ? "success" : "outline"}
-                            className="text-[10px]"
-                          >
-                            {c.status === "CLOSED" ? "Closed & Verified" : c.status === "OPEN" ? "Active" : "Awaiting"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-slate-800">{c.totalPlates || 0}</TableCell>
-                        <TableCell className="font-mono font-bold text-emerald-700">{c.consumedPlates || 0}</TableCell>
-                        <TableCell className="font-mono font-bold text-right text-indigo-700">{c.balancePlates || 0}</TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredCounterLogs.map((c, idx) => {
+                      const isPageMatch = idx >= (counterPage - 1) * counterPageSize && idx < counterPage * counterPageSize;
+                      return (
+                        <TableRow key={c._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                          <TableCell className="font-semibold text-slate-900">{getCounterTitle(c)}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{c.date}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {getShiftLabel(c.shift)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={c.status === "CLOSED" ? "indigo" : c.status === "OPEN" ? "success" : "outline"}
+                              className="text-[10px]"
+                            >
+                              {c.status === "CLOSED" ? "Closed & Verified" : c.status === "OPEN" ? "Active" : "Awaiting"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-slate-800">{c.totalPlates || 0}</TableCell>
+                          <TableCell className="font-mono font-bold text-emerald-700">{c.consumedPlates || 0}</TableCell>
+                          <TableCell className="font-mono font-bold text-right text-indigo-700">{c.balancePlates || 0}</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
 
@@ -988,7 +1016,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 5. MODULE C: FACTORY OVERTIME (OT) HEADCOUNT DOSSIER */}
         {(selectedModule === "ALL" || selectedModule === "OVERTIME") && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <Clock className="w-4 h-4 text-blue-600" />
@@ -1000,11 +1028,11 @@ export default function ReportsAndDownloadsPage() {
             </div>
 
             {filteredOvertimeLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
                 No overtime rosters recorded for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
                 <Table>
                   <TableHeader className="bg-slate-50 print:bg-slate-100">
                     <TableRow>
@@ -1018,21 +1046,24 @@ export default function ReportsAndDownloadsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredOvertimeLogs.slice((otPage - 1) * otPageSize, otPage * otPageSize).map((o) => (
-                      <TableRow key={o._id}>
-                        <TableCell className="font-semibold text-slate-900">{o.departmentName}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-600">{o.date}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {o.shift}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-blue-700">{o.twoHourCount || 0}</TableCell>
-                        <TableCell className="font-mono font-bold text-indigo-700">{o.threeHourCount || 0}</TableCell>
-                        <TableCell className="font-mono font-extrabold text-emerald-700">{o.totalCount || 0}</TableCell>
-                        <TableCell className="text-right text-slate-600 text-xs font-medium">{o.loggedBy || "Supervisor"}</TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredOvertimeLogs.map((o, idx) => {
+                      const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
+                      return (
+                        <TableRow key={o._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                          <TableCell className="font-semibold text-slate-900">{o.departmentName}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{o.date}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {o.shift}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-blue-700">{o.twoHourCount || 0}</TableCell>
+                          <TableCell className="font-mono font-bold text-indigo-700">{o.threeHourCount || 0}</TableCell>
+                          <TableCell className="font-mono font-extrabold text-emerald-700">{o.totalCount || 0}</TableCell>
+                          <TableCell className="text-right text-slate-600 text-xs font-medium">{o.loggedBy || "Supervisor"}</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
 
@@ -1059,7 +1090,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 6. MODULE D: BISCUIT & PANTRY INVENTORY AUDIT (SHEET 4) */}
         {(selectedModule === "ALL" || selectedModule === "BISCUITS") && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <Package className="w-4 h-4 text-purple-600" />
@@ -1075,11 +1106,11 @@ export default function ReportsAndDownloadsPage() {
             </div>
 
             {filteredStockLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
                 No biscuit pantry audits logged for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
                 <Table>
                   <TableHeader className="bg-slate-50 print:bg-slate-100">
                     <TableRow>
@@ -1094,18 +1125,21 @@ export default function ReportsAndDownloadsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredStockLogs.slice((biscuitPage - 1) * biscuitPageSize, biscuitPage * biscuitPageSize).map((s) => (
-                      <TableRow key={s._id}>
-                        <TableCell className="font-semibold text-slate-900">{s.productName}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-600">{s.date}</TableCell>
-                        <TableCell className="font-mono">{s.openingStock}</TableCell>
-                        <TableCell className="font-mono text-indigo-700 font-bold">+{s.newAddedStock}</TableCell>
-                        <TableCell className="font-mono text-slate-700">{s.shift1Consumption}</TableCell>
-                        <TableCell className="font-mono text-slate-700">{s.shift2Consumption}</TableCell>
-                        <TableCell className="font-mono font-bold text-amber-700">{s.totalConsumption}</TableCell>
-                        <TableCell className="font-mono font-bold text-right text-emerald-700">{s.closingStock} pkts</TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredStockLogs.map((s, idx) => {
+                      const isPageMatch = idx >= (biscuitPage - 1) * biscuitPageSize && idx < biscuitPage * biscuitPageSize;
+                      return (
+                        <TableRow key={s._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                          <TableCell className="font-semibold text-slate-900">{s.productName}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{s.date}</TableCell>
+                          <TableCell className="font-mono">{s.openingStock}</TableCell>
+                          <TableCell className="font-mono text-indigo-700 font-bold">+{s.newAddedStock}</TableCell>
+                          <TableCell className="font-mono text-slate-700">{s.shift1Consumption}</TableCell>
+                          <TableCell className="font-mono text-slate-700">{s.shift2Consumption}</TableCell>
+                          <TableCell className="font-mono font-bold text-amber-700">{s.totalConsumption}</TableCell>
+                          <TableCell className="font-mono font-bold text-right text-emerald-700">{s.closingStock} pkts</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
 
@@ -1132,7 +1166,7 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 7. MODULE E: CHECKSHEET COMPLIANCE STATUS BREAKDOWN */}
         {(selectedModule === "ALL" || selectedModule === "CHECKSHEETS") && (
-          <div className="space-y-3 pt-2 print:break-inside-avoid">
+          <div className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-indigo-600" />
@@ -1147,7 +1181,7 @@ export default function ReportsAndDownloadsPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
               <Table>
                 <TableHeader className="bg-slate-50 print:bg-slate-100">
                   <TableRow>
@@ -1160,37 +1194,36 @@ export default function ReportsAndDownloadsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredChecksheets
-                    .slice((checksheetPage - 1) * checksheetPageSize, checksheetPage * checksheetPageSize)
-                    .map((cs) => {
-                      const isFilled = (data?.submissions || []).some(
-                        (s) =>
-                          s.checkSheet?._id === cs._id ||
-                          s.checkSheet === cs._id ||
-                          s.checkSheet?.code === cs.code
-                      );
+                  {filteredChecksheets.map((cs, idx) => {
+                    const isPageMatch = idx >= (checksheetPage - 1) * checksheetPageSize && idx < checksheetPage * checksheetPageSize;
+                    const isFilled = (data?.submissions || []).some(
+                      (s) =>
+                        s.checkSheet?._id === cs._id ||
+                        s.checkSheet === cs._id ||
+                        s.checkSheet?.code === cs.code
+                    );
 
-                      return (
-                        <TableRow key={cs._id}>
-                          <TableCell className="font-mono font-bold text-indigo-700">{cs.code}</TableCell>
-                          <TableCell className="font-semibold text-slate-900">{cs.title}</TableCell>
-                          <TableCell className="text-slate-500 text-xs">{cs.category || "Hygiene"}</TableCell>
-                          <TableCell className="text-slate-500 text-xs uppercase">{cs.frequency || "Daily"}</TableCell>
-                          <TableCell className="text-slate-500 text-xs font-mono">{cs.slaHours ? `${cs.slaHours}h Target` : "Daily"}</TableCell>
-                          <TableCell className="text-right">
-                            {isFilled ? (
-                              <Badge variant="success" className="text-[10px]">
-                                Executed &amp; Signed
-                              </Badge>
-                            ) : (
-                              <Badge variant="warning" className="text-[10px]">
-                                Action Due
-                              </Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
+                    return (
+                      <TableRow key={cs._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                        <TableCell className="font-mono font-bold text-indigo-700 print:text-black">{cs.code}</TableCell>
+                        <TableCell className="font-semibold text-slate-900 print:text-black">{cs.title}</TableCell>
+                        <TableCell className="text-slate-500 text-xs print:text-slate-700">{cs.category || "Hygiene"}</TableCell>
+                        <TableCell className="text-slate-500 text-xs uppercase print:text-slate-700">{cs.frequency || "Daily"}</TableCell>
+                        <TableCell className="text-slate-500 text-xs font-mono print:text-slate-700">{cs.slaHours ? `${cs.slaHours}h Target` : "Daily"}</TableCell>
+                        <TableCell className="text-right">
+                          {isFilled ? (
+                            <Badge variant="success" className="text-[10px] print:border print:border-emerald-700 print:text-emerald-900">
+                              Executed &amp; Signed
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px] print:border print:border-amber-700 print:text-amber-900">
+                              Action Due
+                            </Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
 

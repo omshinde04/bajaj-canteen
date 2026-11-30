@@ -48,7 +48,7 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 shadow-xs font-sans">
+    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 shadow-xs font-sans print:hidden">
       {/* Left: Mobile Hamburger Toggle + Search / Context bar */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {/* Mobile Hamburger Menu Button (visible on screens < lg) */}
