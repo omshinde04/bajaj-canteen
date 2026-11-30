@@ -12,6 +12,8 @@ import CounterLog from "./CounterLog.js";
 import TeaDeliveryLog from "./TeaDeliveryLog.js";
 import StockAudit from "./StockAudit.js";
 import OvertimeLog from "./OvertimeLog.js";
+import DispatchSchedule from "./DispatchSchedule.js";
+import CronExecutionLog from "./CronExecutionLog.js";
 
 export {
   Role,
@@ -28,6 +30,8 @@ export {
   TeaDeliveryLog,
   StockAudit,
   OvertimeLog,
+  DispatchSchedule,
+  CronExecutionLog,
 };
 
 export default {
@@ -45,4 +49,6 @@ export default {
   TeaDeliveryLog,
   StockAudit,
   OvertimeLog,
+  DispatchSchedule,
+  CronExecutionLog,
 };
