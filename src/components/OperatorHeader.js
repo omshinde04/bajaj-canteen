@@ -43,9 +43,10 @@ export default function OperatorHeader() {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/login");
     } catch (e) {
-      router.push("/login");
+      console.error("Logout error:", e);
+    } finally {
+      window.location.href = "/login";
     }
   };
 

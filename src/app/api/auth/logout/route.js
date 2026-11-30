@@ -3,6 +3,19 @@ import { extractToken, verifyToken } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import cache from "@/lib/cache";
 
+function clearAuthCookie(response) {
+  response.cookies.delete("bajaj_token");
+  response.cookies.set("bajaj_token", "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    expires: new Date(0),
+    path: "/",
+  });
+  return response;
+}
+
 export async function POST(req) {
   try {
     const token = extractToken(req);
@@ -25,18 +38,24 @@ export async function POST(req) {
       message: "Successfully logged out",
     });
 
-    // Clear cookie
-    response.cookies.set("bajaj_token", "", {
-      httpOnly: true,
-      expires: new Date(0),
-      path: "/",
-    });
-
-    return response;
+    return clearAuthCookie(response);
   } catch (error) {
-    return NextResponse.json(
+    const response = NextResponse.json(
       { error: "Error during logout" },
       { status: 500 }
     );
+    return clearAuthCookie(response);
   }
+}
+
+export async function GET(req) {
+  const token = extractToken(req);
+  if (token) {
+    const decoded = verifyToken(token);
+    if (decoded?.userId) {
+      await cache.del(`user:session:${decoded.userId}`);
+    }
+  }
+  const response = NextResponse.redirect(new URL("/login", req.url));
+  return clearAuthCookie(response);
 }

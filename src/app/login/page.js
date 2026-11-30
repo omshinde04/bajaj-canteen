@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,6 @@ const DEMO_PRESETS = [
 ];
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("admin@bajaj.com");
@@ -179,20 +178,20 @@ function LoginForm() {
       setSuccess(true);
       setTimeout(() => {
         const code = data.user?.role?.code || "";
+        let targetPath = "/admin/dashboard";
         if (code === "OPERATOR_1") {
-          router.push("/operator/counters");
+          targetPath = "/operator/counters";
         } else if (code === "OPERATOR_2") {
-          router.push("/operator/checksheets");
+          targetPath = "/operator/checksheets";
         } else if (code === "OPERATOR_3") {
-          router.push("/operator/tea-delivery");
+          targetPath = "/operator/tea-delivery";
         } else if (code === "OT_SUPERVISOR") {
-          router.push("/operator/overtime");
+          targetPath = "/operator/overtime";
         } else if (code === "OPERATOR") {
-          router.push("/operator");
-        } else {
-          router.push("/admin/dashboard");
+          targetPath = "/operator";
         }
-      }, 350);
+        window.location.href = targetPath;
+      }, 250);
     } catch (err) {
       setError(err.message);
     } finally {
