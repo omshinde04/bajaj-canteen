@@ -8,7 +8,7 @@ import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
 import { recordAuditLog } from "@/lib/audit";
-import { sendWhatsAppTemplate, formatDailyReportParameters } from "@/lib/whatsapp";
+import { sendWhatsAppReportMessage, formatDailyReportParameters } from "@/lib/whatsapp";
 
 export async function POST(req) {
   try {
@@ -108,13 +108,11 @@ export async function POST(req) {
         continue;
       }
 
-      const bodyParameters = formatDailyReportParameters(summaryData, recipient.name, reportDate);
-
-      const sendResult = await sendWhatsAppTemplate({
+      const sendResult = await sendWhatsAppReportMessage({
         to: recipient.whatsapp,
-        templateName,
-        languageCode: "en",
-        bodyParameters,
+        summary: summaryData,
+        recipientName: recipient.name,
+        dateStr: reportDate,
       });
 
       const messageStatus = sendResult.success ? "SENT" : "FAILED";
