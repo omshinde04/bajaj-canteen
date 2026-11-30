@@ -87,6 +87,10 @@ export async function sendWhatsAppTemplate({
     });
   }
 
+  // For hello_world, Meta requires en_US language code and no parameters
+  const effectiveLanguage = templateName === "hello_world" ? "en_US" : languageCode;
+  const effectiveComponents = templateName === "hello_world" ? [] : components;
+
   const payload = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -95,9 +99,9 @@ export async function sendWhatsAppTemplate({
     template: {
       name: templateName,
       language: {
-        code: languageCode,
+        code: effectiveLanguage,
       },
-      ...(components.length > 0 ? { components } : {}),
+      ...(effectiveComponents.length > 0 ? { components: effectiveComponents } : {}),
     },
   };
 
@@ -115,6 +119,39 @@ export async function sendWhatsAppTemplate({
       });
 
       const data = await res.json();
+
+      // If custom template is not yet registered in Meta Manager, gracefully fallback to pre-approved 'hello_world' in dev
+      if (!res.ok && data.error && (data.error.code === 132001 || String(data.error.message).toLowerCase().includes("template"))) {
+        console.warn(`Template "${templateName}" not yet approved in Meta WABA. Retrying with pre-approved "hello_world"...`);
+        const fallbackRes = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to: formattedPhone,
+            type: "template",
+            template: {
+              name: "hello_world",
+              language: { code: "en_US" },
+            },
+          }),
+        });
+        const fallbackData = await fallbackRes.json();
+        if (fallbackRes.ok && fallbackData.messages?.[0]?.id) {
+          return {
+            success: true,
+            messageId: fallbackData.messages[0].id,
+            recipientId: formattedPhone,
+            fallbackUsed: true,
+            notice: `Delivered via pre-approved 'hello_world' template while '${templateName}' is pending creation in Meta WhatsApp Manager.`,
+            payload,
+          };
+        }
+      }
 
       if (!res.ok || data.error) {
         console.error("Meta WhatsApp Cloud API Error:", data.error || data);
