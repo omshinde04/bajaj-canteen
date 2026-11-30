@@ -4,7 +4,10 @@ import {
   formatDailyReportParameters,
   formatDefectAlertParameters,
   sendWhatsAppTemplate,
+  sendWhatsAppDocument,
+  uploadWhatsAppMedia,
 } from "@/lib/whatsapp";
+import { generateExcelBuffer } from "@/lib/report-generator";
 
 describe("Meta WhatsApp Cloud API Service & Formatting", () => {
   it("cleans phone numbers into E.164 format without + sign", () => {
@@ -74,5 +77,69 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(result.payload.type).toBe("template");
     expect(result.payload.template.name).toBe("canteen_daily_report_v1");
     expect(result.payload.template.components[0].parameters).toHaveLength(3);
+  });
+
+  it("generates Excel / CSV report buffer with UTF-8 BOM and structured sections", () => {
+    const mockReportData = {
+      date: "2026-11-30",
+      summary: {
+        totalChecksheets: 55,
+        filledChecksheets: 52,
+        pendingChecksheets: 3,
+        fillupPercentage: 95,
+        totalDefectsCount: 1,
+        totalDeliveredLiters: 120,
+        totalReturnedLiters: 8,
+        totalConsumedLiters: 112,
+        totalWasteLiters: 8,
+        teaWastageRate: 7,
+        totalPreparedPlates: 600,
+        totalConsumedPlates: 575,
+        totalBalancePlates: 25,
+        plateConsumptionRate: 96,
+        totalTwoHourOT: 15,
+        totalThreeHourOT: 10,
+        totalOvertimeCount: 25,
+      },
+      teaLogs: [
+        { departmentName: "Machine Shop", shift: "Shift A", deliveredLiters: 40, returnedLiters: 2, consumedLiters: 38, wasteLiters: 2 },
+      ],
+      counterLogs: [
+        { counterName: "Main Line Counter", shift: "Shift A", status: "Ready", totalPlates: 300, consumedPlates: 290, balancePlates: 10 },
+      ],
+      overtimeLogs: [
+        { departmentName: "Paint Shop Bay", date: "2026-11-30", shift: "General", twoHourCount: 10, threeHourCount: 5, totalCount: 15, submittedByName: "Ramesh Kulkarni" },
+      ],
+    };
+
+    const buffer = generateExcelBuffer(mockReportData);
+    expect(Buffer.isBuffer(buffer)).toBe(true);
+    const content = buffer.toString("utf-8");
+
+    // Check UTF-8 BOM
+    expect(content.charCodeAt(0)).toBe(0xFEFF);
+    // Check Header and Sections
+    expect(content).toContain("BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX");
+    expect(content).toContain("1. EXECUTIVE AUDIT & TELEMETRY SUMMARY");
+    expect(content).toContain("2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE LOG");
+    expect(content).toContain("3. CANTEEN MEAL COUNTER READINESS");
+    expect(content).toContain("4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER");
+    expect(content).toContain("5. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF");
+    // Check Values
+    expect(content).toContain("Machine Shop");
+    expect(content).toContain("Main Line Counter");
+    expect(content).toContain("Paint Shop Bay");
+  });
+
+  it("safely generates WhatsApp Document payload for PDF and Excel files", async () => {
+    const docResult = await sendWhatsAppDocument({
+      to: "+91 93735 45169",
+      documentUrl: "https://example.com/reports/audit.pdf",
+      filename: "Bajaj_Canteen_Audit_2026-11-30.pdf",
+      caption: "Official Bajaj Canteen Audit PDF",
+    });
+
+    expect(docResult.success).toBe(true);
+    expect(docResult.filename).toBe("Bajaj_Canteen_Audit_2026-11-30.pdf");
   });
 });

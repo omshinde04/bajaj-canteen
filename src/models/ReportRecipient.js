@@ -31,6 +31,14 @@ const ReportRecipientSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    includePdf: {
+      type: Boolean,
+      default: true,
+    },
+    includeExcel: {
+      type: Boolean,
+      default: true,
+    },
     departmentName: {
       type: String,
       default: "All Departments",

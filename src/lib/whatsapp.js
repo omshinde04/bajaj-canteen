@@ -1,3 +1,9 @@
+import {
+  getOperationalAuditData,
+  generateExcelBuffer,
+  generatePdfBuffer,
+} from "@/lib/report-generator";
+
 /**
  * META WHATSAPP BUSINESS CLOUD API INTEGRATION UTILITY (OPTION A)
  * Official Graph API v21.0 implementation for automated canteen audit dispatch.
@@ -197,6 +203,149 @@ export async function sendWhatsAppTemplate({
 }
 
 /**
+ * Upload a binary document buffer (PDF, Excel, CSV) to Meta WhatsApp Media API.
+ * Returns media ID on success.
+ */
+export async function uploadWhatsAppMedia({ fileBuffer, mimeType, filename = "document.pdf" }) {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+
+  if (!token || !phoneId) {
+    return {
+      success: true,
+      simulated: true,
+      mediaId: `sim_media_${Date.now()}`,
+    };
+  }
+
+  try {
+    const formData = new FormData();
+    const blob = new Blob([fileBuffer], { type: mimeType });
+    formData.append("file", blob, filename);
+    formData.append("type", mimeType);
+    formData.append("messaging_product", "whatsapp");
+
+    const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/media`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.id) {
+      console.warn("Meta Media Upload Notice:", data.error || data);
+      return {
+        success: false,
+        error: data.error?.message || "Failed to upload document to Meta Media API",
+      };
+    }
+
+    return {
+      success: true,
+      mediaId: data.id,
+    };
+  } catch (err) {
+    console.error("Meta Media Upload Network Error:", err);
+    return {
+      success: false,
+      error: err.message || "Network error uploading document to WhatsApp",
+    };
+  }
+}
+
+/**
+ * Dispatch an official document (PDF, Excel, CSV) to a WhatsApp recipient.
+ */
+export async function sendWhatsAppDocument({
+  to,
+  mediaId = null,
+  documentUrl = null,
+  filename = "Bajaj_Canteen_Report.pdf",
+  caption = "",
+}) {
+  const formattedPhone = cleanPhoneNumber(to);
+  if (!formattedPhone || formattedPhone.length < 10) {
+    return {
+      success: false,
+      error: `Invalid phone number format: "${to}". Must contain at least 10 digits.`,
+    };
+  }
+
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+
+  const docPayload = {};
+  if (mediaId) {
+    docPayload.id = mediaId;
+  } else if (documentUrl) {
+    docPayload.link = documentUrl;
+  } else {
+    return {
+      success: false,
+      error: "Must provide either mediaId or documentUrl to send WhatsApp document.",
+    };
+  }
+
+  if (filename) docPayload.filename = filename;
+  if (caption) docPayload.caption = caption;
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: formattedPhone,
+    type: "document",
+    document: docPayload,
+  };
+
+  if (token && phoneId) {
+    try {
+      const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/messages`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        console.warn("WhatsApp Document Dispatch Warning:", data.error || data);
+        return {
+          success: false,
+          error: data.error?.message || "Failed to send WhatsApp document",
+          details: data.error,
+        };
+      }
+
+      return {
+        success: true,
+        messageId: data.messages?.[0]?.id,
+        recipientId: formattedPhone,
+        filename,
+      };
+    } catch (err) {
+      console.error("WhatsApp Document Dispatch Fetch Error:", err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  // Simulation mode
+  return {
+    success: true,
+    simulated: true,
+    messageId: `sim_doc_${Date.now()}`,
+    filename,
+  };
+}
+
+/**
  * Dispatch full verified operational report to WhatsApp.
  * First tries sending full rich formatted text dossier (works within active conversation window).
  * If window is closed, seamlessly falls back to pre-approved / pending Meta template.
@@ -206,6 +355,9 @@ export async function sendWhatsAppReportMessage({
   summary = {},
   recipientName = "Operations Manager",
   dateStr = "",
+  includePdf = true,
+  includeExcel = true,
+  reportData = null,
 }) {
   const formattedPhone = cleanPhoneNumber(to);
   if (!formattedPhone || formattedPhone.length < 10) {
@@ -219,6 +371,7 @@ export async function sendWhatsAppReportMessage({
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
   const date = dateStr || new Date().toISOString().split("T")[0];
+  const hostUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || "http://localhost:3000";
 
   const fullReportText = [
     `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
@@ -233,6 +386,10 @@ export async function sendWhatsAppReportMessage({
     `• ⚠️ *Tea Wastage:* ${summary.totalWasteLiters || 0} Liters (${summary.teaWastageRate || 0}%)`,
     `• 🍽️ *Meal Service Plates:* ${summary.totalConsumedPlates || 0} Consumed (Balance: ${summary.totalBalancePlates || 0})`,
     `• ⏱️ *Factory Overtime:* ${summary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
+    ``,
+    `📥 *OFFICIAL REPORT ATTACHMENTS & DOWNLOADS:*`,
+    `• 📄 Audit PDF: ${hostUrl}/api/reports/export?date=${date}&format=pdf`,
+    `• 📈 Excel Ledger: ${hostUrl}/api/reports/export?date=${date}&format=excel`,
     ``,
     `🔒 *3-TIER GOVERNANCE SIGN-OFF:*`,
     `• Prepared By: Suresh Gaikwad (Operator 2)`,
@@ -263,7 +420,7 @@ export async function sendWhatsAppReportMessage({
       });
 
       // 2. Also attempt to dispatch the full rich text dossier
-      // (This delivers seamlessly if the recipient has an active 24-hour customer conversation window)
+      // (Delivers seamlessly if the recipient has an active 24-hour customer conversation window)
       try {
         await fetch(endpoint, {
           method: "POST",
@@ -283,9 +440,70 @@ export async function sendWhatsAppReportMessage({
         console.warn("Outbound rich text payload notice (24h window):", err?.message);
       }
 
+      // 3. Dispatch PDF & Excel Attachments if requested
+      const attachments = [];
+      let auditData = reportData;
+
+      if ((includePdf || includeExcel) && !auditData) {
+        try {
+          auditData = await getOperationalAuditData(date);
+        } catch (dataErr) {
+          console.warn("Could not retrieve audit data for document export:", dataErr?.message);
+        }
+      }
+
+      // Send PDF Document
+      if (includePdf && auditData) {
+        try {
+          const pdfBuffer = await generatePdfBuffer(auditData);
+          const pdfUpload = await uploadWhatsAppMedia({
+            fileBuffer: pdfBuffer,
+            mimeType: "application/pdf",
+            filename: `Bajaj_Canteen_Audit_${date}.pdf`,
+          });
+
+          if (pdfUpload.success && pdfUpload.mediaId) {
+            const pdfDocResult = await sendWhatsAppDocument({
+              to: formattedPhone,
+              mediaId: pdfUpload.mediaId,
+              filename: `Bajaj_Canteen_Audit_${date}.pdf`,
+              caption: `📊 Official Bajaj Auto Canteen Daily Audit Dossier (PDF) - ${date}`,
+            });
+            attachments.push({ type: "PDF", ...pdfDocResult });
+          }
+        } catch (pdfErr) {
+          console.warn("PDF generation/dispatch warning:", pdfErr?.message);
+        }
+      }
+
+      // Send Excel/CSV Document
+      if (includeExcel && auditData) {
+        try {
+          const excelBuffer = generateExcelBuffer(auditData);
+          const excelUpload = await uploadWhatsAppMedia({
+            fileBuffer: excelBuffer,
+            mimeType: "text/csv",
+            filename: `Bajaj_Canteen_Ledger_${date}.csv`,
+          });
+
+          if (excelUpload.success && excelUpload.mediaId) {
+            const excelDocResult = await sendWhatsAppDocument({
+              to: formattedPhone,
+              mediaId: excelUpload.mediaId,
+              filename: `Bajaj_Canteen_Ledger_${date}.csv`,
+              caption: `📈 Official Bajaj Auto Canteen Operations Ledger (Excel/CSV) - ${date}`,
+            });
+            attachments.push({ type: "EXCEL", ...excelDocResult });
+          }
+        } catch (excelErr) {
+          console.warn("Excel generation/dispatch warning:", excelErr?.message);
+        }
+      }
+
       return {
         ...templateResult,
         reportText: fullReportText,
+        attachments,
       };
     } catch (err) {
       console.error("WhatsApp Report Dispatch Error:", err);
@@ -299,6 +517,10 @@ export async function sendWhatsAppReportMessage({
     simulated: true,
     messageId: `sim_report_${Date.now()}`,
     reportText: fullReportText,
+    attachments: [
+      ...(includePdf ? [{ type: "PDF", filename: `Bajaj_Canteen_Audit_${date}.pdf`, simulated: true }] : []),
+      ...(includeExcel ? [{ type: "EXCEL", filename: `Bajaj_Canteen_Ledger_${date}.csv`, simulated: true }] : []),
+    ],
   };
 }
 

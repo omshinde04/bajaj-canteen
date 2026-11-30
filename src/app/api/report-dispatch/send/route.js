@@ -113,6 +113,8 @@ export async function POST(req) {
         summary: summaryData,
         recipientName: recipient.name,
         dateStr: reportDate,
+        includePdf: recipient.includePdf !== false,
+        includeExcel: recipient.includeExcel !== false,
       });
 
       const messageStatus = sendResult.success ? "SENT" : "FAILED";
@@ -120,7 +122,7 @@ export async function POST(req) {
       // 4. Log in Notification system
       const notificationRecord = await Notification.create({
         title: `Daily Canteen Audit WhatsApp Dispatch (${reportDate})`,
-        message: `Official operations audit summary dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${fillupPercentage}%, Tea: ${totalDeliveredLiters}L, Wastage: ${totalWasteLiters}L, Plates: ${totalConsumedPlates}, OT: ${totalOvertimeCount} workers.`,
+        message: `Official operations audit summary dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${fillupPercentage}%, Tea: ${totalDeliveredLiters}L, Wastage: ${totalWasteLiters}L, Plates: ${totalConsumedPlates}, OT: ${totalOvertimeCount} workers.${sendResult.attachments?.length ? ` Attachments: ${sendResult.attachments.map(a => a.filename).join(", ")}` : ""}`,
         channel: "WHATSAPP",
         direction: "OUTGOING",
         sender: "Bajaj Automated Dispatch System",
@@ -134,6 +136,7 @@ export async function POST(req) {
           templateName,
           messageId: sendResult.messageId || null,
           simulated: sendResult.simulated || false,
+          attachments: sendResult.attachments || [],
           error: sendResult.error || null,
         },
       });
@@ -152,6 +155,7 @@ export async function POST(req) {
         simulated: sendResult.simulated || false,
         notificationId: notificationRecord._id,
         notice: sendResult.notice || null,
+        attachments: sendResult.attachments || [],
         error: sendResult.error || null,
       });
     }

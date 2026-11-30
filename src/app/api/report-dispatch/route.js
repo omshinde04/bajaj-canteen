@@ -18,7 +18,7 @@ export async function POST(req) {
   try {
     await connectDB();
     const body = await req.json();
-    const { name, email, whatsapp, frequency, departmentName, sendDailyReport, sendMonthlyReport } = body;
+    const { name, email, whatsapp, frequency, departmentName, sendDailyReport, sendMonthlyReport, includePdf, includeExcel } = body;
 
     if (!name || !email || !whatsapp) {
       return NextResponse.json(
@@ -35,6 +35,8 @@ export async function POST(req) {
       departmentName: departmentName || "All Departments",
       sendDailyReport: sendDailyReport !== false,
       sendMonthlyReport: sendMonthlyReport !== false,
+      includePdf: includePdf !== false,
+      includeExcel: includeExcel !== false,
       isActive: true,
     });
 
@@ -56,7 +58,7 @@ export async function PUT(req) {
   try {
     await connectDB();
     const body = await req.json();
-    const { id, name, email, whatsapp, frequency, departmentName, isActive, sendDailyReport, sendMonthlyReport } = body;
+    const { id, name, email, whatsapp, frequency, departmentName, isActive, sendDailyReport, sendMonthlyReport, includePdf, includeExcel } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, error: "Recipient ID is required." }, { status: 400 });
@@ -73,6 +75,8 @@ export async function PUT(req) {
         isActive,
         sendDailyReport,
         sendMonthlyReport,
+        includePdf,
+        includeExcel,
       },
       { returnDocument: "after" }
     );

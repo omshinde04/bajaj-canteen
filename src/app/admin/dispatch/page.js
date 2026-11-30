@@ -29,6 +29,9 @@ import {
   Sparkles,
   Smartphone,
   Shield,
+  FileText,
+  FileSpreadsheet,
+  Download,
 } from "lucide-react";
 
 export default function ReportDispatchPage() {
@@ -49,6 +52,8 @@ export default function ReportDispatchPage() {
     departmentName: "All Departments",
     sendDailyReport: true,
     sendMonthlyReport: true,
+    includePdf: true,
+    includeExcel: true,
   });
 
   const fetchRecipients = async () => {
@@ -80,6 +85,8 @@ export default function ReportDispatchPage() {
       departmentName: "All Departments",
       sendDailyReport: true,
       sendMonthlyReport: true,
+      includePdf: true,
+      includeExcel: true,
     });
     setModalOpen(true);
   };
@@ -94,6 +101,8 @@ export default function ReportDispatchPage() {
       departmentName: item.departmentName || "All Departments",
       sendDailyReport: item.sendDailyReport !== false,
       sendMonthlyReport: item.sendMonthlyReport !== false,
+      includePdf: item.includePdf !== false,
+      includeExcel: item.includeExcel !== false,
     });
     setModalOpen(true);
   };
@@ -211,7 +220,29 @@ export default function ReportDispatchPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open("/api/reports/export?format=pdf&inline=true", "_blank")}
+            className="text-rose-700 border-rose-200 bg-rose-50/50 hover:bg-rose-100 hover:text-rose-800 font-medium"
+            title="Preview official PDF audit report in new tab"
+          >
+            <FileText className="w-3.5 h-3.5 mr-1 text-rose-600" />
+            <span>Preview PDF</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open("/api/reports/export?format=excel", "_blank")}
+            className="text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 font-medium"
+            title="Download full operational spreadsheet (CSV/Excel)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+            <span>Export Excel</span>
+          </Button>
+
           <Button
             variant="default"
             size="default"
@@ -323,7 +354,7 @@ export default function ReportDispatchPage() {
                 </div>
 
                 {/* Badges for Daily / Monthly */}
-                <div className="flex items-center gap-2 text-[10px]">
+                <div className="flex items-center gap-2 text-[10px] flex-wrap">
                   {r.sendDailyReport && (
                     <Badge variant="success">
                       Daily Report (Active)
@@ -333,6 +364,22 @@ export default function ReportDispatchPage() {
                     <Badge variant="indigo">
                       Monthly Report (Active)
                     </Badge>
+                  )}
+                </div>
+
+                {/* Badges for Attachments (PDF / Excel) */}
+                <div className="flex items-center gap-1.5 text-[10px] flex-wrap">
+                  {r.includePdf !== false && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                      <FileText className="w-3 h-3 text-rose-500" />
+                      PDF Dossier
+                    </span>
+                  )}
+                  {r.includeExcel !== false && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <FileSpreadsheet className="w-3 h-3 text-emerald-500" />
+                      Excel Sheet
+                    </span>
                   )}
                 </div>
 
@@ -470,6 +517,35 @@ export default function ReportDispatchPage() {
                   onChange={(e) => setFormData({ ...formData, departmentName: e.target.value })}
                   placeholder="e.g. All Departments"
                 />
+              </div>
+            </div>
+
+            {/* WhatsApp Attachments Selection */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+              <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px] block">
+                WhatsApp File Attachments (Point 6)
+              </label>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <label className="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 transition">
+                  <input
+                    type="checkbox"
+                    checked={formData.includePdf}
+                    onChange={(e) => setFormData({ ...formData, includePdf: e.target.checked })}
+                    className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                  />
+                  <FileText className="w-4 h-4 text-rose-500 shrink-0" />
+                  <span className="font-medium text-slate-800">Attach Audit PDF</span>
+                </label>
+                <label className="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 transition">
+                  <input
+                    type="checkbox"
+                    checked={formData.includeExcel}
+                    onChange={(e) => setFormData({ ...formData, includeExcel: e.target.checked })}
+                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span className="font-medium text-slate-800">Attach Excel Sheet</span>
+                </label>
               </div>
             </div>
 

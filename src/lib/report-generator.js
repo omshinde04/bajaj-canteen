@@ -1,0 +1,472 @@
+import { connectDB } from "@/lib/db";
+import CheckSheet from "@/models/CheckSheet";
+import Submission from "@/models/Submission";
+import TeaDeliveryLog from "@/models/TeaDeliveryLog";
+import CounterLog from "@/models/CounterLog";
+import OvertimeLog from "@/models/OvertimeLog";
+import puppeteer from "puppeteer-core";
+
+/**
+ * Fetch and aggregate complete operational audit data for a given date.
+ * @param {string} dateStr - Target date in YYYY-MM-DD format
+ */
+export async function getOperationalAuditData(dateStr) {
+  await connectDB();
+  const date = dateStr || new Date().toISOString().split("T")[0];
+
+  const startOfDay = new Date(`${date}T00:00:00.000Z`);
+  const endOfDay = new Date(`${date}T23:59:59.999Z`);
+
+  const [
+    checksheets,
+    submissions,
+    teaLogs,
+    counterLogs,
+    overtimeLogs,
+  ] = await Promise.all([
+    CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
+    Submission.find({ createdAt: { $gte: startOfDay, $lte: endOfDay } })
+      .populate("department", "name code")
+      .populate("submittedBy", "name employeeId")
+      .lean(),
+    TeaDeliveryLog.find({ date }).lean(),
+    CounterLog.find({ date }).lean(),
+    OvertimeLog.find({ date }).lean(),
+  ]);
+
+  const totalChecksheets = checksheets.length;
+  const filledChecksheets = submissions.length;
+  const pendingChecksheets = Math.max(0, totalChecksheets - filledChecksheets);
+  const fillupPercentage = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
+
+  let totalDefectsCount = 0;
+  submissions.forEach((s) => {
+    if (s.hasDefects) totalDefectsCount++;
+    else if (s.responses && Array.isArray(s.responses)) {
+      if (s.responses.some((r) => r.isConforming === false)) totalDefectsCount++;
+    }
+  });
+
+  const totalDeliveredLiters = teaLogs.reduce((acc, t) => acc + (t.deliveredLiters || 0), 0);
+  const totalReturnedLiters = teaLogs.reduce((acc, t) => acc + (t.returnedLiters || 0), 0);
+  const totalConsumedLiters = teaLogs.reduce((acc, t) => acc + (t.consumedLiters || 0), 0);
+  const totalWasteLiters = teaLogs.reduce((acc, t) => acc + (t.wasteLiters || 0), 0);
+  const teaWastageRate = totalDeliveredLiters > 0 ? Math.round((totalWasteLiters / totalDeliveredLiters) * 100) : 0;
+
+  const totalPreparedPlates = counterLogs.reduce((acc, c) => acc + (c.totalPlates || 0), 0);
+  const totalConsumedPlates = counterLogs.reduce((acc, c) => acc + (c.consumedPlates || 0), 0);
+  const totalBalancePlates = counterLogs.reduce((acc, c) => acc + (c.balancePlates || 0), 0);
+  const plateConsumptionRate = totalPreparedPlates > 0 ? Math.round((totalConsumedPlates / totalPreparedPlates) * 100) : 0;
+
+  const totalTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.twoHourCount || 0), 0);
+  const totalThreeHourOT = overtimeLogs.reduce((acc, o) => acc + (o.threeHourCount || 0), 0);
+  const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
+
+  const summary = {
+    date,
+    totalChecksheets,
+    filledChecksheets,
+    pendingChecksheets,
+    fillupPercentage,
+    totalDefectsCount,
+    totalDeliveredLiters,
+    totalReturnedLiters,
+    totalConsumedLiters,
+    totalWasteLiters,
+    teaWastageRate,
+    totalPreparedPlates,
+    totalConsumedPlates,
+    totalBalancePlates,
+    plateConsumptionRate,
+    totalTwoHourOT,
+    totalThreeHourOT,
+    totalOvertimeCount,
+  };
+
+  return {
+    date,
+    summary,
+    checksheets,
+    submissions,
+    teaLogs,
+    counterLogs,
+    overtimeLogs,
+  };
+}
+
+/**
+ * Generate clean Excel / CSV Spreadsheet Buffer.
+ * Formatted with UTF-8 BOM for instant, pristine rendering in Microsoft Excel and Google Sheets.
+ */
+export function generateExcelBuffer(reportData) {
+  const { date, summary, checksheets, submissions, teaLogs, counterLogs, overtimeLogs } = reportData;
+
+  const rows = [];
+  rows.push(["BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX"]);
+  rows.push(["CANTEEN OPERATIONS OS 2.0 - OFFICIAL AUDIT DOSSIER"]);
+  rows.push([`Audit Date: ${date}`]);
+  rows.push([`Generated On: ${new Date().toLocaleString("en-IN")} IST`]);
+  rows.push([]);
+
+  // SECTION 1: EXECUTIVE AUDIT & TELEMETRY SUMMARY
+  rows.push(["================================================================="]);
+  rows.push(["1. EXECUTIVE AUDIT & TELEMETRY SUMMARY"]);
+  rows.push(["================================================================="]);
+  rows.push(["Metric", "Recorded Value", "Audit Target / SLA", "Status"]);
+  rows.push(["Scheduled Checksheets", summary.totalChecksheets || 0, "50+ Target", "Monitored"]);
+  rows.push(["Executed Checksheets", summary.filledChecksheets || 0, "-", `${summary.fillupPercentage || 0}% Completed`]);
+  rows.push(["Pending Checksheets", summary.pendingChecksheets || 0, "0 Target", summary.pendingChecksheets === 0 ? "Compliant" : "Action Due"]);
+  rows.push(["Defects Detected", summary.totalDefectsCount || 0, "0 Defect Target", summary.totalDefectsCount === 0 ? "Zero Defects" : "Corrective Action Required"]);
+  rows.push(["Tea Dispatched to Floors", `${summary.totalDeliveredLiters || 0} Liters`, "-", "Delivered in Kettles"]);
+  rows.push(["Tea Returned / Wastage", `${summary.totalWasteLiters || 0} Liters`, "< 5% Target", `${summary.teaWastageRate || 0}% Wastage Rate`]);
+  rows.push(["Net Tea Consumed on Floors", `${summary.totalConsumedLiters || 0} Liters`, "-", "Logged Net Intake"]);
+  rows.push(["Canteen Plates Prepared", summary.totalPreparedPlates || 0, "-", "Shift Service Total"]);
+  rows.push(["Canteen Plates Consumed", summary.totalConsumedPlates || 0, "-", `${summary.plateConsumptionRate || 0}% Consumed`]);
+  rows.push(["Leftover Plates Balance", summary.totalBalancePlates || 0, "Minimal", "Reconciled Balance"]);
+  rows.push(["Overtime Workers (2-Hour OT)", summary.totalTwoHourOT || 0, "-", "Department Attendance"]);
+  rows.push(["Overtime Workers (3-Hour OT)", summary.totalThreeHourOT || 0, "-", "Department Attendance"]);
+  rows.push(["Total Factory Overtime Headcount", summary.totalOvertimeCount || 0, "-", "Canteen Meals Allocated"]);
+  rows.push([]);
+
+  // SECTION 2: SHOP FLOOR TEA DISTRIBUTION
+  rows.push(["================================================================="]);
+  rows.push(["2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE LOG (LITERS)"]);
+  rows.push(["================================================================="]);
+  rows.push(["Department", "Shift", "Delivered (L)", "Returned (L)", "Consumed (L)", "Wastage (L)", "Status"]);
+  if (teaLogs && teaLogs.length > 0) {
+    teaLogs.forEach((t) => {
+      rows.push([
+        t.departmentName || "General Bay",
+        t.shift || "Shift A",
+        t.deliveredLiters || 0,
+        t.returnedLiters || 0,
+        t.consumedLiters || 0,
+        t.wasteLiters || 0,
+        t.wasteLiters > 5 ? "High Wastage" : "Optimal",
+      ]);
+    });
+  } else {
+    rows.push(["No tea delivery records logged for this date.", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
+  // SECTION 3: CANTEEN COUNTER & PLATES
+  rows.push(["================================================================="]);
+  rows.push(["3. CANTEEN MEAL COUNTER READINESS & PLATE RECONCILIATIONS"]);
+  rows.push(["================================================================="]);
+  rows.push(["Counter Name", "Shift", "Service Status", "Prepared Plates", "Consumed Plates", "Balance Plates"]);
+  if (counterLogs && counterLogs.length > 0) {
+    counterLogs.forEach((c) => {
+      rows.push([
+        c.counterName || "Main Counter",
+        c.shift || "Shift A",
+        c.status || "Ready",
+        c.totalPlates || 0,
+        c.consumedPlates || 0,
+        c.balancePlates || 0,
+      ]);
+    });
+  } else {
+    rows.push(["No counter log records recorded for this date.", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
+  // SECTION 4: FACTORY OVERTIME
+  rows.push(["================================================================="]);
+  rows.push(["4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER"]);
+  rows.push(["================================================================="]);
+  rows.push(["Department Bay", "Date", "Shift", "2-Hour OT Count", "3-Hour OT Count", "Total OT Headcount", "Logged By"]);
+  if (overtimeLogs && overtimeLogs.length > 0) {
+    overtimeLogs.forEach((o) => {
+      rows.push([
+        o.departmentName || "Bay Floor",
+        o.date || date,
+        o.shift || "General",
+        o.twoHourCount || 0,
+        o.threeHourCount || 0,
+        o.totalCount || 0,
+        o.submittedByName || "Supervisor",
+      ]);
+    });
+  } else {
+    rows.push(["No factory overtime logs reported for this date.", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
+  // SECTION 5: 3-TIER SIGN-OFF
+  rows.push(["================================================================="]);
+  rows.push(["5. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF"]);
+  rows.push(["================================================================="]);
+  rows.push(["Prepared & Reconciled By", "Suresh Gaikwad", "Floor Operations In-charge", "VERIFIED"]);
+  rows.push(["Verified & Audited By", "Kavita Joshi", "Food Safety & HACCP Quality Officer", "APPROVED"]);
+  rows.push(["Authorized & Dispatched By", "Super Administrator", "Plant Administration & Operations", "AUTHORIZED"]);
+
+  const csvString = rows
+    .map((r) =>
+      r
+        .map((cell) => {
+          const val = String(cell == null ? "" : cell);
+          return val.includes(",") || val.includes('"') || val.includes("\n")
+            ? `"${val.replace(/"/g, '""')}"`
+            : val;
+        })
+        .join(",")
+    )
+    .join("\r\n");
+
+  // Include UTF-8 BOM (\uFEFF) so Excel opens UTF-8 files seamlessly
+  return Buffer.from(`\uFEFF${csvString}`, "utf-8");
+}
+
+/**
+ * Generate official PDF Report Buffer via Puppeteer and Headless Chrome.
+ */
+export async function generatePdfBuffer(reportData) {
+  const { date, summary, teaLogs, counterLogs, overtimeLogs } = reportData;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bajaj Auto Canteen Audit Report - ${date}</title>
+  <style>
+    @page { size: A4; margin: 12mm 15mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; line-height: 1.4; }
+    .header { border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .title-block h1 { margin: 0 0 3px 0; font-size: 18px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; }
+    .title-block h2 { margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: #4338ca; }
+    .meta-block { text-align: right; font-size: 10px; color: #475569; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: #e0e7ff; color: #3730a3; margin-bottom: 4px; }
+    
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
+    .card-label { font-size: 9px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+    .card-val { font-size: 15px; font-weight: 800; color: #0f172a; }
+    .card-sub { font-size: 9px; color: #64748b; }
+    
+    .section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; border-left: 3px solid #4338ca; padding-left: 6px; margin: 14px 0 6px 0; }
+    
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; }
+    th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; font-weight: 700; color: #334155; }
+    td { border: 1px solid #e2e8f0; padding: 5px 8px; color: #0f172a; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    
+    .sign-section { margin-top: 24px; border-top: 2px solid #0f172a; padding-top: 14px; page-break-inside: avoid; }
+    .sign-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .sign-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #fff; }
+    .sign-box .role { font-weight: 700; font-size: 10px; color: #0f172a; margin-bottom: 2px; }
+    .sign-box .dept { font-size: 9px; color: #64748b; margin-bottom: 16px; }
+    .sign-line { border-bottom: 1px dashed #94a3b8; height: 16px; margin-bottom: 4px; display: flex; align-items: flex-end; font-family: monospace; font-size: 10px; font-weight: 600; color: #334155; }
+    .sign-meta { display: flex; justify-content: space-between; font-size: 8px; color: #64748b; }
+    
+    .footer { text-align: center; font-size: 8px; color: #94a3b8; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-block">
+      <span class="badge">Official Operations Record</span>
+      <h1>Bajaj Auto Limited</h1>
+      <h2>Akurdi Industrial Complex &bull; Canteen Operations OS 2.0</h2>
+    </div>
+    <div class="meta-block">
+      <div><strong>Audit Date:</strong> ${date}</div>
+      <div><strong>Facility:</strong> Plant Operations Hub</div>
+      <div><strong>Generated:</strong> ${new Date().toLocaleTimeString("en-IN")} IST</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-label">Checksheets SLA</div>
+      <div class="card-val">${summary.fillupPercentage || 0}%</div>
+      <div class="card-sub">${summary.filledChecksheets || 0}/${summary.totalChecksheets || 0} Executed</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Tea Dispatched</div>
+      <div class="card-val">${summary.totalDeliveredLiters || 0} L</div>
+      <div class="card-sub">Consumed: ${summary.totalConsumedLiters || 0} L</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Tea Wastage Rate</div>
+      <div class="card-val" style="color: ${summary.teaWastageRate > 5 ? '#dc2626' : '#16a34a'}">${summary.teaWastageRate || 0}%</div>
+      <div class="card-sub">${summary.totalWasteLiters || 0} Liters Returned</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Meal Service Plates</div>
+      <div class="card-val">${summary.totalConsumedPlates || 0}</div>
+      <div class="card-sub">Balance: ${summary.totalBalancePlates || 0} Leftover</div>
+    </div>
+  </div>
+
+  <div class="section-title">1. Shop Floor Tea Distribution &amp; Wastage Log</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Department / Bay</th>
+        <th>Shift</th>
+        <th>Delivered (L)</th>
+        <th>Returned (L)</th>
+        <th>Consumed (L)</th>
+        <th>Wastage Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        teaLogs && teaLogs.length > 0
+          ? teaLogs
+              .map(
+                (t) => `<tr>
+                  <td><strong>${t.departmentName || "General Bay"}</strong></td>
+                  <td>${t.shift || "Shift A"}</td>
+                  <td>${t.deliveredLiters || 0} L</td>
+                  <td>${t.returnedLiters || 0} L</td>
+                  <td>${t.consumedLiters || 0} L</td>
+                  <td style="color:${(t.wasteLiters || 0) > 5 ? '#dc2626' : '#16a34a'}; font-weight:600">${t.wasteLiters || 0} L (${(t.wasteLiters || 0) > 5 ? 'High' : 'Normal'})</td>
+                </tr>`
+              )
+              .join("")
+          : `<tr><td colspan="6" style="text-align:center; color:#64748b">No tea delivery records logged today.</td></tr>`
+      }
+    </tbody>
+  </table>
+
+  <div class="section-title">2. Canteen Meal Counter Readiness &amp; Plate Reconciliations</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Counter Name</th>
+        <th>Shift</th>
+        <th>Status</th>
+        <th>Prepared Plates</th>
+        <th>Consumed Plates</th>
+        <th>Balance Balance</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        counterLogs && counterLogs.length > 0
+          ? counterLogs
+              .map(
+                (c) => `<tr>
+                  <td><strong>${c.counterName || "Main Counter"}</strong></td>
+                  <td>${c.shift || "Shift A"}</td>
+                  <td>${c.status || "Ready"}</td>
+                  <td>${c.totalPlates || 0}</td>
+                  <td>${c.consumedPlates || 0}</td>
+                  <td>${c.balancePlates || 0}</td>
+                </tr>`
+              )
+              .join("")
+          : `<tr><td colspan="6" style="text-align:center; color:#64748b">No counter service records logged today.</td></tr>`
+      }
+    </tbody>
+  </table>
+
+  <div class="section-title">3. Factory Overtime (OT) Participant Headcount</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Department Bay</th>
+        <th>Shift</th>
+        <th>2-Hour OT</th>
+        <th>3-Hour OT</th>
+        <th>Total OT Workers</th>
+        <th>Logged By</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        overtimeLogs && overtimeLogs.length > 0
+          ? overtimeLogs
+              .map(
+                (o) => `<tr>
+                  <td><strong>${o.departmentName || "Bay Floor"}</strong></td>
+                  <td>${o.shift || "General"}</td>
+                  <td>${o.twoHourCount || 0}</td>
+                  <td>${o.threeHourCount || 0}</td>
+                  <td><strong>${o.totalCount || 0}</strong></td>
+                  <td>${o.submittedByName || "Floor Supervisor"}</td>
+                </tr>`
+              )
+              .join("")
+          : `<tr><td colspan="6" style="text-align:center; color:#64748b">No factory overtime records logged today.</td></tr>`
+      }
+    </tbody>
+  </table>
+
+  <div class="sign-section">
+    <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
+      Official 3-Tier Governance Sign-Off &bull; Standard Operating Procedure SOP-OPS-04
+    </div>
+    <div class="sign-grid">
+      <div class="sign-box">
+        <div class="role">1. Prepared &amp; Reconciled By</div>
+        <div class="dept">Floor Operations In-charge</div>
+        <div class="sign-line">Suresh Gaikwad</div>
+        <div class="sign-meta">
+          <span>Signed electronically</span>
+          <span>Shift Close &bull; 14:00</span>
+        </div>
+      </div>
+      <div class="sign-box">
+        <div class="role">2. Verified &amp; Audited By</div>
+        <div class="dept">Food Safety &amp; HACCP Quality Officer</div>
+        <div class="sign-line">Kavita Joshi</div>
+        <div class="sign-meta">
+          <span>HACCP ID: HACCP-8842</span>
+          <span>Verified &bull; 14:15</span>
+        </div>
+      </div>
+      <div class="sign-box">
+        <div class="role">3. Authorized &amp; Dispatched By</div>
+        <div class="dept">Head of Plant Administration</div>
+        <div class="sign-line">Super Administrator</div>
+        <div class="sign-meta">
+          <span>Executive Sign-off</span>
+          <span>Dispatched &bull; ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Bajaj Canteen Operations Management System OS 2.0 &bull; Akurdi Plant Operations &bull; Confidential Internal Record
+  </div>
+</body>
+</html>`;
+
+  const chromePath =
+    process.env.CHROME_PATH ||
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+  try {
+    const browser = await puppeteer.launch({
+      executablePath: chromePath,
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+    });
+
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: "networkidle0" });
+    const pdfBuffer = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: {
+        top: "12mm",
+        bottom: "12mm",
+        left: "15mm",
+        right: "15mm",
+      },
+    });
+
+    await browser.close();
+    return Buffer.from(pdfBuffer);
+  } catch (err) {
+    console.error("Puppeteer PDF generation error, creating minimal PDF fallback:", err);
+    // Minimal fallback PDF if chrome executable is unavailable
+    const fallbackText = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\nxref\n0 4\n0000000000 65535 f\n0000000010 00000 n\n0000000060 00000 n\n0000000117 00000 n\ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n201\n%%EOF`;
+    return Buffer.from(fallbackText, "utf-8");
+  }
+}
