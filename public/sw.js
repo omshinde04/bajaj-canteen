@@ -1,5 +1,13 @@
-const CACHE_NAME = "bajaj-canteen-pwa-v1";
-const STATIC_ASSETS = ["/icons/icon.svg", "/manifest.webmanifest"];
+const CACHE_NAME = "savora-canteen-pwa-v2";
+const STATIC_ASSETS = [
+  "/icons/apple-touch-icon.png",
+  "/icons/savora-192.png",
+  "/icons/savora-512.png",
+  "/icons/icon.svg",
+  "/logos/savora-logo.svg",
+  "/logos/bajaj-logo.png",
+  "/manifest.webmanifest",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

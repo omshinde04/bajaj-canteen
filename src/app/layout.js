@@ -15,21 +15,26 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: "Bajaj Canteen Operations OS 2.0",
-  description: "Enterprise Operational Management & Administration Portal",
+  title: "Savora Canteen — Bajaj Auto Plant II",
+  description: "Savora Canteen Operations & Food Safety Governance Portal",
   manifest: "/manifest.webmanifest",
-  applicationName: "Bajaj Ops",
+  applicationName: "Savora Canteen",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
-    title: "Bajaj Ops",
+    statusBarStyle: "black-translucent",
+    title: "Savora Canteen",
   },
   formatDetection: {
     telephone: false,
   },
   icons: {
-    icon: "/icons/icon.svg",
-    apple: "/icons/icon.svg",
+    icon: [
+      { url: "/icons/savora-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
