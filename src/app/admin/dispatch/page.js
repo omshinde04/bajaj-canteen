@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -12,52 +13,79 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Spinner, LoaderBlock } from "@/components/ui/loader";
+import { LoaderBlock } from "@/components/ui/loader";
 import {
   MailCheck,
   Plus,
   Trash2,
   Edit2,
   Mail,
-  Phone,
   CheckCircle2,
-  XCircle,
   RefreshCw,
   Send,
-  Calendar,
   Building2,
-  Sparkles,
   Smartphone,
-  Shield,
   FileText,
   FileSpreadsheet,
-  Download,
   Clock,
   Settings,
-  Power,
-  Play,
   Check,
   AlertCircle,
   History,
   Zap,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  CheckCheck,
+  Radio,
+  Search,
+  Power,
+  Activity,
 } from "lucide-react";
 
 const ALL_DAYS = [
-  { code: "MON", label: "Monday" },
-  { code: "TUE", label: "Tuesday" },
-  { code: "WED", label: "Wednesday" },
-  { code: "THU", label: "Thursday" },
-  { code: "FRI", label: "Friday" },
-  { code: "SAT", label: "Saturday" },
-  { code: "SUN", label: "Sunday" },
+  { code: "MON", short: "M", label: "Mon", full: "Monday" },
+  { code: "TUE", short: "T", label: "Tue", full: "Tuesday" },
+  { code: "WED", short: "W", label: "Wed", full: "Wednesday" },
+  { code: "THU", short: "T", label: "Thu", full: "Thursday" },
+  { code: "FRI", short: "F", label: "Fri", full: "Friday" },
+  { code: "SAT", short: "S", label: "Sat", full: "Saturday" },
+  { code: "SUN", short: "S", label: "Sun", full: "Sunday" },
 ];
 
 const PRESET_TIMES = [
-  { time: "14:30", label: "Post Shift A (14:30)", desc: "Trigger after morning shift sign-off" },
-  { time: "17:30", label: "General Shift (17:30)", desc: "End of plant administrative hours" },
-  { time: "18:00", label: "Standard EOD (18:00)", desc: "Standard reconciled plant summary" },
-  { time: "22:30", label: "Post Shift B (22:30)", desc: "Trigger after second shift close" },
+  { time: "14:30", tag: "Shift A", label: "14:30 IST", desc: "Post morning shift close" },
+  { time: "17:30", tag: "General", label: "17:30 IST", desc: "End of plant admin hours" },
+  { time: "18:00", tag: "Standard", label: "18:00 IST", desc: "Daily plant EOD summary" },
+  { time: "22:30", tag: "Shift B", label: "22:30 IST", desc: "Post second shift close" },
 ];
+
+const FREQUENCY_FILTERS = [
+  { key: "ALL", label: "All" },
+  { key: "BOTH", label: "Daily & Monthly" },
+  { key: "DAILY", label: "Daily" },
+  { key: "MONTHLY", label: "Monthly" },
+];
+
+function getInitials(name = "") {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "RC";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function formatFrequencyLabel(freq) {
+  if (freq === "DAILY") return "Daily";
+  if (freq === "MONTHLY") return "Monthly";
+  return "Daily + Monthly";
+}
+
+function getCronStatusBadge(status) {
+  if (status === "SUCCESS") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "PARTIAL") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (status === "FAILED") return "bg-rose-50 text-rose-700 border-rose-200";
+  return "bg-slate-100 text-slate-600 border-slate-200";
+}
 
 export default function ReportDispatchPage() {
   const [activeTab, setActiveTab] = useState("recipients"); // "recipients" | "schedule"
@@ -67,12 +95,19 @@ export default function ReportDispatchPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [formLoading, setFormLoading] = useState(false);
   const [testSending, setTestSending] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
   const [batchSending, setBatchSending] = useState(false);
   const [successToast, setSuccessToast] = useState("");
   const [errorToast, setErrorToast] = useState("");
+  const [copiedId, setCopiedId] = useState(null);
+
+  // Interactive client filters for Recipients tab
+  const [searchQuery, setSearchQuery] = useState("");
+  const [frequencyFilter, setFrequencyFilter] = useState("ALL");
 
   // Cron schedule state
   const [cronSettings, setCronSettings] = useState(null);
+  const [savedCronSnapshot, setSavedCronSnapshot] = useState(null);
   const [cronHistory, setCronHistory] = useState([]);
   const [cronLoading, setCronLoading] = useState(false);
   const [cronSaving, setCronSaving] = useState(false);
@@ -113,6 +148,7 @@ export default function ReportDispatchPage() {
       const data = await res.json();
       if (data.success) {
         setCronSettings(data.schedule);
+        setSavedCronSnapshot(JSON.stringify(data.schedule));
         setCronHistory(data.history || []);
         setTimeRemaining(data.timeRemaining || "");
       }
@@ -127,6 +163,26 @@ export default function ReportDispatchPage() {
     fetchRecipients();
     fetchCronSettings();
   }, []);
+
+  const hasUnsavedCronChanges = useMemo(() => {
+    if (!cronSettings || !savedCronSnapshot) return false;
+    return JSON.stringify(cronSettings) !== savedCronSnapshot;
+  }, [cronSettings, savedCronSnapshot]);
+
+  const filteredRecipients = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return recipients.filter((r) => {
+      const matchesFreq = frequencyFilter === "ALL" || (r.frequency || "BOTH") === frequencyFilter;
+      if (!matchesFreq) return false;
+      if (!q) return true;
+      return (
+        r.name?.toLowerCase().includes(q) ||
+        r.email?.toLowerCase().includes(q) ||
+        r.whatsapp?.toLowerCase().includes(q) ||
+        r.departmentName?.toLowerCase().includes(q)
+      );
+    });
+  }, [recipients, searchQuery, frequencyFilter]);
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -160,6 +216,15 @@ export default function ReportDispatchPage() {
     setModalOpen(true);
   };
 
+  const handleFrequencyChange = (nextFreq) => {
+    setFormData((prev) => ({
+      ...prev,
+      frequency: nextFreq,
+      sendDailyReport: nextFreq === "DAILY" || nextFreq === "BOTH",
+      sendMonthlyReport: nextFreq === "MONTHLY" || nextFreq === "BOTH",
+    }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setFormLoading(true);
@@ -177,12 +242,51 @@ export default function ReportDispatchPage() {
       if (res.ok) {
         setModalOpen(false);
         fetchRecipients();
-        showToast(editingItem ? "Recipient updated successfully!" : "New report recipient added!");
+        showToast(editingItem ? "Recipient updated successfully." : "New report recipient added.");
+      } else {
+        showErrorToast("Failed to save recipient. Please check all fields.");
       }
     } catch (e) {
       console.error(e);
+      showErrorToast("Network error while saving recipient.");
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  const handleQuickAttachmentToggle = async (recipient, field) => {
+    const currentValue = recipient[field] !== false;
+    const nextValue = !currentValue;
+    const otherField = field === "includePdf" ? "includeExcel" : "includePdf";
+    const otherValue = recipient[otherField] !== false;
+
+    if (!nextValue && !otherValue) {
+      showErrorToast("At least one format (PDF or Excel) should stay enabled.");
+      return;
+    }
+
+    setTogglingId(`${recipient._id}-${field}`);
+    try {
+      const res = await fetch("/api/report-dispatch", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: recipient._id,
+          [field]: nextValue,
+        }),
+      });
+      if (res.ok) {
+        setRecipients((prev) =>
+          prev.map((item) => (item._id === recipient._id ? { ...item, [field]: nextValue } : item))
+        );
+      } else {
+        showErrorToast("Could not update attachment preference.");
+      }
+    } catch (e) {
+      console.error(e);
+      showErrorToast("Connection error updating preference.");
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -192,7 +296,7 @@ export default function ReportDispatchPage() {
       const res = await fetch(`/api/report-dispatch?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         fetchRecipients();
-        showToast("Recipient removed.");
+        showToast(`${name} removed from distribution.`);
       }
     } catch (e) {
       console.error(e);
@@ -217,9 +321,8 @@ export default function ReportDispatchPage() {
           showErrorToast(result.error || "WhatsApp delivery failed via Meta Cloud API.");
           return;
         }
-        const modeNotice = result?.simulated ? " (Simulation Mode)" : " (Live Meta Cloud API)";
-        const templateNote = result?.notice ? " (Official template)" : "";
-        showToast(`WhatsApp report dispatched to ${recipient.name}${templateNote}!${modeNotice} Check your WhatsApp.`);
+        const modeNotice = result?.simulated ? " (Simulation)" : " (Live Meta API)";
+        showToast(`Dispatched WhatsApp report to ${recipient.name}${modeNotice}.`);
       } else {
         showErrorToast(data.error || "Failed to dispatch WhatsApp message.");
       }
@@ -232,7 +335,13 @@ export default function ReportDispatchPage() {
   };
 
   const handleBatchDispatch = async () => {
-    if (!confirm("Are you sure you want to dispatch today's automated audit report to all active daily WhatsApp recipients?")) return;
+    if (
+      !confirm(
+        "Dispatch today's automated audit report to all active daily WhatsApp recipients?"
+      )
+    ) {
+      return;
+    }
     setBatchSending(true);
     setSuccessToast("");
     setErrorToast("");
@@ -246,12 +355,20 @@ export default function ReportDispatchPage() {
       if (data.success) {
         fetchRecipients();
         if (data.failedCount > 0 && data.dispatchedCount === 0) {
-          const firstError = data.results?.find((r) => r.status === "FAILED")?.error || "All dispatches failed via Meta Cloud API.";
-          showErrorToast(`WhatsApp batch failed (0/${data.results?.length || 0} delivered): ${firstError}`);
+          const firstError =
+            data.results?.find((r) => r.status === "FAILED")?.error ||
+            "All dispatches failed via Meta Cloud API.";
+          showErrorToast(
+            `Batch failed (0/${data.results?.length || 0} delivered): ${firstError}`
+          );
         } else if (data.failedCount > 0) {
-          showToast(`WhatsApp batch partial: ${data.dispatchedCount} sent, ${data.failedCount} failed.`);
+          showToast(
+            `Batch partial: ${data.dispatchedCount} sent, ${data.failedCount} failed.`
+          );
         } else {
-          showToast(`WhatsApp batch dispatch complete: ${data.dispatchedCount} delivered via Meta Cloud API! Check your WhatsApp.`);
+          showToast(
+            `Batch complete: ${data.dispatchedCount} delivered via Meta Cloud API.`
+          );
         }
       } else {
         showErrorToast(data.error || "Batch dispatch error.");
@@ -276,21 +393,28 @@ export default function ReportDispatchPage() {
       const data = await res.json();
       if (data.success) {
         setCronSettings(data.schedule);
+        setSavedCronSnapshot(JSON.stringify(data.schedule));
         setTimeRemaining(data.timeRemaining || "");
-        showToast("Automated cron schedule saved successfully!");
+        showToast("Automated cron schedule saved.");
       } else {
-        alert(`Failed to save schedule: ${data.error}`);
+        showErrorToast(`Failed to save schedule: ${data.error}`);
       }
     } catch (e) {
       console.error(e);
-      alert("Error saving cron settings.");
+      showErrorToast("Error saving cron settings.");
     } finally {
       setCronSaving(false);
     }
   };
 
   const handleExecuteCronNow = async () => {
-    if (!confirm("Are you sure you want to trigger the automated cron batch right now? Real WhatsApp reports and documents will be sent to all active daily recipients.")) return;
+    if (
+      !confirm(
+        "Trigger the automated cron batch right now? Real WhatsApp reports and documents will be sent to all active daily recipients."
+      )
+    ) {
+      return;
+    }
     setCronExecuting(true);
     try {
       const res = await fetch("/api/cron/daily-dispatch?force=true", {
@@ -298,15 +422,17 @@ export default function ReportDispatchPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(`Cron batch executed: ${data.dispatchedCount} sent, ${data.failedCount} failed.`);
+        showToast(
+          `Cron executed: ${data.dispatchedCount} sent, ${data.failedCount} failed.`
+        );
         fetchCronSettings();
         fetchRecipients();
       } else {
-        alert(`Cron run error: ${data.error}`);
+        showErrorToast(`Cron run error: ${data.error}`);
       }
     } catch (e) {
       console.error(e);
-      alert("Error executing cron run.");
+      showErrorToast("Error executing cron run.");
     } finally {
       setCronExecuting(false);
     }
@@ -319,10 +445,21 @@ export default function ReportDispatchPage() {
       ? currentDays.filter((d) => d !== dayCode)
       : [...currentDays, dayCode];
     if (nextDays.length === 0) {
-      alert("At least one active dispatch day must be selected.");
+      showErrorToast("At least one active dispatch day must stay selected.");
       return;
     }
     setCronSettings({ ...cronSettings, activeDays: nextDays });
+  };
+
+  const handleCopyContact = async (id, text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      // Clipboard API unavailable in non-secure context
+    }
   };
 
   const showToast = (msg) => {
@@ -336,82 +473,108 @@ export default function ReportDispatchPage() {
   };
 
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-4">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
               <MailCheck className="w-5 h-5" />
             </span>
-            <span className="truncate">Report Dispatch &amp; Cron</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage report recipients, shift timings, and automated WhatsApp dispatches.
-          </p>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate">
+                Report Dispatch
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+                WhatsApp recipients, EOD dossiers &amp; cron automation
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              fetchRecipients();
+              fetchCronSettings();
+            }}
+            disabled={loading || cronLoading}
+            aria-label="Refresh dispatch data"
+            className="md:hidden h-9 w-9 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${
+                loading || cronLoading ? "animate-spin text-[#0052CC]" : ""
+              }`}
+            />
+          </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full md:w-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.open("/api/reports/export?format=pdf&inline=true", "_blank")}
-            className="text-rose-700 border-rose-200 bg-rose-50/50 hover:bg-rose-100 hover:text-rose-800 font-medium w-full sm:w-auto"
-            title="Preview official PDF audit report in new tab"
-          >
-            <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            <span>Preview PDF</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.open("/api/reports/export?format=excel", "_blank")}
-            className="text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 font-medium w-full sm:w-auto"
-            title="Download full operational spreadsheet (XLSX)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>Export Excel</span>
-          </Button>
-
+        {/* Clean Action Bar */}
+        <div className="flex items-center gap-2 w-full md:w-auto">
           {activeTab === "recipients" ? (
             <>
               <Button
                 variant="default"
-                size="default"
-                onClick={handleBatchDispatch}
-                disabled={batchSending || recipients.length === 0}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer font-semibold shadow-xs col-span-2 sm:col-span-auto w-full sm:w-auto"
-                title="Dispatch today's audit report to all active WhatsApp recipients"
+                size="sm"
+                onClick={openCreateModal}
+                className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs"
               >
-                <Send className={`w-4 h-4 shrink-0 ${batchSending ? "animate-spin" : ""}`} />
-                <span>{batchSending ? "Dispatching..." : "Dispatch Daily WhatsApp"}</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Add Recipient</span>
               </Button>
-
               <Button
                 variant="default"
-                size="default"
-                onClick={openCreateModal}
-                className="flex-1 sm:flex-none"
+                size="sm"
+                onClick={handleBatchDispatch}
+                disabled={batchSending || recipients.length === 0}
+                className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
               >
-                <Plus className="w-4 h-4 text-white shrink-0" />
-                <span>Add Recipient</span>
+                <Send
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    batchSending ? "animate-pulse" : ""
+                  }`}
+                />
+                <span>{batchSending ? "Sending..." : "Send Daily WA"}</span>
               </Button>
             </>
           ) : (
             <Button
               variant="default"
-              size="default"
+              size="sm"
               onClick={handleExecuteCronNow}
               disabled={cronExecuting}
-              className="bg-[#0052CC] hover:bg-[#0041A3] text-white cursor-pointer font-semibold shadow-xs flex-1 sm:flex-none"
-              title="Force trigger the automated cron batch right now"
+              className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs"
             >
-              <Zap className={`w-4 h-4 shrink-0 ${cronExecuting ? "animate-spin" : ""}`} />
-              <span>{cronExecuting ? "Executing Cron..." : "Run Cron Now"}</span>
+              <Zap
+                className={`w-4 h-4 shrink-0 ${
+                  cronExecuting ? "animate-spin" : ""
+                }`}
+              />
+              <span>{cronExecuting ? "Running Batch..." : "Run Cron Batch Now"}</span>
             </Button>
           )}
 
+          {/* Desktop Export + Refresh */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              window.open("/api/reports/export?format=pdf&inline=true", "_blank")
+            }
+            className="hidden sm:inline-flex h-10 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
+          >
+            <FileText className="w-3.5 h-3.5 text-rose-600" />
+            <span>PDF</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open("/api/reports/export?format=excel", "_blank")}
+            className="hidden sm:inline-flex h-10 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Excel</span>
+          </Button>
           <Button
             variant="outline"
             size="icon"
@@ -421,55 +584,65 @@ export default function ReportDispatchPage() {
             }}
             disabled={loading || cronLoading}
             title="Refresh"
-            className="h-9 w-9 justify-self-end shrink-0"
+            className="hidden md:inline-flex h-10 w-10 rounded-xl border-slate-200 bg-white shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading || cronLoading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${
+                loading || cronLoading ? "animate-spin text-[#0052CC]" : ""
+              }`}
+            />
           </Button>
         </div>
       </div>
 
-      {/* NAVIGATION TABS */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
+      {/* NATIVE SEGMENTED CONTROL */}
+      <div className="bg-slate-200/75 p-1 rounded-2xl grid grid-cols-2 gap-1 max-w-md">
         <button
+          type="button"
           onClick={() => setActiveTab("recipients")}
-          className={`flex items-center gap-2 pb-3 px-3.5 text-xs font-bold border-b-2 transition cursor-pointer ${
+          className={`h-9 rounded-xl px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             activeTab === "recipients"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "bg-white text-[#0A2540] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Building2 className="w-4 h-4" />
-          <span>Report Recipients &amp; Distribution ({recipients.length})</span>
+          <Building2 className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Recipients ({recipients.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("schedule")}
-          className={`flex items-center gap-2 pb-3 px-3.5 text-xs font-bold border-b-2 transition cursor-pointer ${
+          className={`h-9 rounded-xl px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             activeTab === "schedule"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "bg-white text-[#0A2540] shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Clock className="w-4 h-4" />
-          <span>Automated Schedule &amp; Cron Engine</span>
-          {cronSettings?.isEnabled ? (
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Cron Active" />
-          ) : (
-            <span className="w-2 h-2 rounded-full bg-amber-400" title="Cron Paused" />
-          )}
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Auto-Schedule</span>
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              cronSettings?.isEnabled
+                ? "bg-emerald-500 animate-pulse"
+                : "bg-amber-400"
+            }`}
+            title={cronSettings?.isEnabled ? "Cron Active" : "Cron Paused"}
+          />
         </button>
       </div>
 
       {/* TOAST NOTIFICATIONS */}
       {successToast && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2 shadow-xs animate-in fade-in">
-          <div className="flex items-center gap-2">
+        <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-2 shadow-xs">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span className="font-medium">{successToast}</span>
+            <span className="font-semibold truncate">{successToast}</span>
           </div>
           <button
+            type="button"
             onClick={() => setSuccessToast("")}
-            className="text-emerald-700 hover:text-emerald-950 font-bold px-1.5 cursor-pointer"
+            className="text-emerald-700 hover:text-emerald-950 font-bold px-2 py-0.5 cursor-pointer shrink-0"
           >
             &times;
           </button>
@@ -477,14 +650,15 @@ export default function ReportDispatchPage() {
       )}
 
       {errorToast && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2 shadow-xs animate-in fade-in">
-          <div className="flex items-center gap-2">
+        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center justify-between gap-2 shadow-xs">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-            <span className="font-medium">{errorToast}</span>
+            <span className="font-semibold">{errorToast}</span>
           </div>
           <button
+            type="button"
             onClick={() => setErrorToast("")}
-            className="text-rose-700 hover:text-rose-950 font-bold px-1.5 cursor-pointer"
+            className="text-rose-700 hover:text-rose-950 font-bold px-2 py-0.5 cursor-pointer shrink-0"
           >
             &times;
           </button>
@@ -493,157 +667,315 @@ export default function ReportDispatchPage() {
 
       {/* TAB 1: RECIPIENTS & DISTRIBUTION */}
       {activeTab === "recipients" && (
-        <div className="space-y-6">
-          {/* META CLOUD API (OPTION A) TELEMETRY BANNER */}
-          <div className="p-3.5 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <div>
-                <span className="font-bold text-emerald-400 mr-2">Meta WhatsApp Cloud API (Option A):</span>
-                <span className="text-slate-300">
-                  Direct official gateway active. Scheduled daily EOD batch dispatch active.
+        <div className="space-y-4">
+          {/* COMPACT UNIFIED GATEWAY & EXPORT STRIP */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+                  <Radio className="w-3.5 h-3.5" />
                 </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      Meta Cloud API
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Online
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Auto EOD at{" "}
+                    <span className="font-mono font-semibold text-slate-700">
+                      {cronSettings?.dispatchTime || "18:00"} IST
+                    </span>
+                  </p>
+                </div>
               </div>
+
+              <Link
+                href="/admin/notifications?channel=WHATSAPP"
+                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0052CC] hover:underline shrink-0"
+              >
+                <span>Logs</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <a
-              href="/admin/notifications?channel=WHATSAPP"
-              className="text-indigo-300 hover:text-white underline font-mono text-[11px] shrink-0"
-            >
-              View WhatsApp Outgoing Logs &rarr;
-            </a>
+
+            {/* Quick Export Pills on Mobile (also usable on desktop via top bar) */}
+            <div className="flex sm:hidden items-center gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() =>
+                  window.open("/api/reports/export?format=pdf&inline=true", "_blank")
+                }
+                className="flex-1 h-8 rounded-xl bg-rose-50/80 border border-rose-200/80 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Preview PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  window.open("/api/reports/export?format=excel", "_blank")
+                }
+                className="flex-1 h-8 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Export Excel</span>
+              </button>
+            </div>
           </div>
 
-          {/* QUICK DELIVERY NOTE */}
-          <div className="px-3.5 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60 text-blue-900 text-xs leading-relaxed">
-            <span className="font-semibold text-blue-950">Delivery Note: </span>
-            Official templates, PDF dossiers, and Excel workbooks deliver directly to verified WhatsApp numbers.
+          {/* SEARCH & FREQUENCY FILTER STRIP */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 space-y-2.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, department, or number..."
+                className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] transition"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              {FREQUENCY_FILTERS.map((f) => {
+                const active = frequencyFilter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setFrequencyFilter(f.key)}
+                    className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+                      active
+                        ? "bg-[#0A2540] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* RECIPIENTS CARDS GRID */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {loading ? (
-              <LoaderBlock text="Loading recipient configuration..." />
-            ) : recipients.length === 0 ? (
-              <Card className="col-span-full py-12 text-center text-slate-400 text-xs">
-                No recipients configured yet. Click &quot;+ Add Report Recipient&quot; above.
+              <div className="col-span-full">
+                <LoaderBlock text="Loading recipient configuration..." />
+              </div>
+            ) : filteredRecipients.length === 0 ? (
+              <Card className="col-span-full py-10 px-4 text-center rounded-2xl border-slate-200/80 space-y-2">
+                <p className="text-slate-500 text-xs font-medium">
+                  {recipients.length === 0
+                    ? "No recipients configured yet."
+                    : "No recipients match the selected filter."}
+                </p>
+                {recipients.length === 0 ? (
+                  <Button
+                    size="sm"
+                    onClick={openCreateModal}
+                    className="rounded-xl bg-[#0052CC] text-white"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add First Recipient</span>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setFrequencyFilter("ALL");
+                    }}
+                    className="rounded-xl text-xs"
+                  >
+                    Clear Filters
+                  </Button>
+                )}
               </Card>
             ) : (
-              recipients.map((r) => (
-                <Card
-                  key={r._id}
-                  className="p-5 space-y-4 hover:border-slate-300 transition flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="font-bold text-slate-900 text-sm">{r.name}</h3>
-                        <span className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                          <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                          {r.departmentName || "All Departments"}
-                        </span>
-                      </div>
-                      <Badge variant="indigo" className="font-mono">
-                        {r.frequency}
-                      </Badge>
-                    </div>
-
-                    {/* Email & WhatsApp Details */}
-                    <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2 text-xs font-mono">
-                      <div className="flex items-center gap-2 text-slate-700 truncate">
-                        <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span className="truncate">{r.email}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-700">
-                        <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{r.whatsapp}</span>
-                      </div>
-                    </div>
-
-                    {/* Badges for Daily / Monthly */}
-                    <div className="flex items-center gap-2 text-[10px] flex-wrap">
-                      {r.sendDailyReport && (
-                        <Badge variant="success">
-                          Daily Report (Active)
+              filteredRecipients.map((r) => {
+                const pdfEnabled = r.includePdf !== false;
+                const excelEnabled = r.includeExcel !== false;
+                return (
+                  <Card
+                    key={r._id}
+                    className="p-4 rounded-2xl border-slate-200/90 shadow-xs hover:border-slate-300 transition flex flex-col justify-between gap-3.5 bg-white"
+                  >
+                    <div className="space-y-3">
+                      {/* Identity Row */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-[#0A2540] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            {getInitials(r.name)}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-slate-900 text-sm truncate">
+                              {r.name}
+                            </h3>
+                            <span className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                              <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate">
+                                {r.departmentName || "All Departments"}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-[10px] font-bold bg-blue-50 text-[#0052CC] border-blue-200/80 shrink-0"
+                        >
+                          {formatFrequencyLabel(r.frequency)}
                         </Badge>
-                      )}
-                      {r.sendMonthlyReport && (
-                        <Badge variant="indigo">
-                          Monthly Report (Active)
-                        </Badge>
-                      )}
-                    </div>
+                      </div>
 
-                    {/* Badges for Attachments (PDF / Excel) */}
-                    <div className="flex items-center gap-1.5 text-[10px] flex-wrap">
-                      {r.includePdf !== false && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          <FileText className="w-3 h-3 text-rose-500" />
-                          PDF Dossier
-                        </span>
-                      )}
-                      {r.includeExcel !== false && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <FileSpreadsheet className="w-3 h-3 text-emerald-500" />
-                          Excel (.xlsx)
-                        </span>
-                      )}
-                    </div>
+                      {/* Contact Box with One-Tap Copy */}
+                      <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-1.5 text-[11px] font-mono">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-slate-700 min-w-0">
+                            <Mail className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                            <span className="truncate">{r.email}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyContact(`${r._id}-email`, r.email)
+                            }
+                            aria-label="Copy email"
+                            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                          >
+                            {copiedId === `${r._id}-email` ? (
+                              <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
 
-                    {/* Last Dispatched Timestamp */}
-                    <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1.5 pt-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                      <span>
-                        Last Sent:{" "}
-                        <b>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-slate-700 min-w-0">
+                            <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span className="tabular-nums truncate">
+                              {r.whatsapp}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyContact(`${r._id}-wa`, r.whatsapp)
+                            }
+                            aria-label="Copy WhatsApp number"
+                            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                          >
+                            {copiedId === `${r._id}-wa` ? (
+                              <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Interactive Attachment Toggles + Status */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={togglingId === `${r._id}-includePdf`}
+                            onClick={() =>
+                              handleQuickAttachmentToggle(r, "includePdf")
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer active:scale-95 ${
+                              pdfEnabled
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-slate-50 text-slate-400 border-slate-200 line-through"
+                            }`}
+                            title="Tap to toggle PDF attachment"
+                          >
+                            <FileText className="w-3 h-3 shrink-0" />
+                            <span>PDF</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={togglingId === `${r._id}-includeExcel`}
+                            onClick={() =>
+                              handleQuickAttachmentToggle(r, "includeExcel")
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer active:scale-95 ${
+                              excelEnabled
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-slate-50 text-slate-400 border-slate-200 line-through"
+                            }`}
+                            title="Tap to toggle Excel attachment"
+                          >
+                            <FileSpreadsheet className="w-3 h-3 shrink-0" />
+                            <span>XLSX</span>
+                          </button>
+                        </div>
+
+                        <span className="text-[10px] text-slate-500 font-mono tabular-nums">
                           {r.lastSentAt
-                            ? new Date(r.lastSentAt).toLocaleString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "Never"}
-                        </b>
-                      </span>
+                            ? `Sent ${new Date(r.lastSentAt).toLocaleString(
+                                "en-IN",
+                                {
+                                  day: "2-digit",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )}`
+                            : "Not sent yet"}
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Actions Footer */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <Button
-                      variant="link"
-                      size="sm"
-                      onClick={() => handleSendTestReport(r)}
-                      disabled={testSending === r._id}
-                      className="p-0 h-auto text-indigo-600 font-semibold cursor-pointer"
-                    >
-                      <Send className={`w-3.5 h-3.5 mr-1 ${testSending === r._id ? "animate-spin" : ""}`} />
-                      <span>{testSending === r._id ? "Dispatching..." : "Send Test Report"}</span>
-                    </Button>
+                    {/* Card Footer Actions */}
+                    <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSendTestReport(r)}
+                        disabled={testSending === r._id}
+                        className="h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0052CC] text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-60"
+                      >
+                        <Send
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            testSending === r._id ? "animate-pulse" : ""
+                          }`}
+                        />
+                        <span>
+                          {testSending === r._id ? "Sending..." : "Send Test"}
+                        </span>
+                      </button>
 
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditModal(r)}
-                        title="Edit"
-                        className="h-8 w-8 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(r._id, r.name)}
-                        title="Delete"
-                        className="h-8 w-8 text-slate-400 hover:text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(r)}
+                          title="Edit recipient"
+                          className="h-9 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r._id, r.name)}
+                          aria-label={`Delete ${r.name}`}
+                          className="h-9 w-9 rounded-xl bg-rose-50/70 hover:bg-rose-100 border border-rose-200/60 text-rose-600 flex items-center justify-center transition active:scale-95 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </Card>
-              ))
+                  </Card>
+                );
+              })
             )}
           </div>
         </div>
@@ -651,229 +983,273 @@ export default function ReportDispatchPage() {
 
       {/* TAB 2: AUTOMATED CRON & SCHEDULE ENGINE */}
       {activeTab === "schedule" && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {cronLoading || !cronSettings ? (
             <LoaderBlock text="Loading automated cron scheduling engine..." />
           ) : (
             <>
-              {/* TOP TELEMETRY STATUS CARDS */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 2-COLUMN MOBILE / 3-COLUMN DESKTOP KPI TELEMETRY */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
                 {/* 1. Engine Status */}
-                <Card className="p-4 border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Automation Engine
+                <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                      Engine
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
                         cronSettings.isEnabled
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-amber-100 text-amber-700"
                       }`}
                     >
-                      {cronSettings.isEnabled ? "ACTIVE" : "PAUSED"}
+                      <Power className="w-4 h-4" />
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-extrabold text-slate-900">
-                      {cronSettings.isEnabled ? "Daily Cron Online" : "Dispatch Paused"}
-                    </span>
+                  <div className="text-base sm:text-xl font-extrabold text-slate-900">
+                    {cronSettings.isEnabled ? "Online" : "Paused"}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
                     {cronSettings.isEnabled
-                      ? `Automated EOD batch triggers at ${cronSettings.dispatchTime} IST.`
-                      : "Automatic dispatches are temporarily halted."}
+                      ? `${cronSettings.dispatchTime} IST daily`
+                      : "Halted manually"}
                   </p>
                 </Card>
 
                 {/* 2. Next Scheduled Run */}
-                <Card className="p-4 border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Next Scheduled Run
+                <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                      Next Run
                     </span>
-                    <Clock className="w-4 h-4 text-indigo-600" />
+                    <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                      <Clock className="w-4 h-4" />
+                    </span>
                   </div>
-                  <div className="text-xl font-extrabold text-indigo-700">
+                  <div className="text-base sm:text-xl font-extrabold text-[#0052CC] font-mono tabular-nums truncate">
                     {timeRemaining || "Scheduled"}
                   </div>
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
                     {cronSettings.nextRunAt
-                      ? new Date(cronSettings.nextRunAt).toLocaleString("en-IN", {
-                          weekday: "short",
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        }) + " IST"
-                      : "Pending calculation"}
+                      ? new Date(cronSettings.nextRunAt).toLocaleString(
+                          "en-IN",
+                          {
+                            weekday: "short",
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }
+                        )
+                      : "Pending"}
                   </p>
                 </Card>
 
                 {/* 3. Last Run Status */}
-                <Card className="p-4 border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <Card className="col-span-2 md:col-span-1 p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       Last Execution
                     </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        cronSettings.lastRunStatus === "SUCCESS"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : cronSettings.lastRunStatus === "PARTIAL"
-                          ? "bg-amber-100 text-amber-800"
-                          : cronSettings.lastRunStatus === "FAILED"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      {cronSettings.lastRunStatus || "IDLE"}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCronStatusBadge(
+                          cronSettings.lastRunStatus
+                        )}`}
+                      >
+                        {cronSettings.lastRunStatus || "IDLE"}
+                      </span>
+                      <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                        <Activity className="w-4 h-4" />
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-xl font-extrabold text-slate-900">
+                  <div className="text-base sm:text-xl font-extrabold text-slate-900 font-mono tabular-nums">
                     {cronSettings.lastRunSummary
-                      ? `${cronSettings.lastRunSummary.successfulCount || 0} Sent (${cronSettings.lastRunSummary.failedCount || 0} Failed)`
-                      : "Ready"}
+                      ? `${cronSettings.lastRunSummary.successfulCount || 0} Sent • ${
+                          cronSettings.lastRunSummary.failedCount || 0
+                        } Failed`
+                      : "Ready for Run"}
                   </div>
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-[11px] text-slate-500 font-mono tabular-nums">
                     {cronSettings.lastRunAt
-                      ? new Date(cronSettings.lastRunAt).toLocaleString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        }) + " IST"
-                      : "No runs yet today"}
+                      ? new Date(cronSettings.lastRunAt).toLocaleString(
+                          "en-IN",
+                          {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }
+                        ) + " IST"
+                      : "No executions logged yet"}
                   </p>
                 </Card>
               </div>
 
               {/* CRON CONFIGURATION FORM */}
-              <Card className="p-6 border-slate-200 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Settings className="w-5 h-5 text-indigo-600" />
-                      <span>Cron Timing &amp; Dispatch Rules</span>
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Configure factory automated report timings, operating days, and document attachment policies.
-                    </p>
+              <Card className="p-4 sm:p-6 rounded-2xl border-slate-200/80 shadow-xs space-y-5 bg-white">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                      <Settings className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                          Schedule &amp; Rules
+                        </h2>
+                        {hasUnsavedCronChanges && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            Unsaved
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Daily EOD timing, days &amp; attachments
+                      </p>
+                    </div>
                   </div>
 
-                  {/* MASTER TOGGLE SWITCH */}
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-semibold text-slate-700">
-                      {cronSettings.isEnabled ? "Automation Enabled" : "Automation Disabled"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCronSettings({ ...cronSettings, isEnabled: !cronSettings.isEnabled })
-                      }
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        cronSettings.isEnabled ? "bg-emerald-600" : "bg-slate-300"
+                  {/* NATIVE iOS/ANDROID TOGGLE SWITCH */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={cronSettings.isEnabled}
+                    onClick={() =>
+                      setCronSettings({
+                        ...cronSettings,
+                        isEnabled: !cronSettings.isEnabled,
+                      })
+                    }
+                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                      cronSettings.isEnabled ? "bg-emerald-600" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                        cronSettings.isEnabled ? "translate-x-5" : "translate-x-0"
                       }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                          cronSettings.isEnabled ? "translate-x-5" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
-                  </div>
+                    />
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* 1. TIMING CONFIGURATION & PRESETS */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {/* 1. TIMING & FACTORY PRESETS */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                        Daily Execution Time (24-Hour Format IST)
+                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                        Daily Execution Time (IST)
                       </label>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        <Input
+                      <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                        <Clock className="w-4 h-4 text-[#0052CC] shrink-0" />
+                        <input
                           type="time"
                           value={cronSettings.dispatchTime || "18:00"}
                           onChange={(e) =>
-                            setCronSettings({ ...cronSettings, dispatchTime: e.target.value })
+                            setCronSettings({
+                              ...cronSettings,
+                              dispatchTime: e.target.value,
+                            })
                           }
-                          className="font-mono text-sm w-40"
+                          className="bg-transparent font-mono font-bold text-sm text-slate-900 focus:outline-none"
                         />
-                        <span className="text-xs text-slate-500 font-medium">Indian Standard Time (IST)</span>
+                        <span className="text-[11px] text-slate-500 font-medium ml-auto">
+                          24h IST
+                        </span>
                       </div>
                     </div>
 
-                    {/* Factory Presets */}
+                    {/* Factory Shift Presets */}
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                        Quick Factory Shift Presets:
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                        Factory Shift Presets
                       </span>
                       <div className="grid grid-cols-2 gap-2">
-                        {PRESET_TIMES.map((preset) => (
-                          <button
-                            key={preset.time}
-                            type="button"
-                            onClick={() =>
-                              setCronSettings({ ...cronSettings, dispatchTime: preset.time })
-                            }
-                            className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                              cronSettings.dispatchTime === preset.time
-                                ? "border-indigo-600 bg-indigo-50/70 text-indigo-900"
-                                : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
-                            }`}
-                          >
-                            <div className="font-bold text-xs flex items-center justify-between">
-                              <span>{preset.label}</span>
-                              {cronSettings.dispatchTime === preset.time && (
-                                <Check className="w-3.5 h-3.5 text-indigo-600" />
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">{preset.desc}</div>
-                          </button>
-                        ))}
+                        {PRESET_TIMES.map((preset) => {
+                          const isSelected =
+                            cronSettings.dispatchTime === preset.time;
+                          return (
+                            <button
+                              key={preset.time}
+                              type="button"
+                              onClick={() =>
+                                setCronSettings({
+                                  ...cronSettings,
+                                  dispatchTime: preset.time,
+                                })
+                              }
+                              className={`p-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 ${
+                                isSelected
+                                  ? "border-[#0052CC] bg-blue-50/70 text-[#0A2540]"
+                                  : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-[#0052CC]">
+                                  {preset.tag}
+                                </span>
+                                {isSelected && (
+                                  <Check className="w-3.5 h-3.5 text-[#0052CC]" />
+                                )}
+                              </div>
+                              <div className="font-mono font-extrabold text-xs mt-0.5 tabular-nums">
+                                {preset.label}
+                              </div>
+                              <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                                {preset.desc}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
 
-                  {/* 2. ACTIVE OPERATION DAYS */}
+                  {/* 2. ACTIVE DAYS & ATTACHMENTS */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
                         Active Plant Operation Days
                       </label>
-                      <p className="text-xs text-slate-500">
-                        Select which days of the week the automated cron report should dispatch.
-                      </p>
-                      <div className="flex flex-wrap gap-2 pt-2">
+                      <div className="grid grid-cols-7 gap-1.5 pt-1">
                         {ALL_DAYS.map((d) => {
-                          const isActive = cronSettings.activeDays?.includes(d.code);
+                          const isActive = cronSettings.activeDays?.includes(
+                            d.code
+                          );
                           return (
                             <button
                               key={d.code}
                               type="button"
                               onClick={() => toggleCronDay(d.code)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              title={d.full}
+                              className={`h-10 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition cursor-pointer active:scale-95 ${
                                 isActive
-                                  ? "bg-indigo-600 text-white shadow-xs"
-                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200"
+                                  ? "bg-[#0052CC] text-white shadow-xs"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/80"
                               }`}
                             >
-                              {d.label}
+                              <span className="sm:hidden">{d.short}</span>
+                              <span className="hidden sm:inline">{d.label}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Automated File Attachments Policies */}
-                    <div className="space-y-2 pt-3 border-t border-slate-100">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    {/* Automated File Attachments */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100">
+                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
                         Automated File Attachments
                       </label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-slate-300 transition">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label
+                          className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                            cronSettings.autoAttachPdf
+                              ? "bg-rose-50/60 border-rose-200"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
                           <input
                             type="checkbox"
                             checked={cronSettings.autoAttachPdf}
@@ -883,16 +1259,25 @@ export default function ReportDispatchPage() {
                                 autoAttachPdf: e.target.checked,
                               })
                             }
-                            className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                            className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
                           />
-                          <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-                          <div className="text-xs">
-                            <span className="font-bold text-slate-800 block">Attach PDF Dossier</span>
-                            <span className="text-[10px] text-slate-500">Vector multi-page document</span>
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 text-xs block truncate">
+                              PDF Dossier
+                            </span>
+                            <span className="text-[10px] text-slate-500 block truncate">
+                              Audit summary
+                            </span>
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-slate-300 transition">
+                        <label
+                          className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                            cronSettings.autoAttachExcel
+                              ? "bg-emerald-50/60 border-emerald-200"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
                           <input
                             type="checkbox"
                             checked={cronSettings.autoAttachExcel}
@@ -902,12 +1287,15 @@ export default function ReportDispatchPage() {
                                 autoAttachExcel: e.target.checked,
                               })
                             }
-                            className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                            className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                           />
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-500 shrink-0" />
-                          <div className="text-xs">
-                            <span className="font-bold text-slate-800 block">Attach Excel (.xlsx)</span>
-                            <span className="text-[10px] text-slate-500">Full multi-tab workbook</span>
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 text-xs block truncate">
+                              Excel (.xlsx)
+                            </span>
+                            <span className="text-[10px] text-slate-500 block truncate">
+                              Full workbook
+                            </span>
                           </div>
                         </label>
                       </div>
@@ -915,136 +1303,234 @@ export default function ReportDispatchPage() {
                   </div>
                 </div>
 
-                {/* BOTTOM ACTION BAR */}
-                <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-slate-500 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span>Cron endpoint: <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded">/api/cron/daily-dispatch</code></span>
+                {/* SAVE / RESET FOOTER */}
+                <div className="pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="truncate">
+                      Endpoint:{" "}
+                      <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                        /api/cron/daily-dispatch
+                      </code>
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     <Button
                       variant="outline"
-                      size="default"
+                      size="sm"
                       onClick={fetchCronSettings}
                       disabled={cronSaving}
-                      className="cursor-pointer text-xs"
+                      className="flex-1 sm:flex-none h-10 rounded-xl text-xs font-semibold"
                     >
-                      Reset Changes
+                      Reset
                     </Button>
 
                     <Button
                       variant="default"
-                      size="default"
+                      size="sm"
                       onClick={handleSaveCronSettings}
                       disabled={cronSaving}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer font-semibold shadow-xs text-xs"
+                      className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs text-xs"
                     >
-                      <Check className="w-4 h-4 mr-1.5" />
-                      <span>{cronSaving ? "Saving Configuration..." : "Save Schedule Settings"}</span>
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>
+                        {cronSaving ? "Saving..." : "Save Schedule"}
+                      </span>
                     </Button>
                   </div>
                 </div>
               </Card>
 
-              {/* CRON EXECUTION HISTORY LOG */}
-              <Card className="p-6 border-slate-200 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                      <History className="w-4 h-4 text-slate-500" />
-                      <span>Recent Automated Cron Execution Logs</span>
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Audit ledger of recent scheduled and forced WhatsApp report dispatches.
-                    </p>
+              {/* CRON EXECUTION HISTORY LOGS */}
+              <Card className="p-4 sm:p-6 rounded-2xl border-slate-200/80 shadow-xs space-y-3.5 bg-white">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                      <History className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-slate-900 text-sm truncate">
+                        Execution History
+                      </h3>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Scheduled &amp; manual batch audit trail
+                      </p>
+                    </div>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={fetchCronSettings}
-                    className="text-xs text-slate-500 cursor-pointer"
+                    className="h-8 px-2.5 rounded-xl text-xs text-slate-600 shrink-0"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                    Refresh Logs
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Refresh</span>
                   </Button>
                 </div>
 
                 {cronHistory.length === 0 ? (
                   <div className="py-8 text-center text-slate-400 text-xs">
-                    No execution logs recorded yet. Use &quot;Run Cron Batch Now&quot; above to execute a test run.
+                    No execution logs recorded yet. Tap &quot;Run Cron Batch Now&quot; above to run a test dispatch.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
-                          <th className="py-2.5 px-3">Execution Time</th>
-                          <th className="py-2.5 px-3">Trigger Type</th>
-                          <th className="py-2.5 px-3">Report Date</th>
-                          <th className="py-2.5 px-3">Status</th>
-                          <th className="py-2.5 px-3">Recipients</th>
-                          <th className="py-2.5 px-3">Attachments</th>
-                          <th className="py-2.5 px-3">Duration</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                        {cronHistory.map((item) => (
-                          <tr key={item._id} className="hover:bg-slate-50/50 transition">
-                            <td className="py-2.5 px-3 text-slate-800">
-                              {new Date(item.dispatchedAt || item.createdAt).toLocaleString("en-IN", {
+                  <>
+                    {/* Mobile Grouped Inset History Cards */}
+                    <div className="md:hidden divide-y divide-slate-100 rounded-xl border border-slate-200/70 overflow-hidden">
+                      {cronHistory.map((item) => (
+                        <div key={item._id} className="p-3 space-y-2 bg-white">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {item.triggerType === "SCHEDULED_CRON" ? (
+                                <Clock className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                              ) : (
+                                <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              )}
+                              <span className="font-bold text-slate-900 text-xs truncate">
+                                {item.triggerType === "SCHEDULED_CRON"
+                                  ? "Scheduled Cron"
+                                  : "Manual Run"}
+                              </span>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCronStatusBadge(
+                                item.status
+                              )}`}
+                            >
+                              {item.status}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600">
+                            <span>
+                              {new Date(
+                                item.dispatchedAt || item.createdAt
+                              ).toLocaleString("en-IN", {
                                 day: "2-digit",
                                 month: "short",
                                 hour: "2-digit",
                                 minute: "2-digit",
-                                second: "2-digit",
                               })}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className="font-semibold text-slate-700">
-                                {item.triggerType === "SCHEDULED_CRON" ? "⏰ Scheduled Cron" : "⚡ Manual Force"}
+                            </span>
+                            <span className="font-bold text-slate-900">
+                              {item.successfulCount}/{item.totalRecipients} sent
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between text-[10px]">
+                            <div className="flex items-center gap-1">
+                              <span className="font-mono text-slate-400">
+                                Date: {item.targetDate}
                               </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600">{item.targetDate}</td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  item.status === "SUCCESS"
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : item.status === "PARTIAL"
-                                    ? "bg-amber-100 text-amber-800"
-                                    : "bg-rose-100 text-rose-800"
-                                }`}
-                              >
-                                {item.status}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-800 font-bold">
-                              {item.successfulCount} / {item.totalRecipients}
-                              {item.failedCount > 0 && (
-                                <span className="text-rose-600 ml-1">({item.failedCount} fail)</span>
+                              {item.attachmentsDispatched?.includes("PDF") && (
+                                <span className="px-1.5 py-0.5 rounded font-bold bg-rose-50 text-rose-700">
+                                  PDF
+                                </span>
                               )}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="flex items-center gap-1">
-                                {item.attachmentsDispatched?.includes("PDF") && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                    PDF
-                                  </span>
-                                )}
-                                {item.attachmentsDispatched?.includes("EXCEL") && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    XLSX
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-500">{item.durationMs || 0}ms</td>
+                              {item.attachmentsDispatched?.includes("EXCEL") && (
+                                <span className="px-1.5 py-0.5 rounded font-bold bg-emerald-50 text-emerald-700">
+                                  XLSX
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono text-slate-400 tabular-nums">
+                              {item.durationMs || 0}ms
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
+                            <th className="py-2.5 px-3">Execution Time</th>
+                            <th className="py-2.5 px-3">Trigger Type</th>
+                            <th className="py-2.5 px-3">Report Date</th>
+                            <th className="py-2.5 px-3">Status</th>
+                            <th className="py-2.5 px-3">Recipients</th>
+                            <th className="py-2.5 px-3">Attachments</th>
+                            <th className="py-2.5 px-3 text-right">Duration</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                          {cronHistory.map((item) => (
+                            <tr
+                              key={item._id}
+                              className="hover:bg-slate-50/60 transition"
+                            >
+                              <td className="py-2.5 px-3 text-slate-800">
+                                {new Date(
+                                  item.dispatchedAt || item.createdAt
+                                ).toLocaleString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  second: "2-digit",
+                                })}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className="inline-flex items-center gap-1.5 font-sans font-semibold text-slate-700">
+                                  {item.triggerType === "SCHEDULED_CRON" ? (
+                                    <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
+                                  ) : (
+                                    <Zap className="w-3.5 h-3.5 text-amber-600" />
+                                  )}
+                                  {item.triggerType === "SCHEDULED_CRON"
+                                    ? "Scheduled Cron"
+                                    : "Manual Force"}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-600">
+                                {item.targetDate}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getCronStatusBadge(
+                                    item.status
+                                  )}`}
+                                >
+                                  {item.status}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-800 font-bold">
+                                {item.successfulCount} / {item.totalRecipients}
+                                {item.failedCount > 0 && (
+                                  <span className="text-rose-600 ml-1">
+                                    ({item.failedCount} fail)
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="flex items-center gap-1">
+                                  {item.attachmentsDispatched?.includes(
+                                    "PDF"
+                                  ) && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                      PDF
+                                    </span>
+                                  )}
+                                  {item.attachmentsDispatched?.includes(
+                                    "EXCEL"
+                                  ) && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      XLSX
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-slate-500">
+                                {item.durationMs || 0}ms
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </Card>
             </>
@@ -1052,53 +1538,66 @@ export default function ReportDispatchPage() {
         </div>
       )}
 
-      {/* Shadcn Dialog: Create / Edit Report Recipient */}
+      {/* CREATE / EDIT RECIPIENT MODAL */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent onClose={() => setModalOpen(false)}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <MailCheck className="w-4 h-4 text-indigo-600" />
-              <span>{editingItem ? "Edit Report Recipient" : "Add Report Recipient"}</span>
+            <DialogTitle className="flex items-center gap-2 text-[#0A2540]">
+              <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+                <MailCheck className="w-4 h-4" />
+              </span>
+              <span>
+                {editingItem ? "Edit Recipient" : "Add Report Recipient"}
+              </span>
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 text-xs">
             <div className="space-y-1">
               <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
-                Recipient Name / Title
+                Recipient Name / Role
               </label>
               <Input
                 type="text"
                 required
                 placeholder="e.g. Ramesh Kulkarni (Canteen In-charge)"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                className="rounded-xl"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
-                Email Address (Mail वर पाठवण्यासाठी)
+                Email Address
               </label>
               <Input
                 type="email"
                 required
                 placeholder="e.g. admin@bajaj.com"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
+                className="rounded-xl"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
-                WhatsApp Mobile Number (Whatsapp वर पाठवण्यासाठी)
+                WhatsApp Mobile Number
               </label>
               <Input
                 type="text"
                 required
                 placeholder="e.g. +91 98000 00001"
                 value={formData.whatsapp}
-                onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, whatsapp: e.target.value })
+                }
+                className="rounded-xl font-mono"
               />
             </div>
 
@@ -1107,15 +1606,18 @@ export default function ReportDispatchPage() {
                 <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                   Frequency
                 </label>
-                <select
-                  value={formData.frequency}
-                  onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
-                >
-                  <option value="BOTH">Daily &amp; Monthly</option>
-                  <option value="DAILY">Daily Only</option>
-                  <option value="MONTHLY">Monthly Only</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={formData.frequency}
+                    onChange={(e) => handleFrequencyChange(e.target.value)}
+                    className="w-full h-10 appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 text-slate-900 text-xs font-medium focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                  >
+                    <option value="BOTH">Daily &amp; Monthly</option>
+                    <option value="DAILY">Daily Only</option>
+                    <option value="MONTHLY">Monthly Only</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                </div>
               </div>
 
               <div className="space-y-1">
@@ -1125,37 +1627,59 @@ export default function ReportDispatchPage() {
                 <Input
                   type="text"
                   value={formData.departmentName}
-                  onChange={(e) => setFormData({ ...formData, departmentName: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, departmentName: e.target.value })
+                  }
                   placeholder="e.g. All Departments"
+                  className="h-10 rounded-xl"
                 />
               </div>
             </div>
 
-            {/* WhatsApp Attachments Selection */}
+            {/* WhatsApp File Attachments */}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
               <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px] block">
-                WhatsApp File Attachments (Point 6)
+                WhatsApp Attachments
               </label>
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <label className="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 transition">
+                <label
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                    formData.includePdf
+                      ? "bg-white border-rose-200 text-slate-900"
+                      : "bg-slate-100/70 border-slate-200 text-slate-500"
+                  }`}
+                >
                   <input
                     type="checkbox"
                     checked={formData.includePdf}
-                    onChange={(e) => setFormData({ ...formData, includePdf: e.target.checked })}
-                    className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                    onChange={(e) =>
+                      setFormData({ ...formData, includePdf: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
                   />
                   <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-                  <span className="font-medium text-slate-800">Attach Audit PDF</span>
+                  <span className="font-semibold">Audit PDF</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-300 transition">
+                <label
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                    formData.includeExcel
+                      ? "bg-white border-emerald-200 text-slate-900"
+                      : "bg-slate-100/70 border-slate-200 text-slate-500"
+                  }`}
+                >
                   <input
                     type="checkbox"
                     checked={formData.includeExcel}
-                    onChange={(e) => setFormData({ ...formData, includeExcel: e.target.checked })}
-                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        includeExcel: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                   />
                   <FileSpreadsheet className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <span className="font-medium text-slate-800">Attach Excel (.xlsx)</span>
+                  <span className="font-semibold">Excel (.xlsx)</span>
                 </label>
               </div>
             </div>
@@ -1165,6 +1689,7 @@ export default function ReportDispatchPage() {
                 type="button"
                 variant="ghost"
                 onClick={() => setModalOpen(false)}
+                className="rounded-xl"
               >
                 Cancel
               </Button>
@@ -1172,6 +1697,7 @@ export default function ReportDispatchPage() {
                 type="submit"
                 variant="default"
                 loading={formLoading}
+                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white"
               >
                 {formLoading ? "Saving..." : "Save Recipient"}
               </Button>
