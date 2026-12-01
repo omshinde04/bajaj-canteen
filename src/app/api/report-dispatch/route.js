@@ -44,19 +44,36 @@ export async function POST(req) {
 
     await connectDB();
     const body = await req.json();
-    const { name, email, whatsapp, frequency, departmentName, sendDailyReport, sendMonthlyReport, includePdf, includeExcel } = body;
+    const {
+      name,
+      email,
+      whatsapp,
+      sendWhatsapp,
+      sendEmail,
+      frequency,
+      departmentName,
+      sendDailyReport,
+      sendMonthlyReport,
+      includePdf,
+      includeExcel,
+    } = body;
 
-    if (!name || !email || !whatsapp) {
+    const cleanEmail = email?.toLowerCase().trim() || "";
+    const cleanWhatsapp = whatsapp?.trim() || "";
+
+    if (!name || (!cleanEmail && !cleanWhatsapp)) {
       return NextResponse.json(
-        { success: false, error: "Name, email and WhatsApp phone number are required." },
+        { success: false, error: "Name and at least an Outlook email or WhatsApp number are required." },
         { status: 400 }
       );
     }
 
     const recipient = await ReportRecipient.create({
-      name,
-      email: email.toLowerCase().trim(),
-      whatsapp: whatsapp.trim(),
+      name: name.trim(),
+      email: cleanEmail,
+      whatsapp: cleanWhatsapp,
+      sendWhatsapp: sendWhatsapp !== undefined ? Boolean(sendWhatsapp) : Boolean(cleanWhatsapp),
+      sendEmail: sendEmail !== undefined ? Boolean(sendEmail) : Boolean(cleanEmail),
       frequency: frequency || "BOTH",
       departmentName: departmentName || "All Departments",
       sendDailyReport: sendDailyReport !== false,
@@ -95,26 +112,43 @@ export async function PUT(req) {
 
     await connectDB();
     const body = await req.json();
-    const { id, name, email, whatsapp, frequency, departmentName, isActive, sendDailyReport, sendMonthlyReport, includePdf, includeExcel } = body;
+    const {
+      id,
+      name,
+      email,
+      whatsapp,
+      sendWhatsapp,
+      sendEmail,
+      frequency,
+      departmentName,
+      isActive,
+      sendDailyReport,
+      sendMonthlyReport,
+      includePdf,
+      includeExcel,
+    } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, error: "Recipient ID is required." }, { status: 400 });
     }
 
+    const updateFields = {};
+    if (name !== undefined) updateFields.name = name.trim();
+    if (email !== undefined) updateFields.email = email.toLowerCase().trim();
+    if (whatsapp !== undefined) updateFields.whatsapp = whatsapp.trim();
+    if (sendWhatsapp !== undefined) updateFields.sendWhatsapp = Boolean(sendWhatsapp);
+    if (sendEmail !== undefined) updateFields.sendEmail = Boolean(sendEmail);
+    if (frequency !== undefined) updateFields.frequency = frequency;
+    if (departmentName !== undefined) updateFields.departmentName = departmentName;
+    if (isActive !== undefined) updateFields.isActive = Boolean(isActive);
+    if (sendDailyReport !== undefined) updateFields.sendDailyReport = Boolean(sendDailyReport);
+    if (sendMonthlyReport !== undefined) updateFields.sendMonthlyReport = Boolean(sendMonthlyReport);
+    if (includePdf !== undefined) updateFields.includePdf = Boolean(includePdf);
+    if (includeExcel !== undefined) updateFields.includeExcel = Boolean(includeExcel);
+
     const updated = await ReportRecipient.findByIdAndUpdate(
       id,
-      {
-        name,
-        email: email?.toLowerCase().trim(),
-        whatsapp: whatsapp?.trim(),
-        frequency,
-        departmentName,
-        isActive,
-        sendDailyReport,
-        sendMonthlyReport,
-        includePdf,
-        includeExcel,
-      },
+      updateFields,
       { returnDocument: "after" }
     );
 

@@ -41,6 +41,7 @@ import {
   Search,
   Power,
   Activity,
+  Calendar,
 } from "lucide-react";
 
 const ALL_DAYS = [
@@ -67,6 +68,12 @@ const FREQUENCY_FILTERS = [
   { key: "MONTHLY", label: "Monthly" },
 ];
 
+const CHANNEL_MODES = [
+  { key: "BOTH", label: "Both (WA + Outlook)", channels: ["WHATSAPP", "EMAIL"] },
+  { key: "EMAIL", label: "Outlook Only", channels: ["EMAIL"] },
+  { key: "WHATSAPP", label: "WhatsApp Only", channels: ["WHATSAPP"] },
+];
+
 function getInitials(name = "") {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "RC";
@@ -87,6 +94,10 @@ function getCronStatusBadge(status) {
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
+function getSelectedChannels(modeKey) {
+  return CHANNEL_MODES.find((m) => m.key === modeKey)?.channels || ["WHATSAPP", "EMAIL"];
+}
+
 export default function ReportDispatchPage() {
   const [activeTab, setActiveTab] = useState("recipients"); // "recipients" | "schedule"
   const [recipients, setRecipients] = useState([]);
@@ -101,6 +112,11 @@ export default function ReportDispatchPage() {
   const [errorToast, setErrorToast] = useState("");
   const [copiedId, setCopiedId] = useState(null);
 
+  // Manual dispatch selectors (Channel & Period without ambiguity)
+  const [channelMode, setChannelMode] = useState("BOTH"); // "BOTH" | "EMAIL" | "WHATSAPP"
+  const [dispatchPeriodType, setDispatchPeriodType] = useState("DAILY"); // "DAILY" | "MONTHLY"
+  const [selectedMonth, setSelectedMonth] = useState("");
+
   // Interactive client filters for Recipients tab
   const [searchQuery, setSearchQuery] = useState("");
   const [frequencyFilter, setFrequencyFilter] = useState("ALL");
@@ -112,12 +128,15 @@ export default function ReportDispatchPage() {
   const [cronLoading, setCronLoading] = useState(false);
   const [cronSaving, setCronSaving] = useState(false);
   const [cronExecuting, setCronExecuting] = useState(false);
+  const [monthlyCronExecuting, setMonthlyCronExecuting] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState("");
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     whatsapp: "",
+    sendEmail: true,
+    sendWhatsapp: true,
     frequency: "BOTH",
     departmentName: "All Departments",
     sendDailyReport: true,
@@ -160,6 +179,7 @@ export default function ReportDispatchPage() {
   };
 
   useEffect(() => {
+    setSelectedMonth(new Date().toISOString().slice(0, 7));
     fetchRecipients();
     fetchCronSettings();
   }, []);
@@ -190,6 +210,8 @@ export default function ReportDispatchPage() {
       name: "",
       email: "",
       whatsapp: "+91 ",
+      sendEmail: true,
+      sendWhatsapp: true,
       frequency: "BOTH",
       departmentName: "All Departments",
       sendDailyReport: true,
@@ -204,8 +226,10 @@ export default function ReportDispatchPage() {
     setEditingItem(item);
     setFormData({
       name: item.name,
-      email: item.email,
-      whatsapp: item.whatsapp,
+      email: item.email || "",
+      whatsapp: item.whatsapp || "",
+      sendEmail: item.sendEmail !== false,
+      sendWhatsapp: item.sendWhatsapp !== false,
       frequency: item.frequency || "BOTH",
       departmentName: item.departmentName || "All Departments",
       sendDailyReport: item.sendDailyReport !== false,
@@ -227,6 +251,11 @@ export default function ReportDispatchPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!formData.email.trim() && !formData.whatsapp.trim()) {
+      showErrorToast("Enter at least an Outlook email or WhatsApp phone number.");
+      return;
+    }
+
     setFormLoading(true);
     try {
       const url = "/api/report-dispatch";
@@ -238,13 +267,14 @@ export default function ReportDispatchPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      const json = await res.json();
 
-      if (res.ok) {
+      if (res.ok && json.success) {
         setModalOpen(false);
         fetchRecipients();
         showToast(editingItem ? "Recipient updated successfully." : "New report recipient added.");
       } else {
-        showErrorToast("Failed to save recipient. Please check all fields.");
+        showErrorToast(json.error || "Failed to save recipient. Check all fields.");
       }
     } catch (e) {
       console.error(e);
@@ -254,15 +284,23 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleQuickAttachmentToggle = async (recipient, field) => {
+  const handleQuickPreferenceToggle = async (recipient, field) => {
     const currentValue = recipient[field] !== false;
     const nextValue = !currentValue;
-    const otherField = field === "includePdf" ? "includeExcel" : "includePdf";
-    const otherValue = recipient[otherField] !== false;
 
-    if (!nextValue && !otherValue) {
-      showErrorToast("At least one format (PDF or Excel) should stay enabled.");
-      return;
+    if (field === "includePdf" || field === "includeExcel") {
+      const otherField = field === "includePdf" ? "includeExcel" : "includePdf";
+      if (!nextValue && recipient[otherField] === false) {
+        showErrorToast("Keep at least one file format (PDF or Excel) active.");
+        return;
+      }
+    }
+    if (field === "sendEmail" || field === "sendWhatsapp") {
+      const otherField = field === "sendEmail" ? "sendWhatsapp" : "sendEmail";
+      if (!nextValue && recipient[otherField] === false) {
+        showErrorToast("Keep at least one channel (Outlook or WhatsApp) active.");
+        return;
+      }
     }
 
     setTogglingId(`${recipient._id}-${field}`);
@@ -280,7 +318,7 @@ export default function ReportDispatchPage() {
           prev.map((item) => (item._id === recipient._id ? { ...item, [field]: nextValue } : item))
         );
       } else {
-        showErrorToast("Could not update attachment preference.");
+        showErrorToast("Could not update preference.");
       }
     } catch (e) {
       console.error(e);
@@ -307,49 +345,68 @@ export default function ReportDispatchPage() {
     setTestSending(recipient._id);
     setSuccessToast("");
     setErrorToast("");
+    const channels = getSelectedChannels(channelMode);
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientId: recipient._id }),
+        body: JSON.stringify({
+          recipientId: recipient._id,
+          periodType: dispatchPeriodType,
+          month: dispatchPeriodType === "MONTHLY" ? selectedMonth : undefined,
+          channels,
+        }),
       });
       const data = await res.json();
       if (data.success) {
         fetchRecipients();
-        const result = data.results?.[0];
-        if (result?.status === "FAILED") {
-          showErrorToast(result.error || "WhatsApp delivery failed via Meta Cloud API.");
+        const failures = (data.results || []).filter((r) => r.status === "FAILED");
+        if (data.dispatchedCount === 0 && failures.length > 0) {
+          showErrorToast(failures[0].error || "Dispatch failed.");
           return;
         }
-        const modeNotice = result?.simulated ? " (Simulation)" : " (Live Meta API)";
-        showToast(`Dispatched WhatsApp report to ${recipient.name}${modeNotice}.`);
+        const summaryParts = [];
+        if (data.emailSent > 0) summaryParts.push(`${data.emailSent} Outlook`);
+        if (data.whatsappSent > 0) summaryParts.push(`${data.whatsappSent} WA`);
+        const failedNote = failures.length > 0 ? ` (${failures.length} failed)` : "";
+        showToast(`Sent to ${recipient.name}: ${summaryParts.join(" + ") || "Done"}${failedNote}.`);
       } else {
-        showErrorToast(data.error || "Failed to dispatch WhatsApp message.");
+        showErrorToast(data.error || "Failed to dispatch report.");
       }
     } catch (e) {
       console.error(e);
-      showErrorToast("Error triggering WhatsApp dispatch.");
+      showErrorToast("Error triggering dispatch.");
     } finally {
       setTestSending(null);
     }
   };
 
   const handleBatchDispatch = async () => {
+    const periodLabel = dispatchPeriodType === "MONTHLY" ? `Monthly (${selectedMonth})` : "Daily";
+    const channelLabel = CHANNEL_MODES.find((m) => m.key === channelMode)?.label || "Both";
     if (
       !confirm(
-        "Dispatch today's automated audit report to all active daily WhatsApp recipients?"
+        `Dispatch ${periodLabel} audit report via ${channelLabel} to all active matching recipients?`
       )
     ) {
       return;
     }
+
     setBatchSending(true);
     setSuccessToast("");
     setErrorToast("");
+    const channels = getSelectedChannels(channelMode);
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ all: true, frequency: "DAILY" }),
+        body: JSON.stringify({
+          all: true,
+          frequency: dispatchPeriodType,
+          periodType: dispatchPeriodType,
+          month: dispatchPeriodType === "MONTHLY" ? selectedMonth : undefined,
+          channels,
+        }),
       });
       const data = await res.json();
       if (data.success) {
@@ -357,17 +414,11 @@ export default function ReportDispatchPage() {
         if (data.failedCount > 0 && data.dispatchedCount === 0) {
           const firstError =
             data.results?.find((r) => r.status === "FAILED")?.error ||
-            "All dispatches failed via Meta Cloud API.";
-          showErrorToast(
-            `Batch failed (0/${data.results?.length || 0} delivered): ${firstError}`
-          );
-        } else if (data.failedCount > 0) {
-          showToast(
-            `Batch partial: ${data.dispatchedCount} sent, ${data.failedCount} failed.`
-          );
+            "All dispatches failed.";
+          showErrorToast(`Batch failed: ${firstError}`);
         } else {
           showToast(
-            `Batch complete: ${data.dispatchedCount} delivered via Meta Cloud API.`
+            `${periodLabel} batch complete: ${data.emailSent || 0} Outlook email(s), ${data.whatsappSent || 0} WhatsApp sent${data.failedCount > 0 ? `, ${data.failedCount} failed` : ""}.`
           );
         }
       } else {
@@ -395,7 +446,7 @@ export default function ReportDispatchPage() {
         setCronSettings(data.schedule);
         setSavedCronSnapshot(JSON.stringify(data.schedule));
         setTimeRemaining(data.timeRemaining || "");
-        showToast("Automated cron schedule saved.");
+        showToast("Automated daily & monthly schedules saved.");
       } else {
         showErrorToast(`Failed to save schedule: ${data.error}`);
       }
@@ -410,20 +461,18 @@ export default function ReportDispatchPage() {
   const handleExecuteCronNow = async () => {
     if (
       !confirm(
-        "Trigger the automated cron batch right now? Real WhatsApp reports and documents will be sent to all active daily recipients."
+        "Trigger the automated Daily EOD cron batch right now? Reports will be sent via enabled Outlook Email & WhatsApp channels."
       )
     ) {
       return;
     }
     setCronExecuting(true);
     try {
-      const res = await fetch("/api/cron/daily-dispatch?force=true", {
-        method: "POST",
-      });
+      const res = await fetch("/api/cron/daily-dispatch?force=true", { method: "POST" });
       const data = await res.json();
       if (data.success) {
         showToast(
-          `Cron executed: ${data.dispatchedCount} sent, ${data.failedCount} failed.`
+          `Daily cron executed: ${data.emailSent || 0} Outlook, ${data.whatsappSent || 0} WhatsApp sent${data.failedCount > 0 ? `, ${data.failedCount} failed` : ""}.`
         );
         fetchCronSettings();
         fetchRecipients();
@@ -432,9 +481,40 @@ export default function ReportDispatchPage() {
       }
     } catch (e) {
       console.error(e);
-      showErrorToast("Error executing cron run.");
+      showErrorToast("Error executing daily cron.");
     } finally {
       setCronExecuting(false);
+    }
+  };
+
+  const handleExecuteMonthlyCronNow = async () => {
+    if (
+      !confirm(
+        `Trigger the Monthly consolidated audit batch (${selectedMonth}) right now via Outlook Email & WhatsApp?`
+      )
+    ) {
+      return;
+    }
+    setMonthlyCronExecuting(true);
+    try {
+      const res = await fetch(`/api/cron/monthly-dispatch?force=true&month=${selectedMonth}`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(
+          `Monthly batch (${selectedMonth}): ${data.emailSent || 0} Outlook, ${data.whatsappSent || 0} WhatsApp sent.`
+        );
+        fetchCronSettings();
+        fetchRecipients();
+      } else {
+        showErrorToast(`Monthly run error: ${data.error}`);
+      }
+    } catch (e) {
+      console.error(e);
+      showErrorToast("Error executing monthly cron.");
+    } finally {
+      setMonthlyCronExecuting(false);
     }
   };
 
@@ -458,7 +538,7 @@ export default function ReportDispatchPage() {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1500);
     } catch {
-      // Clipboard API unavailable in non-secure context
+      // Clipboard API unavailable
     }
   };
 
@@ -486,7 +566,7 @@ export default function ReportDispatchPage() {
                 Report Dispatch
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
-                WhatsApp recipients, EOD dossiers &amp; cron automation
+                Outlook email, WhatsApp &amp; daily/monthly crons
               </p>
             </div>
           </div>
@@ -534,7 +614,13 @@ export default function ReportDispatchPage() {
                     batchSending ? "animate-pulse" : ""
                   }`}
                 />
-                <span>{batchSending ? "Sending..." : "Send Daily WA"}</span>
+                <span>
+                  {batchSending
+                    ? "Sending..."
+                    : dispatchPeriodType === "MONTHLY"
+                    ? "Send Monthly"
+                    : "Send Daily"}
+                </span>
               </Button>
             </>
           ) : (
@@ -550,7 +636,7 @@ export default function ReportDispatchPage() {
                   cronExecuting ? "animate-spin" : ""
                 }`}
               />
-              <span>{cronExecuting ? "Running Batch..." : "Run Cron Batch Now"}</span>
+              <span>{cronExecuting ? "Running Daily..." : "Run Daily Cron"}</span>
             </Button>
           )}
 
@@ -559,7 +645,12 @@ export default function ReportDispatchPage() {
             variant="outline"
             size="sm"
             onClick={() =>
-              window.open("/api/reports/export?format=pdf&inline=true", "_blank")
+              window.open(
+                dispatchPeriodType === "MONTHLY"
+                  ? `/api/reports/export?format=pdf&type=monthly&month=${selectedMonth}&inline=true`
+                  : "/api/reports/export?format=pdf&inline=true",
+                "_blank"
+              )
             }
             className="hidden sm:inline-flex h-10 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
           >
@@ -569,7 +660,14 @@ export default function ReportDispatchPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.open("/api/reports/export?format=excel", "_blank")}
+            onClick={() =>
+              window.open(
+                dispatchPeriodType === "MONTHLY"
+                  ? `/api/reports/export?format=excel&type=monthly&month=${selectedMonth}`
+                  : "/api/reports/export?format=excel",
+                "_blank"
+              )
+            }
             className="hidden sm:inline-flex h-10 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
@@ -623,26 +721,23 @@ export default function ReportDispatchPage() {
           <span className="truncate">Auto-Schedule</span>
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
-              cronSettings?.isEnabled
-                ? "bg-emerald-500 animate-pulse"
-                : "bg-amber-400"
+              cronSettings?.isEnabled ? "bg-emerald-500 animate-pulse" : "bg-amber-400"
             }`}
-            title={cronSettings?.isEnabled ? "Cron Active" : "Cron Paused"}
           />
         </button>
       </div>
 
-      {/* TOAST NOTIFICATIONS */}
+      {/* TOASTS */}
       {successToast && (
         <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span className="font-semibold truncate">{successToast}</span>
+            <span className="font-semibold">{successToast}</span>
           </div>
           <button
             type="button"
             onClick={() => setSuccessToast("")}
-            className="text-emerald-700 hover:text-emerald-950 font-bold px-2 py-0.5 cursor-pointer shrink-0"
+            className="text-emerald-700 font-bold px-2 py-0.5 cursor-pointer shrink-0"
           >
             &times;
           </button>
@@ -658,57 +753,111 @@ export default function ReportDispatchPage() {
           <button
             type="button"
             onClick={() => setErrorToast("")}
-            className="text-rose-700 hover:text-rose-950 font-bold px-2 py-0.5 cursor-pointer shrink-0"
+            className="text-rose-700 font-bold px-2 py-0.5 cursor-pointer shrink-0"
           >
             &times;
           </button>
         </div>
       )}
 
-      {/* TAB 1: RECIPIENTS & DISTRIBUTION */}
+      {/* TAB 1: RECIPIENTS & DUAL-CHANNEL MANUAL DISPATCH */}
       {activeTab === "recipients" && (
         <div className="space-y-4">
           {/* COMPACT UNIFIED GATEWAY & EXPORT STRIP */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
-                  <Radio className="w-3.5 h-3.5" />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-900 truncate">
-                      Meta Cloud API
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Online
-                    </span>
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:px-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Radio className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-slate-900">Dual Gateway</span>
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                        WhatsApp
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#0052CC] text-[10px] font-bold">
+                        Outlook SMTP
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Daily: {cronSettings?.dispatchTime || "18:00"} IST &bull; Monthly: 1st at{" "}
+                      {cronSettings?.monthlyDispatchTime || "09:00"} IST
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Auto EOD at{" "}
-                    <span className="font-mono font-semibold text-slate-700">
-                      {cronSettings?.dispatchTime || "18:00"} IST
-                    </span>
-                  </p>
                 </div>
+
+                <Link
+                  href="/admin/notifications"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0052CC] hover:underline shrink-0"
+                >
+                  <span>Logs</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
 
-              <Link
-                href="/admin/notifications?channel=WHATSAPP"
-                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0052CC] hover:underline shrink-0"
-              >
-                <span>Logs</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
+              {/* Channel + Period Selector for Manual Dispatch */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <div className="flex items-center bg-slate-100 p-0.5 rounded-xl">
+                  {[
+                    { key: "DAILY", label: "Daily" },
+                    { key: "MONTHLY", label: "Monthly" },
+                  ].map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => setDispatchPeriodType(p.key)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        dispatchPeriodType === p.key
+                          ? "bg-white text-[#0A2540] shadow-2xs"
+                          : "text-slate-600"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                {dispatchPeriodType === "MONTHLY" && (
+                  <input
+                    type="month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono font-bold text-[#0A2540]"
+                  />
+                )}
+
+                <div className="flex items-center bg-slate-100 p-0.5 rounded-xl overflow-x-auto no-scrollbar">
+                  {CHANNEL_MODES.map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setChannelMode(m.key)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+                        channelMode === m.key
+                          ? "bg-[#0052CC] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            {/* Quick Export Pills on Mobile (also usable on desktop via top bar) */}
+            {/* Mobile Export Pills */}
             <div className="flex sm:hidden items-center gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() =>
-                  window.open("/api/reports/export?format=pdf&inline=true", "_blank")
+                  window.open(
+                    dispatchPeriodType === "MONTHLY"
+                      ? `/api/reports/export?format=pdf&type=monthly&month=${selectedMonth}&inline=true`
+                      : "/api/reports/export?format=pdf&inline=true",
+                    "_blank"
+                  )
                 }
                 className="flex-1 h-8 rounded-xl bg-rose-50/80 border border-rose-200/80 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
@@ -718,7 +867,12 @@ export default function ReportDispatchPage() {
               <button
                 type="button"
                 onClick={() =>
-                  window.open("/api/reports/export?format=excel", "_blank")
+                  window.open(
+                    dispatchPeriodType === "MONTHLY"
+                      ? `/api/reports/export?format=excel&type=monthly&month=${selectedMonth}`
+                      : "/api/reports/export?format=excel",
+                    "_blank"
+                  )
                 }
                 className="flex-1 h-8 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
@@ -736,7 +890,7 @@ export default function ReportDispatchPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, department, or number..."
+                placeholder="Search by name, department, Outlook email, or number..."
                 className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] transition"
               />
             </div>
@@ -802,27 +956,24 @@ export default function ReportDispatchPage() {
               filteredRecipients.map((r) => {
                 const pdfEnabled = r.includePdf !== false;
                 const excelEnabled = r.includeExcel !== false;
+                const emailEnabled = r.sendEmail !== false;
+                const waEnabled = r.sendWhatsapp !== false;
                 return (
                   <Card
                     key={r._id}
                     className="p-4 rounded-2xl border-slate-200/90 shadow-xs hover:border-slate-300 transition flex flex-col justify-between gap-3.5 bg-white"
                   >
                     <div className="space-y-3">
-                      {/* Identity Row */}
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-9 h-9 rounded-xl bg-[#0A2540] text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {getInitials(r.name)}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="font-bold text-slate-900 text-sm truncate">
-                              {r.name}
-                            </h3>
+                            <h3 className="font-bold text-slate-900 text-sm truncate">{r.name}</h3>
                             <span className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
                               <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate">
-                                {r.departmentName || "All Departments"}
-                              </span>
+                              <span className="truncate">{r.departmentName || "All Departments"}</span>
                             </span>
                           </div>
                         </div>
@@ -834,68 +985,93 @@ export default function ReportDispatchPage() {
                         </Badge>
                       </div>
 
-                      {/* Contact Box with One-Tap Copy */}
+                      {/* Contact Box */}
                       <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-1.5 text-[11px] font-mono">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-slate-700 min-w-0">
                             <Mail className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
-                            <span className="truncate">{r.email}</span>
+                            <span className="truncate">{r.email || "No Outlook email"}</span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyContact(`${r._id}-email`, r.email)
-                            }
-                            aria-label="Copy email"
-                            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
-                          >
-                            {copiedId === `${r._id}-email` ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                          {r.email && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyContact(`${r._id}-email`, r.email)}
+                              aria-label="Copy email"
+                              className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                            >
+                              {copiedId === `${r._id}-email` ? (
+                                <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-slate-700 min-w-0">
                             <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span className="tabular-nums truncate">
-                              {r.whatsapp}
-                            </span>
+                            <span className="tabular-nums truncate">{r.whatsapp || "No WhatsApp"}</span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyContact(`${r._id}-wa`, r.whatsapp)
-                            }
-                            aria-label="Copy WhatsApp number"
-                            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
-                          >
-                            {copiedId === `${r._id}-wa` ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                          {r.whatsapp && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyContact(`${r._id}-wa`, r.whatsapp)}
+                              aria-label="Copy WhatsApp number"
+                              className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                            >
+                              {copiedId === `${r._id}-wa` ? (
+                                <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
 
-                      {/* Interactive Attachment Toggles + Status */}
+                      {/* Interactive Channel & Format Toggles */}
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            disabled={togglingId === `${r._id}-sendEmail`}
+                            onClick={() => handleQuickPreferenceToggle(r, "sendEmail")}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer ${
+                              emailEnabled
+                                ? "bg-blue-50 text-[#0052CC] border-blue-200"
+                                : "bg-slate-50 text-slate-400 border-slate-200 line-through"
+                            }`}
+                            title="Tap to toggle Outlook Email"
+                          >
+                            <Mail className="w-3 h-3 shrink-0" />
+                            <span>Mail</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={togglingId === `${r._id}-sendWhatsapp`}
+                            onClick={() => handleQuickPreferenceToggle(r, "sendWhatsapp")}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer ${
+                              waEnabled
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-slate-50 text-slate-400 border-slate-200 line-through"
+                            }`}
+                            title="Tap to toggle WhatsApp"
+                          >
+                            <Smartphone className="w-3 h-3 shrink-0" />
+                            <span>WA</span>
+                          </button>
+
                           <button
                             type="button"
                             disabled={togglingId === `${r._id}-includePdf`}
-                            onClick={() =>
-                              handleQuickAttachmentToggle(r, "includePdf")
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer active:scale-95 ${
+                            onClick={() => handleQuickPreferenceToggle(r, "includePdf")}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer ${
                               pdfEnabled
                                 ? "bg-rose-50 text-rose-700 border-rose-200"
                                 : "bg-slate-50 text-slate-400 border-slate-200 line-through"
                             }`}
-                            title="Tap to toggle PDF attachment"
                           >
                             <FileText className="w-3 h-3 shrink-0" />
                             <span>PDF</span>
@@ -904,15 +1080,12 @@ export default function ReportDispatchPage() {
                           <button
                             type="button"
                             disabled={togglingId === `${r._id}-includeExcel`}
-                            onClick={() =>
-                              handleQuickAttachmentToggle(r, "includeExcel")
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer active:scale-95 ${
+                            onClick={() => handleQuickPreferenceToggle(r, "includeExcel")}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer ${
                               excelEnabled
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : "bg-slate-50 text-slate-400 border-slate-200 line-through"
                             }`}
-                            title="Tap to toggle Excel attachment"
                           >
                             <FileSpreadsheet className="w-3 h-3 shrink-0" />
                             <span>XLSX</span>
@@ -921,16 +1094,13 @@ export default function ReportDispatchPage() {
 
                         <span className="text-[10px] text-slate-500 font-mono tabular-nums">
                           {r.lastSentAt
-                            ? `Sent ${new Date(r.lastSentAt).toLocaleString(
-                                "en-IN",
-                                {
-                                  day: "2-digit",
-                                  month: "short",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )}`
-                            : "Not sent yet"}
+                            ? `Sent ${new Date(r.lastSentAt).toLocaleString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}`
+                            : "Not sent"}
                         </span>
                       </div>
                     </div>
@@ -949,7 +1119,9 @@ export default function ReportDispatchPage() {
                           }`}
                         />
                         <span>
-                          {testSending === r._id ? "Sending..." : "Send Test"}
+                          {testSending === r._id
+                            ? "Sending..."
+                            : `Send ${dispatchPeriodType === "MONTHLY" ? "Monthly" : "Now"}`}
                         </span>
                       </button>
 
@@ -957,7 +1129,6 @@ export default function ReportDispatchPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(r)}
-                          title="Edit recipient"
                           className="h-9 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -981,7 +1152,7 @@ export default function ReportDispatchPage() {
         </div>
       )}
 
-      {/* TAB 2: AUTOMATED CRON & SCHEDULE ENGINE */}
+      {/* TAB 2: AUTOMATED DAILY & MONTHLY CRON ENGINE */}
       {activeTab === "schedule" && (
         <div className="space-y-4">
           {cronLoading || !cronSettings ? (
@@ -990,11 +1161,10 @@ export default function ReportDispatchPage() {
             <>
               {/* 2-COLUMN MOBILE / 3-COLUMN DESKTOP KPI TELEMETRY */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
-                {/* 1. Engine Status */}
                 <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                      Engine
+                      Daily Engine
                     </span>
                     <span
                       className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
@@ -1016,11 +1186,10 @@ export default function ReportDispatchPage() {
                   </p>
                 </Card>
 
-                {/* 2. Next Scheduled Run */}
                 <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                      Next Run
+                      Next Daily Run
                     </span>
                     <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
                       <Clock className="w-4 h-4" />
@@ -1031,21 +1200,17 @@ export default function ReportDispatchPage() {
                   </div>
                   <p className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
                     {cronSettings.nextRunAt
-                      ? new Date(cronSettings.nextRunAt).toLocaleString(
-                          "en-IN",
-                          {
-                            weekday: "short",
-                            day: "numeric",
-                            month: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }
-                        )
+                      ? new Date(cronSettings.nextRunAt).toLocaleString("en-IN", {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
                       : "Pending"}
                   </p>
                 </Card>
 
-                {/* 3. Last Run Status */}
                 <Card className="col-span-2 md:col-span-1 p-3.5 sm:p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-1.5 bg-white">
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1073,21 +1238,18 @@ export default function ReportDispatchPage() {
                   </div>
                   <p className="text-[11px] text-slate-500 font-mono tabular-nums">
                     {cronSettings.lastRunAt
-                      ? new Date(cronSettings.lastRunAt).toLocaleString(
-                          "en-IN",
-                          {
-                            day: "numeric",
-                            month: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }
-                        ) + " IST"
+                      ? new Date(cronSettings.lastRunAt).toLocaleString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }) + " IST"
                       : "No executions logged yet"}
                   </p>
                 </Card>
               </div>
 
-              {/* CRON CONFIGURATION FORM */}
+              {/* DAILY + MONTHLY CRON CONFIGURATION FORM */}
               <Card className="p-4 sm:p-6 rounded-2xl border-slate-200/80 shadow-xs space-y-5 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1097,7 +1259,7 @@ export default function ReportDispatchPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                          Schedule &amp; Rules
+                          Daily Schedule &amp; Channels
                         </h2>
                         {hasUnsavedCronChanges && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
@@ -1106,21 +1268,17 @@ export default function ReportDispatchPage() {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">
-                        Daily EOD timing, days &amp; attachments
+                        Daily EOD timing, Outlook &amp; WhatsApp automation
                       </p>
                     </div>
                   </div>
 
-                  {/* NATIVE iOS/ANDROID TOGGLE SWITCH */}
                   <button
                     type="button"
                     role="switch"
                     aria-checked={cronSettings.isEnabled}
                     onClick={() =>
-                      setCronSettings({
-                        ...cronSettings,
-                        isEnabled: !cronSettings.isEnabled,
-                      })
+                      setCronSettings({ ...cronSettings, isEnabled: !cronSettings.isEnabled })
                     }
                     className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
                       cronSettings.isEnabled ? "bg-emerald-600" : "bg-slate-300"
@@ -1135,7 +1293,6 @@ export default function ReportDispatchPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {/* 1. TIMING & FACTORY PRESETS */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
@@ -1147,37 +1304,27 @@ export default function ReportDispatchPage() {
                           type="time"
                           value={cronSettings.dispatchTime || "18:00"}
                           onChange={(e) =>
-                            setCronSettings({
-                              ...cronSettings,
-                              dispatchTime: e.target.value,
-                            })
+                            setCronSettings({ ...cronSettings, dispatchTime: e.target.value })
                           }
                           className="bg-transparent font-mono font-bold text-sm text-slate-900 focus:outline-none"
                         />
-                        <span className="text-[11px] text-slate-500 font-medium ml-auto">
-                          24h IST
-                        </span>
+                        <span className="text-[11px] text-slate-500 font-medium ml-auto">24h IST</span>
                       </div>
                     </div>
 
-                    {/* Factory Shift Presets */}
                     <div className="space-y-1.5">
                       <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                         Factory Shift Presets
                       </span>
                       <div className="grid grid-cols-2 gap-2">
                         {PRESET_TIMES.map((preset) => {
-                          const isSelected =
-                            cronSettings.dispatchTime === preset.time;
+                          const isSelected = cronSettings.dispatchTime === preset.time;
                           return (
                             <button
                               key={preset.time}
                               type="button"
                               onClick={() =>
-                                setCronSettings({
-                                  ...cronSettings,
-                                  dispatchTime: preset.time,
-                                })
+                                setCronSettings({ ...cronSettings, dispatchTime: preset.time })
                               }
                               className={`p-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 ${
                                 isSelected
@@ -1189,16 +1336,12 @@ export default function ReportDispatchPage() {
                                 <span className="text-[10px] font-bold uppercase tracking-wide text-[#0052CC]">
                                   {preset.tag}
                                 </span>
-                                {isSelected && (
-                                  <Check className="w-3.5 h-3.5 text-[#0052CC]" />
-                                )}
+                                {isSelected && <Check className="w-3.5 h-3.5 text-[#0052CC]" />}
                               </div>
                               <div className="font-mono font-extrabold text-xs mt-0.5 tabular-nums">
                                 {preset.label}
                               </div>
-                              <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                                {preset.desc}
-                              </div>
+                              <div className="text-[10px] text-slate-500 truncate mt-0.5">{preset.desc}</div>
                             </button>
                           );
                         })}
@@ -1206,7 +1349,6 @@ export default function ReportDispatchPage() {
                     </div>
                   </div>
 
-                  {/* 2. ACTIVE DAYS & ATTACHMENTS */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
@@ -1214,9 +1356,7 @@ export default function ReportDispatchPage() {
                       </label>
                       <div className="grid grid-cols-7 gap-1.5 pt-1">
                         {ALL_DAYS.map((d) => {
-                          const isActive = cronSettings.activeDays?.includes(
-                            d.code
-                          );
+                          const isActive = cronSettings.activeDays?.includes(d.code);
                           return (
                             <button
                               key={d.code}
@@ -1237,14 +1377,53 @@ export default function ReportDispatchPage() {
                       </div>
                     </div>
 
-                    {/* Automated File Attachments */}
+                    {/* Automated Channels & Attachments */}
                     <div className="space-y-2 pt-2 border-t border-slate-100">
                       <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                        Automated File Attachments
+                        Cron Channels &amp; Attachments
                       </label>
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-2 gap-2">
                         <label
-                          className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                            cronSettings.enableEmailCron !== false
+                              ? "bg-blue-50/60 border-blue-200"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={cronSettings.enableEmailCron !== false}
+                            onChange={(e) =>
+                              setCronSettings({ ...cronSettings, enableEmailCron: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                          />
+                          <span className="font-bold text-slate-900 text-xs truncate">Outlook Email</span>
+                        </label>
+
+                        <label
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                            cronSettings.enableWhatsappCron !== false
+                              ? "bg-emerald-50/60 border-emerald-200"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={cronSettings.enableWhatsappCron !== false}
+                            onChange={(e) =>
+                              setCronSettings({
+                                ...cronSettings,
+                                enableWhatsappCron: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                          />
+                          <span className="font-bold text-slate-900 text-xs truncate">WhatsApp</span>
+                        </label>
+
+                        <label
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                             cronSettings.autoAttachPdf
                               ? "bg-rose-50/60 border-rose-200"
                               : "bg-slate-50 border-slate-200"
@@ -1254,25 +1433,15 @@ export default function ReportDispatchPage() {
                             type="checkbox"
                             checked={cronSettings.autoAttachPdf}
                             onChange={(e) =>
-                              setCronSettings({
-                                ...cronSettings,
-                                autoAttachPdf: e.target.checked,
-                              })
+                              setCronSettings({ ...cronSettings, autoAttachPdf: e.target.checked })
                             }
                             className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
                           />
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-900 text-xs block truncate">
-                              PDF Dossier
-                            </span>
-                            <span className="text-[10px] text-slate-500 block truncate">
-                              Audit summary
-                            </span>
-                          </div>
+                          <span className="font-bold text-slate-900 text-xs truncate">Attach PDF</span>
                         </label>
 
                         <label
-                          className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                             cronSettings.autoAttachExcel
                               ? "bg-emerald-50/60 border-emerald-200"
                               : "bg-slate-50 border-slate-200"
@@ -1282,37 +1451,111 @@ export default function ReportDispatchPage() {
                             type="checkbox"
                             checked={cronSettings.autoAttachExcel}
                             onChange={(e) =>
-                              setCronSettings({
-                                ...cronSettings,
-                                autoAttachExcel: e.target.checked,
-                              })
+                              setCronSettings({ ...cronSettings, autoAttachExcel: e.target.checked })
                             }
                             className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                           />
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-900 text-xs block truncate">
-                              Excel (.xlsx)
-                            </span>
-                            <span className="text-[10px] text-slate-500 block truncate">
-                              Full workbook
-                            </span>
-                          </div>
+                          <span className="font-bold text-slate-900 text-xs truncate">Attach Excel</span>
                         </label>
                       </div>
                     </div>
                   </div>
                 </div>
 
+                {/* MONTHLY SCHEDULE SUB-PANEL */}
+                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/30 p-3.5 sm:p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                        <Calendar className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-xs sm:text-sm font-bold text-[#0A2540] truncate">
+                          Monthly Consolidated Cron
+                        </h3>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Sends previous month&apos;s full Outlook &amp; WA audit automatically
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={cronSettings.monthlyEnabled !== false}
+                      onClick={() =>
+                        setCronSettings({
+                          ...cronSettings,
+                          monthlyEnabled: cronSettings.monthlyEnabled === false,
+                        })
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                        cronSettings.monthlyEnabled !== false ? "bg-[#0052CC]" : "bg-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition ${
+                          cronSettings.monthlyEnabled !== false ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-slate-600 block mb-1">
+                        Day of Month (1–28)
+                      </label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={28}
+                        value={cronSettings.monthlyDayOfMonth || 1}
+                        onChange={(e) =>
+                          setCronSettings({
+                            ...cronSettings,
+                            monthlyDayOfMonth: Number(e.target.value) || 1,
+                          })
+                        }
+                        className="h-9 rounded-xl bg-white font-mono text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-slate-600 block mb-1">
+                        Time (IST)
+                      </label>
+                      <Input
+                        type="time"
+                        value={cronSettings.monthlyDispatchTime || "09:00"}
+                        onChange={(e) =>
+                          setCronSettings({ ...cronSettings, monthlyDispatchTime: e.target.value })
+                        }
+                        className="h-9 rounded-xl bg-white font-mono text-xs font-bold"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={monthlyCronExecuting}
+                      onClick={handleExecuteMonthlyCronNow}
+                      className="h-9 rounded-xl border-blue-200 bg-white text-[#0052CC] hover:bg-blue-50 font-bold text-xs"
+                    >
+                      <Zap className={`w-3.5 h-3.5 ${monthlyCronExecuting ? "animate-spin" : ""}`} />
+                      <span>{monthlyCronExecuting ? "Sending..." : `Run Monthly (${selectedMonth})`}</span>
+                    </Button>
+                  </div>
+                </div>
+
                 {/* SAVE / RESET FOOTER */}
                 <div className="pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                  <div className="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="truncate">
-                      Endpoint:{" "}
-                      <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                        /api/cron/daily-dispatch
-                      </code>
-                    </span>
+                    <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                      /api/cron/daily-dispatch
+                    </code>
+                    <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                      /api/cron/monthly-dispatch
+                    </code>
                   </div>
 
                   <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1334,9 +1577,7 @@ export default function ReportDispatchPage() {
                       className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs text-xs"
                     >
                       <Check className="w-4 h-4 shrink-0" />
-                      <span>
-                        {cronSaving ? "Saving..." : "Save Schedule"}
-                      </span>
+                      <span>{cronSaving ? "Saving..." : "Save Schedule"}</span>
                     </Button>
                   </div>
                 </div>
@@ -1350,11 +1591,9 @@ export default function ReportDispatchPage() {
                       <History className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900 text-sm truncate">
-                        Execution History
-                      </h3>
+                      <h3 className="font-bold text-slate-900 text-sm truncate">Execution History</h3>
                       <p className="text-[11px] text-slate-500 truncate">
-                        Scheduled &amp; manual batch audit trail
+                        Daily &amp; monthly Outlook/WhatsApp audit trail
                       </p>
                     </div>
                   </div>
@@ -1371,11 +1610,10 @@ export default function ReportDispatchPage() {
 
                 {cronHistory.length === 0 ? (
                   <div className="py-8 text-center text-slate-400 text-xs">
-                    No execution logs recorded yet. Tap &quot;Run Cron Batch Now&quot; above to run a test dispatch.
+                    No execution logs recorded yet. Tap &quot;Run Daily Cron&quot; above to run a test batch.
                   </div>
                 ) : (
                   <>
-                    {/* Mobile Grouped Inset History Cards */}
                     <div className="md:hidden divide-y divide-slate-100 rounded-xl border border-slate-200/70 overflow-hidden">
                       {cronHistory.map((item) => (
                         <div key={item._id} className="p-3 space-y-2 bg-white">
@@ -1387,9 +1625,8 @@ export default function ReportDispatchPage() {
                                 <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                               )}
                               <span className="font-bold text-slate-900 text-xs truncate">
-                                {item.triggerType === "SCHEDULED_CRON"
-                                  ? "Scheduled Cron"
-                                  : "Manual Run"}
+                                {item.reportType === "MONTHLY" ? "Monthly" : "Daily"} •{" "}
+                                {item.triggerType === "SCHEDULED_CRON" ? "Auto Cron" : "Manual"}
                               </span>
                             </div>
                             <span
@@ -1403,9 +1640,7 @@ export default function ReportDispatchPage() {
 
                           <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600">
                             <span>
-                              {new Date(
-                                item.dispatchedAt || item.createdAt
-                              ).toLocaleString("en-IN", {
+                              {new Date(item.dispatchedAt || item.createdAt).toLocaleString("en-IN", {
                                 day: "2-digit",
                                 month: "short",
                                 hour: "2-digit",
@@ -1413,15 +1648,24 @@ export default function ReportDispatchPage() {
                               })}
                             </span>
                             <span className="font-bold text-slate-900">
-                              {item.successfulCount}/{item.totalRecipients} sent
+                              {item.successfulCount} sent
+                              {item.failedCount > 0 ? ` (${item.failedCount} fail)` : ""}
                             </span>
                           </div>
 
                           <div className="flex items-center justify-between text-[10px]">
-                            <div className="flex items-center gap-1">
-                              <span className="font-mono text-slate-400">
-                                Date: {item.targetDate}
-                              </span>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span className="font-mono text-slate-400">{item.targetDate}</span>
+                              {item.channels?.includes("EMAIL") && (
+                                <span className="px-1.5 py-0.5 rounded font-bold bg-blue-50 text-[#0052CC]">
+                                  OUTLOOK
+                                </span>
+                              )}
+                              {item.channels?.includes("WHATSAPP") && (
+                                <span className="px-1.5 py-0.5 rounded font-bold bg-emerald-50 text-emerald-700">
+                                  WA
+                                </span>
+                              )}
                               {item.attachmentsDispatched?.includes("PDF") && (
                                 <span className="px-1.5 py-0.5 rounded font-bold bg-rose-50 text-rose-700">
                                   PDF
@@ -1441,35 +1685,28 @@ export default function ReportDispatchPage() {
                       ))}
                     </div>
 
-                    {/* Desktop Table */}
                     <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead>
                           <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
                             <th className="py-2.5 px-3">Execution Time</th>
-                            <th className="py-2.5 px-3">Trigger Type</th>
-                            <th className="py-2.5 px-3">Report Date</th>
+                            <th className="py-2.5 px-3">Type / Trigger</th>
+                            <th className="py-2.5 px-3">Period</th>
+                            <th className="py-2.5 px-3">Channels</th>
                             <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">Recipients</th>
-                            <th className="py-2.5 px-3">Attachments</th>
+                            <th className="py-2.5 px-3">Delivered</th>
                             <th className="py-2.5 px-3 text-right">Duration</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
                           {cronHistory.map((item) => (
-                            <tr
-                              key={item._id}
-                              className="hover:bg-slate-50/60 transition"
-                            >
+                            <tr key={item._id} className="hover:bg-slate-50/60 transition">
                               <td className="py-2.5 px-3 text-slate-800">
-                                {new Date(
-                                  item.dispatchedAt || item.createdAt
-                                ).toLocaleString("en-IN", {
+                                {new Date(item.dispatchedAt || item.createdAt).toLocaleString("en-IN", {
                                   day: "2-digit",
                                   month: "short",
                                   hour: "2-digit",
                                   minute: "2-digit",
-                                  second: "2-digit",
                                 })}
                               </td>
                               <td className="py-2.5 px-3">
@@ -1479,13 +1716,24 @@ export default function ReportDispatchPage() {
                                   ) : (
                                     <Zap className="w-3.5 h-3.5 text-amber-600" />
                                   )}
-                                  {item.triggerType === "SCHEDULED_CRON"
-                                    ? "Scheduled Cron"
-                                    : "Manual Force"}
+                                  {item.reportType === "MONTHLY" ? "Monthly" : "Daily"} (
+                                  {item.triggerType === "SCHEDULED_CRON" ? "Auto" : "Manual"})
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3 text-slate-600">
-                                {item.targetDate}
+                              <td className="py-2.5 px-3 text-slate-600">{item.targetDate}</td>
+                              <td className="py-2.5 px-3">
+                                <div className="flex items-center gap-1">
+                                  {item.channels?.includes("EMAIL") && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-50 text-[#0052CC]">
+                                      OUTLOOK
+                                    </span>
+                                  )}
+                                  {item.channels?.includes("WHATSAPP") && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700">
+                                      WA
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-2.5 px-3">
                                 <span
@@ -1497,30 +1745,10 @@ export default function ReportDispatchPage() {
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-slate-800 font-bold">
-                                {item.successfulCount} / {item.totalRecipients}
+                                {item.successfulCount} sent
                                 {item.failedCount > 0 && (
-                                  <span className="text-rose-600 ml-1">
-                                    ({item.failedCount} fail)
-                                  </span>
+                                  <span className="text-rose-600 ml-1">({item.failedCount} fail)</span>
                                 )}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <div className="flex items-center gap-1">
-                                  {item.attachmentsDispatched?.includes(
-                                    "PDF"
-                                  ) && (
-                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                      PDF
-                                    </span>
-                                  )}
-                                  {item.attachmentsDispatched?.includes(
-                                    "EXCEL"
-                                  ) && (
-                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                      XLSX
-                                    </span>
-                                  )}
-                                </div>
                               </td>
                               <td className="py-2.5 px-3 text-right text-slate-500">
                                 {item.durationMs || 0}ms
@@ -1546,9 +1774,7 @@ export default function ReportDispatchPage() {
               <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
                 <MailCheck className="w-4 h-4" />
               </span>
-              <span>
-                {editingItem ? "Edit Recipient" : "Add Report Recipient"}
-              </span>
+              <span>{editingItem ? "Edit Recipient" : "Add Report Recipient"}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -1560,43 +1786,35 @@ export default function ReportDispatchPage() {
               <Input
                 type="text"
                 required
-                placeholder="e.g. Ramesh Kulkarni (Canteen In-charge)"
+                placeholder="e.g. Ramesh Kulkarni (Plant Admin)"
                 value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="rounded-xl"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
-                Email Address
+                Outlook / Corporate Email Address
               </label>
               <Input
                 type="email"
-                required
-                placeholder="e.g. admin@bajaj.com"
+                placeholder="e.g. admin@bajajauto.co.in or @outlook.com"
                 value={formData.email}
-                onChange={(e) =>
-                  setFormData({ ...formData, email: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="rounded-xl"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
-                WhatsApp Mobile Number
+                WhatsApp Mobile Number (Optional if Outlook-only)
               </label>
               <Input
                 type="text"
-                required
                 placeholder="e.g. +91 98000 00001"
                 value={formData.whatsapp}
-                onChange={(e) =>
-                  setFormData({ ...formData, whatsapp: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
                 className="rounded-xl font-mono"
               />
             </div>
@@ -1627,21 +1845,53 @@ export default function ReportDispatchPage() {
                 <Input
                   type="text"
                   value={formData.departmentName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, departmentName: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, departmentName: e.target.value })}
                   placeholder="e.g. All Departments"
                   className="h-10 rounded-xl"
                 />
               </div>
             </div>
 
-            {/* WhatsApp File Attachments */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            {/* Channels & File Attachments */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
               <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px] block">
-                WhatsApp Attachments
+                Active Delivery Channels &amp; Attachments
               </label>
               <div className="grid grid-cols-2 gap-2 text-xs">
+                <label
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                    formData.sendEmail
+                      ? "bg-white border-blue-200 text-slate-900"
+                      : "bg-slate-100/70 border-slate-200 text-slate-500"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={formData.sendEmail}
+                    onChange={(e) => setFormData({ ...formData, sendEmail: e.target.checked })}
+                    className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                  />
+                  <Mail className="w-4 h-4 text-[#0052CC] shrink-0" />
+                  <span className="font-semibold">Outlook Email</span>
+                </label>
+
+                <label
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                    formData.sendWhatsapp
+                      ? "bg-white border-emerald-200 text-slate-900"
+                      : "bg-slate-100/70 border-slate-200 text-slate-500"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={formData.sendWhatsapp}
+                    onChange={(e) => setFormData({ ...formData, sendWhatsapp: e.target.checked })}
+                    className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                  />
+                  <Smartphone className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-semibold">WhatsApp</span>
+                </label>
+
                 <label
                   className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                     formData.includePdf
@@ -1652,14 +1902,13 @@ export default function ReportDispatchPage() {
                   <input
                     type="checkbox"
                     checked={formData.includePdf}
-                    onChange={(e) =>
-                      setFormData({ ...formData, includePdf: e.target.checked })
-                    }
+                    onChange={(e) => setFormData({ ...formData, includePdf: e.target.checked })}
                     className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
                   />
                   <FileText className="w-4 h-4 text-rose-500 shrink-0" />
                   <span className="font-semibold">Audit PDF</span>
                 </label>
+
                 <label
                   className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                     formData.includeExcel
@@ -1670,12 +1919,7 @@ export default function ReportDispatchPage() {
                   <input
                     type="checkbox"
                     checked={formData.includeExcel}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        includeExcel: e.target.checked,
-                      })
-                    }
+                    onChange={(e) => setFormData({ ...formData, includeExcel: e.target.checked })}
                     className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
                   />
                   <FileSpreadsheet className="w-4 h-4 text-emerald-500 shrink-0" />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   getOperationalAuditData,
+  getMonthlyOperationalAuditData,
   generateExcelBuffer,
   generateExcelWorkbookBuffer,
   generatePdfBuffer,
@@ -15,15 +16,21 @@ export async function GET(req) {
     }
 
     const { searchParams } = new URL(req.url);
+    const type = (searchParams.get("type") || "daily").toLowerCase();
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const month = searchParams.get("month") || date.slice(0, 7);
     const format = (searchParams.get("format") || "pdf").toLowerCase();
     const isInline = searchParams.get("inline") === "true";
 
-    const reportData = await getOperationalAuditData(date);
+    const periodLabel = type === "monthly" ? month : date;
+    const reportData =
+      type === "monthly"
+        ? await getMonthlyOperationalAuditData(month)
+        : await getOperationalAuditData(date);
 
     if (format === "excel" || format === "xlsx") {
       const buffer = await generateExcelWorkbookBuffer(reportData);
-      const filename = `Bajaj_Canteen_Ledger_${date}.xlsx`;
+      const filename = `Bajaj_Canteen_Ledger_${periodLabel}.xlsx`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
       return new NextResponse(buffer, {
@@ -38,7 +45,7 @@ export async function GET(req) {
 
     if (format === "csv") {
       const buffer = generateExcelBuffer(reportData);
-      const filename = `Bajaj_Canteen_Ledger_${date}.csv`;
+      const filename = `Bajaj_Canteen_Ledger_${periodLabel}.csv`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
       return new NextResponse(buffer, {
@@ -53,7 +60,7 @@ export async function GET(req) {
 
     // Default: PDF format
     const buffer = await generatePdfBuffer(reportData);
-    const filename = `Bajaj_Canteen_Audit_${date}.pdf`;
+    const filename = `Bajaj_Canteen_Audit_${periodLabel}.pdf`;
     const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
     return new NextResponse(buffer, {

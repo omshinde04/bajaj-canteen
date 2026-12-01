@@ -31,6 +31,7 @@ import {
   Download,
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
+import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
 
 const DEMO_PRESETS = [
   {
@@ -145,6 +146,8 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [otpSuccessMsg, setOtpSuccessMsg] = useState("");
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [activePresetTab, setActivePresetTab] = useState("OPERATIONS"); // "OPERATIONS" or "OT"
 
   useEffect(() => {
@@ -249,12 +252,22 @@ function LoginForm() {
         </div>
       )}
 
+      {otpSuccessMsg && !success && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-2 text-xs text-emerald-700 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          <span className="font-semibold">{otpSuccessMsg}</span>
+        </div>
+      )}
+
       {/* Form */}
       <form onSubmit={handleManualSubmit} className="space-y-3.5">
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
-            Work Email
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
+              Corporate / Outlook Email
+            </label>
+            <span className="text-[10px] text-slate-400">Assigned by Admin</span>
+          </div>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <Input
@@ -262,7 +275,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="admin@bajaj.com"
+              placeholder="name@bajajauto.co.in or @outlook.com"
               className="pl-10 text-xs"
             />
           </div>
@@ -273,7 +286,13 @@ function LoginForm() {
             <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
               Password
             </label>
-            <span className="text-[10px] text-slate-400 font-mono">Encrypted TLS</span>
+            <button
+              type="button"
+              onClick={() => setForgotModalOpen(true)}
+              className="text-[11px] font-semibold text-[#0052CC] hover:underline cursor-pointer"
+            >
+              Forgot Admin Password?
+            </button>
           </div>
           <div className="relative">
             <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -308,6 +327,19 @@ function LoginForm() {
           <ArrowRight className="w-4 h-4" />
         </Button>
       </form>
+
+      <AdminOtpPasswordModal
+        open={forgotModalOpen}
+        onOpenChange={setForgotModalOpen}
+        defaultEmail={email}
+        purpose="FORGOT_PASSWORD"
+        onSuccess={({ email: updatedEmail, newPassword, message }) => {
+          setEmail(updatedEmail);
+          setPassword(newPassword);
+          setError("");
+          setOtpSuccessMsg(message || "Password reset! Click Sign In to continue.");
+        }}
+      />
 
       {/* 1-CLICK INSTANT LOGIN PANEL */}
       <div className="pt-3 border-t border-slate-200 space-y-2.5">

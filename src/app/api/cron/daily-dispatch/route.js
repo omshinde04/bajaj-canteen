@@ -1,22 +1,15 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import ReportRecipient from "@/models/ReportRecipient";
-import Notification from "@/models/Notification";
-import CheckSheet from "@/models/CheckSheet";
-import Submission from "@/models/Submission";
-import TeaDeliveryLog from "@/models/TeaDeliveryLog";
-import CounterLog from "@/models/CounterLog";
-import OvertimeLog from "@/models/OvertimeLog";
-import DispatchSchedule from "@/models/DispatchSchedule";
 import CronExecutionLog from "@/models/CronExecutionLog";
 import { recordAuditLog } from "@/lib/audit";
-import { sendWhatsAppReportMessage } from "@/lib/whatsapp";
-import { getOperationalAuditData } from "@/lib/report-generator";
 import { authenticateRequest } from "@/lib/rbac";
+import { executeReportBatchDispatch } from "@/lib/dispatch-service";
 import {
   getOrCreateDispatchSchedule,
   isCronDueNow,
   calculateNextRunTime,
+  getISTParts,
 } from "@/lib/cron-scheduler";
 
 async function executeDailyDispatch(req) {
@@ -29,7 +22,6 @@ async function executeDailyDispatch(req) {
     const authHeader = req.headers.get("authorization") || "";
     const querySecret = url.searchParams.get("secret");
 
-    // 1. Verify Cron Security Key or Authenticated Admin Session
     const expectedSecret = process.env.CRON_SECRET?.trim();
     const token = authHeader.replace(/^Bearer\s+/i, "").trim() || querySecret;
     const isCronAuthorized = expectedSecret && token === expectedSecret;
@@ -48,11 +40,14 @@ async function executeDailyDispatch(req) {
       }
     }
 
-    // 2. Check Admin Cron Schedule Settings
     const schedule = await getOrCreateDispatchSchedule();
 
     if (!isForced) {
-      const dueCheck = isCronDueNow(schedule);
+      const istCheckDate =
+        new Date().getTimezoneOffset() === 0
+          ? new Date(Date.now() + 330 * 60 * 1000)
+          : new Date();
+      const dueCheck = isCronDueNow(schedule, istCheckDate);
       if (!dueCheck.isDue) {
         return NextResponse.json({
           success: true,
@@ -68,9 +63,21 @@ async function executeDailyDispatch(req) {
       }
     }
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const { dateStr: todayStr } = getISTParts();
 
-    // 3. Query all active recipients configured for daily automated reports
+    const channels = [];
+    if (schedule.enableWhatsappCron !== false) channels.push("WHATSAPP");
+    if (schedule.enableEmailCron !== false) channels.push("EMAIL");
+
+    if (channels.length === 0) {
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        reason: "Both WhatsApp and Outlook Email channels are disabled for daily cron.",
+        dispatchedCount: 0,
+      });
+    }
+
     const recipients = await ReportRecipient.find({
       isActive: true,
       sendDailyReport: true,
@@ -81,134 +88,88 @@ async function executeDailyDispatch(req) {
         success: true,
         message: "Cron executed. No active daily recipients found.",
         dispatchedCount: 0,
+        failedCount: 0,
       });
     }
 
-    // 4. Aggregate daily operations data and defect register
-    const reportData = await getOperationalAuditData(todayStr);
-    const summaryData = reportData.summary;
-
-    // 5. Batch Dispatch to WhatsApp (with PDF and Excel attachments as configured)
-    const dispatchResults = [];
-    const attachmentsDelivered = new Set();
-
-    for (const recipient of recipients) {
-      if (!recipient.whatsapp) continue;
-
-      const includePdf = schedule.autoAttachPdf !== false && recipient.includePdf !== false;
-      const includeExcel = schedule.autoAttachExcel !== false && recipient.includeExcel !== false;
-
-      const sendResult = await sendWhatsAppReportMessage({
-        to: recipient.whatsapp,
-        summary: summaryData,
-        recipientName: recipient.name,
-        dateStr: todayStr,
-        includePdf,
-        includeExcel,
-        reportData,
-      });
-
-      const messageStatus = sendResult.success ? "SENT" : "FAILED";
-
-      if (sendResult.attachments && Array.isArray(sendResult.attachments)) {
-        sendResult.attachments.forEach((a) => {
-          if (a.success && a.type) attachmentsDelivered.add(a.type);
-        });
-      }
-
-      await Notification.create({
-        title: `Automated EOD Daily WhatsApp Audit Dispatch (${todayStr})`,
-        message: `Scheduled end-of-day operations summary auto-dispatched to ${recipient.name} (${recipient.whatsapp}). Fill: ${fillupPercentage}%, Tea: ${totalDeliveredLiters}L, Plates: ${totalConsumedPlates}, OT: ${totalOvertimeCount}.${sendResult.attachments?.length ? ` Attachments: ${sendResult.attachments.map(a => a.filename).join(", ")}` : ""}`,
-        channel: "WHATSAPP",
-        direction: "OUTGOING",
-        sender: "Scheduled Daily EOD Cron Worker",
-        recipient: `${recipient.name} (${recipient.whatsapp})`,
-        status: messageStatus,
-        priority: "NORMAL",
-        isRead: false,
-        metadata: {
-          cron: true,
-          recipientId: recipient._id,
-          reportDate: todayStr,
-          messageId: sendResult.messageId || null,
-          simulated: sendResult.simulated || false,
-          attachments: sendResult.attachments || [],
-        },
-      });
-
-      if (sendResult.success) {
-        await ReportRecipient.findByIdAndUpdate(recipient._id, { lastSentAt: new Date() });
-      }
-
-      dispatchResults.push({
-        recipientId: recipient._id.toString(),
-        name: recipient.name,
-        phone: recipient.whatsapp,
-        status: messageStatus,
-        messageId: sendResult.messageId || null,
-        notice: sendResult.notice || null,
-        error: sendResult.error || null,
-      });
-    }
+    const dispatch = await executeReportBatchDispatch({
+      recipients,
+      periodType: "DAILY",
+      periodLabel: todayStr,
+      channels,
+      schedule,
+      senderName: "Scheduled Daily EOD Cron Worker",
+      isCron: true,
+    });
 
     const durationMs = Date.now() - startTime;
-    const successfulCount = dispatchResults.filter((r) => r.status === "SENT").length;
-    const failedCount = dispatchResults.filter((r) => r.status === "FAILED").length;
-    const executionStatus = failedCount === 0 ? "SUCCESS" : successfulCount > 0 ? "PARTIAL" : "FAILED";
+    const executionStatus =
+      dispatch.failedCount === 0
+        ? "SUCCESS"
+        : dispatch.dispatchedCount > 0
+        ? "PARTIAL"
+        : "FAILED";
 
-    // 6. Record Cron Execution History Log
     const cronLog = await CronExecutionLog.create({
       triggerType: isForced ? "MANUAL_TRIGGER" : "SCHEDULED_CRON",
+      reportType: "DAILY",
+      channels,
       targetDate: todayStr,
       dispatchedAt: new Date(),
       status: executionStatus,
       totalRecipients: recipients.length,
-      successfulCount,
-      failedCount,
+      successfulCount: dispatch.dispatchedCount,
+      failedCount: dispatch.failedCount,
       durationMs,
-      attachmentsDispatched: Array.from(attachmentsDelivered),
-      recipients: dispatchResults,
-      details: `Dispatched ${successfulCount} of ${recipients.length} recipients in ${durationMs}ms.`,
+      attachmentsDispatched: dispatch.attachmentsDelivered,
+      recipients: dispatch.results,
+      details: `Daily batch (${channels.join(" + ")}): ${dispatch.emailSent} Outlook emails, ${dispatch.whatsappSent} WhatsApp sent (${dispatch.failedCount} failed) in ${durationMs}ms.`,
     });
 
-    // 7. Update DispatchSchedule Status & Next Execution
     schedule.lastRunDate = todayStr;
     schedule.lastRunAt = new Date();
     schedule.lastRunStatus = executionStatus;
     schedule.lastRunSummary = {
       executionLogId: cronLog._id.toString(),
       totalRecipients: recipients.length,
-      successfulCount,
-      failedCount,
+      successfulCount: dispatch.dispatchedCount,
+      failedCount: dispatch.failedCount,
+      emailSent: dispatch.emailSent,
+      whatsappSent: dispatch.whatsappSent,
       durationMs,
     };
     schedule.nextRunAt = calculateNextRunTime(schedule.dispatchTime, schedule.activeDays);
     await schedule.save();
 
     await recordAuditLog({
-      action: "CRON_DAILY_WHATSAPP_DISPATCH",
-      targetId: "AUTOMATED_CRON",
+      action: "CRON_DAILY_REPORT_DISPATCH",
+      targetId: "AUTOMATED_DAILY_CRON",
       module: "ReportDispatch",
       details: {
         date: todayStr,
-        totalRecipients: recipients.length,
-        dispatchedCount: successfulCount,
-        failedCount,
+        channels,
+        emailSent: dispatch.emailSent,
+        whatsappSent: dispatch.whatsappSent,
+        dispatchedCount: dispatch.dispatchedCount,
+        failedCount: dispatch.failedCount,
         durationMs,
       },
     });
 
     return NextResponse.json({
       success: true,
-      message: `Automated daily EOD WhatsApp dispatch executed successfully.`,
+      message: `Daily dispatch completed: ${dispatch.emailSent} Outlook emails, ${dispatch.whatsappSent} WhatsApp sent.`,
       date: todayStr,
+      channels,
       totalRecipients: recipients.length,
-      dispatchedCount: successfulCount,
-      failedCount,
+      dispatchedCount: dispatch.dispatchedCount,
+      failedCount: dispatch.failedCount,
+      emailSent: dispatch.emailSent,
+      whatsappSent: dispatch.whatsappSent,
       durationMs,
-      attachmentsDispatched: Array.from(attachmentsDelivered),
+      attachmentsDispatched: dispatch.attachmentsDelivered,
       nextRunAt: schedule.nextRunAt,
-      results: dispatchResults,
+      results: dispatch.results,
     });
   } catch (error) {
     console.error("CRON /api/cron/daily-dispatch error:", error);

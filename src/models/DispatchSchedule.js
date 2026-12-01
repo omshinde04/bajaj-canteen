@@ -37,6 +37,46 @@ const DispatchScheduleSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    enableWhatsappCron: {
+      type: Boolean,
+      default: true,
+    },
+    enableEmailCron: {
+      type: Boolean,
+      default: true,
+    },
+    monthlyEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    monthlyDayOfMonth: {
+      type: Number,
+      default: 1, // 1st of every month
+      min: 1,
+      max: 28,
+    },
+    monthlyDispatchTime: {
+      type: String,
+      default: "09:00", // 09:00 IST on 1st of month
+      trim: true,
+    },
+    lastMonthlyRunMonth: {
+      type: String,
+      default: null, // "YYYY-MM"
+    },
+    lastMonthlyRunAt: {
+      type: Date,
+      default: null,
+    },
+    lastMonthlyRunStatus: {
+      type: String,
+      enum: ["SUCCESS", "PARTIAL", "FAILED", "SKIPPED", "IDLE"],
+      default: "IDLE",
+    },
+    nextMonthlyRunAt: {
+      type: Date,
+      default: null,
+    },
     lastRunDate: {
       type: String,
       default: null, // "YYYY-MM-DD" of last successful run

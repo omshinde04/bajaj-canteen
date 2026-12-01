@@ -9,14 +9,22 @@ const ReportRecipientSchema = new mongoose.Schema(
     },
     email: {
       type: String,
-      required: [true, "Email address is required"],
       trim: true,
       lowercase: true,
+      default: "",
     },
     whatsapp: {
       type: String,
-      required: [true, "WhatsApp phone number is required"],
       trim: true,
+      default: "",
+    },
+    sendWhatsapp: {
+      type: Boolean,
+      default: true,
+    },
+    sendEmail: {
+      type: Boolean,
+      default: true,
     },
     frequency: {
       type: String,
@@ -48,6 +56,14 @@ const ReportRecipientSchema = new mongoose.Schema(
       default: true,
     },
     lastSentAt: {
+      type: Date,
+      default: null,
+    },
+    lastWhatsappSentAt: {
+      type: Date,
+      default: null,
+    },
+    lastEmailSentAt: {
       type: Date,
       default: null,
     },

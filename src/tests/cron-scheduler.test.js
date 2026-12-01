@@ -3,6 +3,9 @@ import {
   calculateNextRunTime,
   isCronDueNow,
   formatTimeRemaining,
+  getPreviousMonthStr,
+  calculateNextMonthlyRunTime,
+  isMonthlyCronDueNow,
 } from "@/lib/cron-scheduler";
 
 describe("Production Automated Cron Scheduler & Timing Logic", () => {
@@ -93,5 +96,32 @@ describe("Production Automated Cron Scheduler & Timing Logic", () => {
     expect(formatTimeRemaining(future2Hours)).toContain("2 hrs 15 mins");
     expect(formatTimeRemaining(futureDays)).toContain("2 days");
     expect(formatTimeRemaining(new Date(now.getTime() - 1000))).toBe("Due now / Processing");
+  });
+
+  it("computes previous month label and monthly due status accurately in IST", () => {
+    const dec1MorningIst = new Date("2026-12-01T09:05:00+05:30");
+    const jan1EarlyIst = new Date("2027-01-01T08:30:00+05:30");
+
+    expect(getPreviousMonthStr(dec1MorningIst)).toBe("2026-11");
+    expect(getPreviousMonthStr(jan1EarlyIst)).toBe("2026-12");
+
+    const monthlySchedule = {
+      monthlyEnabled: true,
+      monthlyDayOfMonth: 1,
+      monthlyDispatchTime: "09:00",
+      lastMonthlyRunMonth: null,
+    };
+
+    const dueCheck = isMonthlyCronDueNow(monthlySchedule, dec1MorningIst);
+    expect(dueCheck.isDue).toBe(true);
+    expect(dueCheck.targetMonth).toBe("2026-11");
+
+    expect(
+      isMonthlyCronDueNow({ ...monthlySchedule, lastMonthlyRunMonth: "2026-11", lastMonthlyRunStatus: "SUCCESS" }, dec1MorningIst).isDue
+    ).toBe(false);
+    expect(isMonthlyCronDueNow(monthlySchedule, jan1EarlyIst).isDue).toBe(false);
+
+    const nextMonthly = calculateNextMonthlyRunTime(1, "09:00", dec1MorningIst);
+    expect(nextMonthly.getTime()).toBeGreaterThan(dec1MorningIst.getTime());
   });
 });

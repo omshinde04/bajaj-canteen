@@ -542,15 +542,18 @@ export default function UsersPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
-                Corporate Email Address *
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
+                  Corporate / Outlook Email Address *
+                </label>
+                <span className="text-[10px] text-[#0052CC] font-medium">Used for login &amp; OTP</span>
+              </div>
               <Input
                 type="email"
                 required
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="rsharma@bajaj.com"
+                placeholder="name@bajajauto.co.in or @outlook.com"
               />
             </div>
 

@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/daily-dispatch",
+      "schedule": "30 12 * * 1-6"
+    },
+    {
+      "path": "/api/cron/monthly-dispatch",
+      "schedule": "30 3 1 * *"
+    }
+  ]
+}

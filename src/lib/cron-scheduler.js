@@ -4,12 +4,36 @@ import DispatchSchedule from "@/models/DispatchSchedule";
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 /**
+ * Convert a Date into Asia/Kolkata (IST = UTC+5:30) wall-clock parts
+ * so cron scheduling works consistently in UTC serverless deployments.
+ */
+export function getISTParts(date = new Date()) {
+  const istMs = date.getTime() + 330 * 60 * 1000;
+  const ist = new Date(istMs);
+  const year = ist.getUTCFullYear();
+  const month = ist.getUTCMonth() + 1;
+  const day = ist.getUTCDate();
+  const hours = ist.getUTCHours();
+  const minutes = ist.getUTCMinutes();
+  const dayOfWeek = ist.getUTCDay();
+  const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const monthStr = `${year}-${String(month).padStart(2, "0")}`;
+
+  return { year, month, day, hours, minutes, dayOfWeek, dateStr, monthStr, dayCode: DAY_CODES[dayOfWeek] };
+}
+
+/**
+ * Return previous calendar month string ("YYYY-MM") relative to `now` in IST.
+ */
+export function getPreviousMonthStr(now = new Date()) {
+  const { year, month } = getISTParts(now);
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return `${prevYear}-${String(prevMonth).padStart(2, "0")}`;
+}
+
+/**
  * Calculate the next execution Date based on configured dispatchTime (HH:mm) and activeDays.
- * 
- * @param {string} dispatchTime - "HH:mm" in 24h format (e.g. "18:00")
- * @param {string[]} activeDays - e.g. ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
- * @param {Date} [fromDate=new Date()]
- * @returns {Date}
  */
 export function calculateNextRunTime(
   dispatchTime = "18:00",
@@ -17,8 +41,10 @@ export function calculateNextRunTime(
   fromDate = new Date()
 ) {
   const [hoursStr, minutesStr] = String(dispatchTime).split(":");
-  const targetHour = parseInt(hoursStr, 10) || 18;
-  const targetMinute = parseInt(minutesStr, 10) || 0;
+  const parsedH = Number.parseInt(hoursStr, 10);
+  const parsedM = Number.parseInt(minutesStr, 10);
+  const targetHour = Number.isNaN(parsedH) ? 18 : parsedH;
+  const targetMinute = Number.isNaN(parsedM) ? 0 : parsedM;
 
   // Search forward up to 8 days to find the next active matching slot
   for (let offset = 0; offset <= 8; offset++) {
@@ -34,7 +60,6 @@ export function calculateNextRunTime(
     }
   }
 
-  // Fallback: tomorrow at target time
   const fallback = new Date(fromDate.getTime());
   fallback.setDate(fallback.getDate() + 1);
   fallback.setHours(targetHour, targetMinute, 0, 0);
@@ -42,11 +67,33 @@ export function calculateNextRunTime(
 }
 
 /**
- * Checks if the automated cron dispatch is due for execution right now.
- * 
- * @param {Object} schedule - DispatchSchedule document
- * @param {Date} [now=new Date()]
- * @returns {{ isDue: boolean, reason: string }}
+ * Calculate the next monthly cron run Date (e.g., 1st of month at 09:00 IST).
+ */
+export function calculateNextMonthlyRunTime(
+  dayOfMonth = 1,
+  monthlyDispatchTime = "09:00",
+  fromDate = new Date()
+) {
+  const safeDay = Math.min(28, Math.max(1, Number(dayOfMonth) || 1));
+  const [hStr, mStr] = String(monthlyDispatchTime || "09:00").split(":");
+  const targetH = Number.isNaN(Number.parseInt(hStr, 10)) ? 9 : Number.parseInt(hStr, 10);
+  const targetM = Number.isNaN(Number.parseInt(mStr, 10)) ? 0 : Number.parseInt(mStr, 10);
+
+  const ist = getISTParts(fromDate);
+  const buildIstDate = (y, m) =>
+    new Date(`${y}-${String(m).padStart(2, "0")}-${String(safeDay).padStart(2, "0")}T${String(targetH).padStart(2, "0")}:${String(targetM).padStart(2, "0")}:00+05:30`);
+
+  let candidate = buildIstDate(ist.year, ist.month);
+  if (candidate.getTime() <= fromDate.getTime()) {
+    const nextY = ist.month === 12 ? ist.year + 1 : ist.year;
+    const nextM = ist.month === 12 ? 1 : ist.month + 1;
+    candidate = buildIstDate(nextY, nextM);
+  }
+  return candidate;
+}
+
+/**
+ * Checks if the automated daily cron dispatch is due for execution right now.
  */
 export function isCronDueNow(schedule, now = new Date()) {
   if (!schedule) {
@@ -64,19 +111,19 @@ export function isCronDueNow(schedule, now = new Date()) {
     return { isDue: false, reason: `Today (${dayCode}) is not an active scheduled dispatch day.` };
   }
 
-  // Prevent multiple executions on the same calendar day
   if (schedule.lastRunDate === todayStr && schedule.lastRunStatus === "SUCCESS") {
     return { isDue: false, reason: `Daily dispatch has already completed successfully today (${todayStr}).` };
   }
 
   const [hoursStr, minutesStr] = String(schedule.dispatchTime || "18:00").split(":");
-  const targetHour = parseInt(hoursStr, 10) || 18;
-  const targetMinute = parseInt(minutesStr, 10) || 0;
+  const parsedH = Number.parseInt(hoursStr, 10);
+  const parsedM = Number.parseInt(minutesStr, 10);
+  const targetHour = Number.isNaN(parsedH) ? 18 : parsedH;
+  const targetMinute = Number.isNaN(parsedM) ? 0 : parsedM;
 
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const targetMinutes = targetHour * 60 + targetMinute;
 
-  // It is due if current time has reached or passed the target dispatch time
   if (currentMinutes >= targetMinutes) {
     return { isDue: true, reason: `Schedule trigger time ${schedule.dispatchTime} reached.` };
   }
@@ -85,6 +132,56 @@ export function isCronDueNow(schedule, now = new Date()) {
   return {
     isDue: false,
     reason: `Target dispatch time is ${schedule.dispatchTime} (due in ${diffMinutes} minutes).`,
+  };
+}
+
+/**
+ * Checks if the monthly automated cron dispatch is due right now (1st of month at configured IST time).
+ */
+export function isMonthlyCronDueNow(schedule, now = new Date()) {
+  if (!schedule) {
+    return { isDue: false, reason: "No schedule configured." };
+  }
+  if (schedule.monthlyEnabled === false) {
+    return { isDue: false, reason: "Automated monthly schedule is currently paused." };
+  }
+
+  const ist = getISTParts(now);
+  const targetDay = Math.min(28, Math.max(1, Number(schedule.monthlyDayOfMonth) || 1));
+
+  if (ist.day !== targetDay) {
+    return {
+      isDue: false,
+      reason: `Monthly dispatch runs on day ${targetDay} of each month (today is day ${ist.day}).`,
+    };
+  }
+
+  const targetReportMonth = getPreviousMonthStr(now);
+  if (schedule.lastMonthlyRunMonth === targetReportMonth && schedule.lastMonthlyRunStatus === "SUCCESS") {
+    return {
+      isDue: false,
+      reason: `Monthly report for ${targetReportMonth} was already dispatched.`,
+    };
+  }
+
+  const [hStr, mStr] = String(schedule.monthlyDispatchTime || "09:00").split(":");
+  const targetH = Number.isNaN(Number.parseInt(hStr, 10)) ? 9 : Number.parseInt(hStr, 10);
+  const targetM = Number.isNaN(Number.parseInt(mStr, 10)) ? 0 : Number.parseInt(mStr, 10);
+
+  const currentMins = ist.hours * 60 + ist.minutes;
+  const targetMins = targetH * 60 + targetM;
+
+  if (currentMins >= targetMins) {
+    return {
+      isDue: true,
+      targetMonth: targetReportMonth,
+      reason: `Monthly trigger reached for ${targetReportMonth} (${schedule.monthlyDispatchTime || "09:00"} IST).`,
+    };
+  }
+
+  return {
+    isDue: false,
+    reason: `Monthly dispatch scheduled for ${schedule.monthlyDispatchTime || "09:00"} IST.`,
   };
 }
 
@@ -129,11 +226,28 @@ export async function getOrCreateDispatchSchedule() {
       shiftMilestone: "TIME_BASED",
       autoAttachPdf: true,
       autoAttachExcel: true,
+      enableWhatsappCron: true,
+      enableEmailCron: true,
+      monthlyEnabled: true,
+      monthlyDayOfMonth: 1,
+      monthlyDispatchTime: "09:00",
       nextRunAt: calculateNextRunTime("18:00", ["MON", "TUE", "WED", "THU", "FRI", "SAT"]),
+      nextMonthlyRunAt: calculateNextMonthlyRunTime(1, "09:00"),
     });
-  } else if (!schedule.nextRunAt) {
-    schedule.nextRunAt = calculateNextRunTime(schedule.dispatchTime, schedule.activeDays);
-    await schedule.save();
+  } else {
+    let dirty = false;
+    if (!schedule.nextRunAt) {
+      schedule.nextRunAt = calculateNextRunTime(schedule.dispatchTime, schedule.activeDays);
+      dirty = true;
+    }
+    if (!schedule.nextMonthlyRunAt) {
+      schedule.nextMonthlyRunAt = calculateNextMonthlyRunTime(
+        schedule.monthlyDayOfMonth || 1,
+        schedule.monthlyDispatchTime || "09:00"
+      );
+      dirty = true;
+    }
+    if (dirty) await schedule.save();
   }
 
   return schedule;

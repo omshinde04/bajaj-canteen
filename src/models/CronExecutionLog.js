@@ -7,9 +7,18 @@ const CronExecutionLogSchema = new mongoose.Schema(
       enum: ["SCHEDULED_CRON", "MANUAL_TRIGGER", "API_DISPATCH"],
       default: "SCHEDULED_CRON",
     },
+    reportType: {
+      type: String,
+      enum: ["DAILY", "MONTHLY"],
+      default: "DAILY",
+    },
+    channels: {
+      type: [String],
+      default: ["WHATSAPP", "EMAIL"],
+    },
     targetDate: {
       type: String,
-      required: true, // "YYYY-MM-DD"
+      required: true, // "YYYY-MM-DD" or "YYYY-MM"
     },
     dispatchedAt: {
       type: Date,
@@ -44,7 +53,9 @@ const CronExecutionLogSchema = new mongoose.Schema(
       {
         recipientId: String,
         name: String,
+        channel: String,
         phone: String,
+        email: String,
         status: String,
         messageId: String,
         notice: String,

@@ -9,6 +9,7 @@ import { recordAuditLog } from "@/lib/audit";
 
 const updateUserSchema = z.object({
   name: z.string().min(2).optional(),
+  email: z.string().email("Valid corporate email required").optional(),
   roleId: z.string().optional(),
   departmentId: z.string().optional().nullable(),
   shiftId: z.string().optional().nullable(),
@@ -46,6 +47,14 @@ export const PATCH = requirePermission("manage_users")(async (req, { params, use
     }
 
     const updatePayload = { ...parsed.data };
+    if (updatePayload.email) {
+      const normalizedEmail = updatePayload.email.toLowerCase().trim();
+      const duplicate = await User.findOne({ email: normalizedEmail, _id: { $ne: id } });
+      if (duplicate) {
+        return NextResponse.json({ error: "Another user already uses this email address." }, { status: 409 });
+      }
+      updatePayload.email = normalizedEmail;
+    }
     if (updatePayload.roleId) {
       updatePayload.role = updatePayload.roleId;
       delete updatePayload.roleId;

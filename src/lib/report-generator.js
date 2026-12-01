@@ -11,21 +11,9 @@ import puppeteer from "puppeteer-core";
 import ExcelJS from "exceljs";
 
 /**
- * Fetch and aggregate complete operational audit data for a given date.
- * @param {string} dateStr - Target date in YYYY-MM-DD format
+ * Fetch and aggregate operational audit data for a specific date or month range.
  */
-export async function getOperationalAuditData(dateStr) {
-  await connectDB();
-  const date = dateStr || new Date().toISOString().split("T")[0];
-
-  // Boundaries for Indian Standard Time (IST, UTC+5:30)
-  const startOfDay = isNaN(new Date(`${date}T00:00:00+05:30`).getTime())
-    ? new Date(`${date}T00:00:00.000Z`)
-    : new Date(`${date}T00:00:00+05:30`);
-  const endOfDay = isNaN(new Date(`${date}T23:59:59.999+05:30`).getTime())
-    ? new Date(`${date}T23:59:59.999Z`)
-    : new Date(`${date}T23:59:59.999+05:30`);
-
+async function buildOperationalAuditPayload({ periodLabel, submissionFilter, logDateFilter, periodType = "DAILY" }) {
   const [
     checksheets,
     submissions,
@@ -34,22 +22,22 @@ export async function getOperationalAuditData(dateStr) {
     overtimeLogs,
   ] = await Promise.all([
     CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
-    Submission.find({ createdAt: { $gte: startOfDay, $lte: endOfDay } })
+    Submission.find(submissionFilter)
       .populate("checkSheet", "code title category frequency slaHours")
       .populate("department", "name code")
       .populate("shift", "name code")
       .populate("submittedBy", "name employeeId role")
       .sort({ createdAt: -1 })
       .lean(),
-    TeaDeliveryLog.find({ date }).lean(),
-    CounterLog.find({ date }).lean(),
-    OvertimeLog.find({ date }).lean(),
+    TeaDeliveryLog.find(logDateFilter).lean(),
+    CounterLog.find(logDateFilter).lean(),
+    OvertimeLog.find(logDateFilter).lean(),
   ]);
 
   const totalChecksheets = checksheets.length;
   const filledChecksheets = submissions.length;
   const pendingChecksheets = Math.max(0, totalChecksheets - filledChecksheets);
-  const fillupPercentage = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
+  const fillupPercentage = totalChecksheets > 0 ? Math.min(100, Math.round((filledChecksheets / totalChecksheets) * 100)) : 0;
 
   // Extract structured defect items across all executed checksheets
   const defectRecords = [];
@@ -121,7 +109,8 @@ export async function getOperationalAuditData(dateStr) {
   const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
 
   const summary = {
-    date,
+    date: periodLabel,
+    periodType,
     totalChecksheets,
     filledChecksheets,
     pendingChecksheets,
@@ -144,7 +133,8 @@ export async function getOperationalAuditData(dateStr) {
   };
 
   return {
-    date,
+    date: periodLabel,
+    periodType,
     summary,
     checksheets,
     submissions,
@@ -153,6 +143,52 @@ export async function getOperationalAuditData(dateStr) {
     counterLogs,
     overtimeLogs,
   };
+}
+
+/**
+ * Fetch and aggregate complete operational audit data for a given date.
+ * @param {string} dateStr - Target date in YYYY-MM-DD format
+ */
+export async function getOperationalAuditData(dateStr) {
+  await connectDB();
+  const date = dateStr || new Date().toISOString().split("T")[0];
+
+  // Boundaries for Indian Standard Time (IST, UTC+5:30)
+  const startOfDay = isNaN(new Date(`${date}T00:00:00+05:30`).getTime())
+    ? new Date(`${date}T00:00:00.000Z`)
+    : new Date(`${date}T00:00:00+05:30`);
+  const endOfDay = isNaN(new Date(`${date}T23:59:59.999+05:30`).getTime())
+    ? new Date(`${date}T23:59:59.999Z`)
+    : new Date(`${date}T23:59:59.999+05:30`);
+
+  return buildOperationalAuditPayload({
+    periodLabel: date,
+    submissionFilter: { createdAt: { $gte: startOfDay, $lte: endOfDay } },
+    logDateFilter: { date },
+    periodType: "DAILY",
+  });
+}
+
+/**
+ * Fetch and aggregate complete operational audit data for an entire month (YYYY-MM).
+ * @param {string} monthStr - Target month in YYYY-MM format
+ */
+export async function getMonthlyOperationalAuditData(monthStr) {
+  await connectDB();
+  const fallbackMonth = new Date().toISOString().slice(0, 7);
+  const month = /^\d{4}-\d{2}$/.test(String(monthStr || "")) ? monthStr : fallbackMonth;
+  const [yr, mo] = month.split("-").map(Number);
+  const lastDay = String(new Date(yr, mo, 0).getDate()).padStart(2, "0");
+
+  const startOfMonth = new Date(`${month}-01T00:00:00+05:30`);
+  const endOfMonth = new Date(`${month}-${lastDay}T23:59:59.999+05:30`);
+
+  return buildOperationalAuditPayload({
+    periodLabel: month,
+    submissionFilter: { createdAt: { $gte: startOfMonth, $lte: endOfMonth } },
+    logDateFilter: { date: { $regex: `^${month}` } },
+    periodType: "MONTHLY",
+  });
 }
 
 /**

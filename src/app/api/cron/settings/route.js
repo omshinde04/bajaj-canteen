@@ -5,6 +5,7 @@ import CronExecutionLog from "@/models/CronExecutionLog";
 import {
   getOrCreateDispatchSchedule,
   calculateNextRunTime,
+  calculateNextMonthlyRunTime,
   formatTimeRemaining,
 } from "@/lib/cron-scheduler";
 import { recordAuditLog } from "@/lib/audit";
@@ -78,6 +79,11 @@ export async function PUT(req) {
       shiftMilestone,
       autoAttachPdf,
       autoAttachExcel,
+      enableWhatsappCron,
+      enableEmailCron,
+      monthlyEnabled,
+      monthlyDayOfMonth,
+      monthlyDispatchTime,
     } = body;
 
     let schedule = await getOrCreateDispatchSchedule();
@@ -92,11 +98,25 @@ export async function PUT(req) {
     if (shiftMilestone) schedule.shiftMilestone = shiftMilestone;
     if (typeof autoAttachPdf === "boolean") schedule.autoAttachPdf = autoAttachPdf;
     if (typeof autoAttachExcel === "boolean") schedule.autoAttachExcel = autoAttachExcel;
+    if (typeof enableWhatsappCron === "boolean") schedule.enableWhatsappCron = enableWhatsappCron;
+    if (typeof enableEmailCron === "boolean") schedule.enableEmailCron = enableEmailCron;
+    if (typeof monthlyEnabled === "boolean") schedule.monthlyEnabled = monthlyEnabled;
+    if (monthlyDayOfMonth !== undefined) {
+      const parsedDay = Number(monthlyDayOfMonth);
+      if (parsedDay >= 1 && parsedDay <= 28) schedule.monthlyDayOfMonth = parsedDay;
+    }
+    if (monthlyDispatchTime && /^\d{2}:\d{2}$/.test(monthlyDispatchTime)) {
+      schedule.monthlyDispatchTime = monthlyDispatchTime;
+    }
 
-    // Recalculate nextRunAt
     schedule.nextRunAt = calculateNextRunTime(
       schedule.dispatchTime,
       schedule.activeDays,
+      new Date()
+    );
+    schedule.nextMonthlyRunAt = calculateNextMonthlyRunTime(
+      schedule.monthlyDayOfMonth || 1,
+      schedule.monthlyDispatchTime || "09:00",
       new Date()
     );
 

@@ -8,9 +8,11 @@ import {
   Clock,
   X,
   Menu,
+  KeyRound,
 } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
+import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -18,6 +20,8 @@ export default function AdminHeader() {
   const [user, setUser] = useState({ name: "Admin", role: { name: "Admin" }, email: "admin@bajaj.com" });
   const [loggingOut, setLoggingOut] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [otpToast, setOtpToast] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -114,6 +118,16 @@ export default function AdminHeader() {
             <div className="text-[10px] text-[#0052CC] font-medium">{user.role?.name || "Admin"}</div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setPasswordModalOpen(true)}
+            className="p-2 rounded-xl text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 transition cursor-pointer"
+            title="Update Password via Outlook OTP"
+            aria-label="Update Password via Outlook OTP"
+          >
+            <KeyRound className="w-4 h-4" />
+          </button>
+
           {/* Logout Button (Desktop & Tablet; mobile uses Bottom Menu Sheet) */}
           <button
             onClick={handleLogout}
@@ -126,6 +140,24 @@ export default function AdminHeader() {
           </button>
         </div>
       </div>
+
+      {otpToast && (
+        <div className="fixed top-16 right-4 z-50 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-lg">
+          {otpToast}
+        </div>
+      )}
+
+      <AdminOtpPasswordModal
+        open={passwordModalOpen}
+        onOpenChange={setPasswordModalOpen}
+        defaultEmail={user?.email || ""}
+        purpose="UPDATE_PASSWORD"
+        lockEmail={true}
+        onSuccess={({ message }) => {
+          setOtpToast(message || "Admin password updated!");
+          setTimeout(() => setOtpToast(""), 4000);
+        }}
+      />
     </header>
   );
 }
