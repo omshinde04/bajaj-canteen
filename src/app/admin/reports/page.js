@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   CheckCheck,
+  Share2,
 } from "lucide-react";
 
 export default function ReportsAndDownloadsPage() {
@@ -393,6 +394,39 @@ export default function ReportsAndDownloadsPage() {
     }, 150);
   };
 
+  // Native Mobile Share Sheet / Direct PDF Export
+  const handleSharePdf = async () => {
+    try {
+      const targetDate = date || new Date().toISOString().split("T")[0];
+      const res = await fetch(`/api/reports/export?date=${encodeURIComponent(targetDate)}&format=pdf`);
+      if (!res.ok) throw new Error("Failed to prepare PDF");
+      const blob = await res.blob();
+      const filename = `Bajaj_Canteen_Audit_${targetDate}.pdf`;
+      const file = new File([blob], filename, { type: "application/pdf" });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: `Bajaj Canteen Daily Audit (${targetDate})`,
+          text: `Daily Operational & Food Safety Audit Report (${targetDate})`,
+          files: [file],
+        });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+    } catch (e) {
+      if (e?.name !== "AbortError") {
+        handlePrintPDF();
+      }
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
       {/* ========================================================================= */}
@@ -437,11 +471,23 @@ export default function ReportsAndDownloadsPage() {
             variant="default"
             size="default"
             onClick={handlePrintPDF}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs cursor-pointer gap-2"
+            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-2"
             title="Open print dialog to save as official high-resolution PDF"
           >
             <Printer className="w-4 h-4" />
             <span>Print / Save PDF</span>
+          </Button>
+
+          {/* Mobile Native Share PDF */}
+          <Button
+            variant="outline"
+            size="default"
+            onClick={handleSharePdf}
+            className="lg:hidden border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5"
+            title="Share or download PDF report"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#0052CC]" />
+            <span>Share PDF</span>
           </Button>
 
           {/* 3. JSON Export */}

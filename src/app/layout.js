@@ -1,5 +1,6 @@
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { PwaPlatformProvider } from "@/components/PwaPlatformProvider";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -16,12 +17,28 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata = {
   title: "Bajaj Canteen Operations OS 2.0",
   description: "Enterprise Operational Management & Administration Portal",
+  manifest: "/manifest.webmanifest",
+  applicationName: "Bajaj Ops",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Bajaj Ops",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: "/icons/icon.svg",
+    apple: "/icons/icon.svg",
+  },
 };
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: "#0A2540",
 };
 
 export default function RootLayout({ children }) {
@@ -30,8 +47,8 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-slate-900 antialiased font-sans">
-        {children}
+      <body className="min-h-full flex flex-col bg-[#F4F5F7] text-slate-900 antialiased font-sans">
+        <PwaPlatformProvider>{children}</PwaPlatformProvider>
       </body>
     </html>
   );

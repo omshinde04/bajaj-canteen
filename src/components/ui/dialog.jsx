@@ -12,7 +12,7 @@ function Dialog({ open, onOpenChange, children }) {
           onOpenChange(false);
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-xs animate-in fade-in duration-150"
     >
       {children}
     </div>
@@ -24,16 +24,18 @@ const DialogContent = React.forwardRef(
     <div
       ref={ref}
       className={cn(
-        "relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-xl animate-in zoom-in-95 duration-150",
+        "relative w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white border border-slate-200 rounded-t-3xl sm:rounded-3xl p-4 pt-3 sm:p-6 pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 sm:space-y-5 shadow-2xl animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150",
         className
       )}
       {...props}
     >
+      {/* Mobile Bottom-Sheet Drag Pill */}
+      <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto sm:hidden" />
       {children}
       {onClose && (
         <button
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 rounded-full p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 rounded-full p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
         >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
@@ -58,7 +60,7 @@ DialogHeader.displayName = "DialogHeader";
 const DialogFooter = ({ className, ...props }) => (
   <div
     className={cn(
-      "flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100",
+      "flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100",
       className
     )}
     {...props}

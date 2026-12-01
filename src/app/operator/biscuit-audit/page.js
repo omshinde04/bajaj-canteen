@@ -804,7 +804,44 @@ export default function BiscuitAuditPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Mobile Native Cards (< lg) */}
+          <div className="lg:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="py-8 text-center">
+                <Spinner className="mx-auto" />
+                <div className="text-xs text-slate-500 mt-2">Loading audit ledger...</div>
+              </div>
+            ) : !data?.recentLedger || data.recentLedger.length === 0 ? (
+              <div className="py-8 px-4 text-center text-xs text-slate-500">
+                No ledger history found for {currentProductObj?.name}.
+              </div>
+            ) : (
+              data.recentLedger.map((row) => (
+                <div
+                  key={row._id || row.date}
+                  className={`p-3.5 space-y-2 ${row.date === selectedDate ? "bg-blue-50/40" : ""}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      {row.date}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px] font-bold">
+                      {row.closingStock} pkts closing
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px] text-slate-600 font-mono tabular-nums">
+                    <div>Open: <strong className="text-slate-900">{row.openingStock}</strong></div>
+                    <div>Added: <strong className="text-[#0052CC]">+{row.newAddedStock || 0}</strong></div>
+                    <div>Used: <strong className="text-amber-700">{row.totalConsumption}</strong></div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table (>= lg) */}
+          <div className="hidden lg:block overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow>

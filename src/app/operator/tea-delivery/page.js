@@ -418,7 +418,65 @@ export default function TeaDeliveryOperatorPage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Native Cards (< lg) */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {paginatedLogs.map((log) => {
+                    const isCompleted = log.status === "COMPLETED";
+                    return (
+                      <div key={log._id} className="p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className="truncate">{log.departmentName}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 font-mono mt-1 tabular-nums">
+                              Sent <strong className="text-[#0052CC]">{log.deliveredLiters}L</strong> • Ret{" "}
+                              <strong className="text-rose-600">{log.returnedLiters}L</strong> • Net{" "}
+                              <strong className="text-emerald-700">{log.consumedLiters}L</strong>
+                            </div>
+                          </div>
+                          {isCompleted ? (
+                            <Badge variant="success">Logged</Badge>
+                          ) : (
+                            <Badge variant="warning">Pending</Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          {log.deliveryPhoto ? (
+                            <a
+                              href={log.deliveryPhoto}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs text-[#0052CC] font-semibold"
+                            >
+                              <img
+                                src={log.deliveryPhoto}
+                                alt="Proof"
+                                className="w-7 h-7 rounded-md object-cover border border-slate-200"
+                              />
+                              <span>View Proof</span>
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">No photo</span>
+                          )}
+                          <Button
+                            size="sm"
+                            variant={isCompleted ? "outline" : "default"}
+                            onClick={() => openReturnModal(log)}
+                            className={!isCompleted ? "bg-amber-600 hover:bg-amber-700 text-white" : ""}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>{isCompleted ? "Edit Return" : "Log Return"}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= lg) */}
+                <div className="hidden lg:block overflow-x-auto">
                   <Table>
                   <TableHeader>
                     <TableRow>

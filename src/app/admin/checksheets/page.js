@@ -620,11 +620,64 @@ function CheckSheetsContent() {
       {/* VIEW 1: POINT 2 - TOTAL CHECKSHEETS CRUD MASTER */}
       {activeTab === "master" ? (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
+          {/* Mobile Native Cards (< lg) */}
+          <div className="lg:hidden space-y-2.5">
             {loading ? (
               <LoaderBlock text="Loading check sheet records..." />
             ) : checkSheets.length === 0 ? (
-              <div className="p-12 text-center text-xs text-slate-500 space-y-3">
+              <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-500">
+                No Check Sheets Found
+              </div>
+            ) : (
+              checkSheets.map((cs) => (
+                <div
+                  key={cs._id}
+                  className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-mono font-bold text-[#0052CC]">{cs.code}</div>
+                      <div className="text-sm font-bold text-slate-900 leading-snug">{cs.title}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {cs.department?.name || "General Kitchen"} • {cs.fields?.length || 0} pts • {cs.slaHours}h SLA
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="font-mono uppercase text-[10px] shrink-0">
+                      {cs.frequency}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="text-[11px] text-slate-600 inline-flex items-center gap-1">
+                      <Camera className="w-3.5 h-3.5 text-slate-400" />
+                      {cs.mandatoryPhotoCount > 0 ? `${cs.mandatoryPhotoCount} photo req.` : "Photo optional"}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button variant="outline" size="sm" onClick={() => handleOpenEditModal(cs)} className="h-8 px-2.5">
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDeleteCheckSheet(cs._id, cs.title)}
+                        className="h-8 w-8 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
+            {loading ? (
+              <div className="hidden lg:block">
+                <LoaderBlock text="Loading check sheet records..." />
+              </div>
+            ) : checkSheets.length === 0 ? (
+              <div className="hidden lg:block p-12 text-center text-xs text-slate-500 space-y-3">
                 <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" />
                 <div className="font-semibold text-slate-700">No Check Sheets Found</div>
                 <p className="max-w-xs mx-auto text-[11px] text-slate-500">

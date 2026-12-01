@@ -228,8 +228,59 @@ export default function DepartmentsPage() {
         </div>
       </Card>
 
-      {/* Table Container */}
-      <Card className="overflow-x-auto shadow-xs">
+      {/* Mobile Native Cards (< lg) */}
+      <div className="lg:hidden space-y-2.5">
+        {loading ? (
+          <div className="rounded-2xl bg-white border border-slate-200 p-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <Spinner size="sm" />
+            <span>Loading facility departments...</span>
+          </div>
+        ) : filteredDepts.length === 0 ? (
+          <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-400">
+            No departments found matching your criteria.
+          </div>
+        ) : (
+          paginatedDepts.map((dept) => (
+            <div
+              key={dept._id}
+              className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-2xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">{dept.name}</div>
+                  <div className="text-[11px] font-mono text-[#0052CC] font-semibold">{dept.code}</div>
+                </div>
+                {dept.isActive ? (
+                  <Badge variant="success">Active</Badge>
+                ) : (
+                  <Badge variant="secondary">Inactive</Badge>
+                )}
+              </div>
+              <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">{dept.plantLocation}</span>
+              </div>
+              <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                <Button variant="outline" size="sm" onClick={() => openEditModal(dept)} className="h-8 px-2.5">
+                  <Edit2 className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleDelete(dept._id, dept.name)}
+                  className="h-8 w-8 text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Table Container (Desktop >= lg) */}
+      <Card className="hidden lg:block overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>
