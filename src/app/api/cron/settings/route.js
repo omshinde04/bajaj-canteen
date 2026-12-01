@@ -7,6 +7,7 @@ import {
   calculateNextRunTime,
   calculateNextMonthlyRunTime,
   formatTimeRemaining,
+  getISTParts,
 } from "@/lib/cron-scheduler";
 import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
@@ -87,10 +88,23 @@ export async function PUT(req) {
     } = body;
 
     let schedule = await getOrCreateDispatchSchedule();
+    const prevDispatchTime = schedule.dispatchTime;
 
     if (typeof isEnabled === "boolean") schedule.isEnabled = isEnabled;
     if (dispatchTime && /^\d{2}:\d{2}$/.test(dispatchTime)) {
       schedule.dispatchTime = dispatchTime;
+    }
+
+    // If Admin explicitly saves a new future IST dispatchTime today, allow one scheduled run at that new time
+    if (dispatchTime && dispatchTime !== prevDispatchTime) {
+      const istNow = getISTParts(new Date());
+      const [newH, newM] = dispatchTime.split(":").map(Number);
+      const currentIstMinutes = istNow.hours * 60 + istNow.minutes;
+      const newTargetMinutes = newH * 60 + newM;
+      if (newTargetMinutes > currentIstMinutes) {
+        schedule.lastRunDate = null;
+        schedule.lastRunStatus = "IDLE";
+      }
     }
     if (Array.isArray(activeDays) && activeDays.length > 0) {
       schedule.activeDays = activeDays;

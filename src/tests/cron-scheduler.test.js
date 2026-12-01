@@ -65,7 +65,7 @@ describe("Production Automated Cron Scheduler & Timing Logic", () => {
     };
     expect(isCronDueNow(inactiveDaySchedule, mondayEvening).isDue).toBe(false);
 
-    // Case 3: Already completed today
+    // Case 3: Already completed today (SUCCESS or PARTIAL)
     const alreadyRunSchedule = {
       isEnabled: true,
       dispatchTime: "18:00",
@@ -74,6 +74,25 @@ describe("Production Automated Cron Scheduler & Timing Logic", () => {
       lastRunStatus: "SUCCESS",
     };
     expect(isCronDueNow(alreadyRunSchedule, mondayEvening).isDue).toBe(false);
+
+    const partialRunSchedule = {
+      isEnabled: true,
+      dispatchTime: "18:00",
+      activeDays: ["MON"],
+      lastRunDate: "2026-11-30",
+      lastRunStatus: "PARTIAL",
+    };
+    expect(isCronDueNow(partialRunSchedule, mondayEvening).isDue).toBe(false);
+
+    const recentFailedSchedule = {
+      isEnabled: true,
+      dispatchTime: "18:00",
+      activeDays: ["MON"],
+      lastRunDate: "2026-11-30",
+      lastRunStatus: "FAILED",
+      lastRunAt: new Date(mondayEvening.getTime() - 5 * 60 * 1000),
+    };
+    expect(isCronDueNow(recentFailedSchedule, mondayEvening).isDue).toBe(false);
 
     // Case 4: Target time not yet reached
     const pendingSchedule = {

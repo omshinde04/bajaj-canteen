@@ -112,8 +112,24 @@ export function isCronDueNow(schedule, now = new Date()) {
     return { isDue: false, reason: `Today (${dayCode}) is not an active scheduled dispatch day.` };
   }
 
-  if (schedule.lastRunDate === todayStr && schedule.lastRunStatus === "SUCCESS") {
-    return { isDue: false, reason: `Daily dispatch has already completed successfully today (${todayStr}).` };
+  if (
+    schedule.lastRunDate === todayStr &&
+    (schedule.lastRunStatus === "SUCCESS" || schedule.lastRunStatus === "PARTIAL")
+  ) {
+    return {
+      isDue: false,
+      reason: `Daily dispatch has already completed today (${todayStr}, status: ${schedule.lastRunStatus}).`,
+    };
+  }
+
+  if (schedule.lastRunDate === todayStr && schedule.lastRunStatus === "FAILED" && schedule.lastRunAt) {
+    const msSinceFail = now.getTime() - new Date(schedule.lastRunAt).getTime();
+    if (msSinceFail >= 0 && msSinceFail < 60 * 60 * 1000) {
+      return {
+        isDue: false,
+        reason: `Previous dispatch failed at ${todayStr}; cooling down before next retry.`,
+      };
+    }
   }
 
   const [hoursStr, minutesStr] = String(schedule.dispatchTime || "18:00").split(":");
@@ -158,10 +174,13 @@ export function isMonthlyCronDueNow(schedule, now = new Date()) {
   }
 
   const targetReportMonth = getPreviousMonthStr(now);
-  if (schedule.lastMonthlyRunMonth === targetReportMonth && schedule.lastMonthlyRunStatus === "SUCCESS") {
+  if (
+    schedule.lastMonthlyRunMonth === targetReportMonth &&
+    (schedule.lastMonthlyRunStatus === "SUCCESS" || schedule.lastMonthlyRunStatus === "PARTIAL")
+  ) {
     return {
       isDue: false,
-      reason: `Monthly report for ${targetReportMonth} was already dispatched.`,
+      reason: `Monthly report for ${targetReportMonth} was already dispatched (${schedule.lastMonthlyRunStatus}).`,
     };
   }
 
