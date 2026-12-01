@@ -428,41 +428,34 @@ export default function ReportsAndDownloadsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
       {/* ========================================================================= */}
       {/* TOP HEADER & ACTION CONTROLS (HIDDEN DURING PDF PRINT)                    */}
       {/* ========================================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5 print:hidden">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Operations &amp; Compliance Hub
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5 print:hidden">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <FileDown className="w-5 h-5" />
             </span>
-            <Badge variant="indigo" className="text-[10px]">
-              Production Grade
-            </Badge>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <FileDown className="w-7 h-7 text-indigo-600" />
-            <span>Executive Reports &amp; Downloads</span>
+            <span className="truncate">Reports &amp; Downloads</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Generate and export official audit dossiers across checksheets, tea liters, meal counters, biscuits, and overtime rosters.
+          <p className="text-xs text-slate-500 mt-1 line-clamp-2 sm:line-clamp-none">
+            Audit dossiers across checksheets, tea liters, meal counters, biscuits, and overtime.
           </p>
         </div>
 
         {/* Export CTA Buttons */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full md:w-auto">
           {/* 1. Download Excel / CSV */}
           <Button
             variant="default"
             size="default"
             onClick={handleDownloadExcel}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-2"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-1.5 w-full sm:w-auto"
             title="Download detailed multi-table Excel / CSV spreadsheet"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>Export Excel</span>
           </Button>
 
@@ -471,11 +464,11 @@ export default function ReportsAndDownloadsPage() {
             variant="default"
             size="default"
             onClick={handlePrintPDF}
-            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-2"
+            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-1.5 w-full sm:w-auto"
             title="Open print dialog to save as official high-resolution PDF"
           >
-            <Printer className="w-4 h-4" />
-            <span>Print / Save PDF</span>
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>Save PDF</span>
           </Button>
 
           {/* Mobile Native Share PDF */}
@@ -483,128 +476,130 @@ export default function ReportsAndDownloadsPage() {
             variant="outline"
             size="default"
             onClick={handleSharePdf}
-            className="lg:hidden border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5"
+            className="lg:hidden border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5 w-full"
             title="Share or download PDF report"
           >
             <Share2 className="w-3.5 h-3.5 text-[#0052CC]" />
             <span>Share PDF</span>
           </Button>
 
-          {/* 3. JSON Export */}
-          <Button
-            variant="outline"
-            size="default"
-            onClick={handleDownloadJSON}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer gap-1.5"
-            title="Export raw structured audit JSON"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>JSON</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            {/* 3. JSON Export */}
+            <Button
+              variant="outline"
+              size="default"
+              onClick={handleDownloadJSON}
+              className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer gap-1.5 flex-1 sm:flex-none"
+              title="Export raw structured audit JSON"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>JSON</span>
+            </Button>
 
-          {/* Refresh */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={fetchReports}
-            disabled={loading}
-            title="Refresh Data"
-            className="h-9 w-9 border-slate-200 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
-          </Button>
+            {/* Refresh */}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={fetchReports}
+              disabled={loading}
+              title="Refresh Data"
+              className="h-9 w-9 border-slate-200 cursor-pointer shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* ========================================================================= */}
       {/* FILTER COCKPIT CARD (HIDDEN DURING PDF PRINT)                             */}
       {/* ========================================================================= */}
-      <Card className="p-4 sm:p-5 bg-white border-slate-200 shadow-xs space-y-4 print:hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <Card className="p-3.5 sm:p-5 bg-white border-slate-200 shadow-xs space-y-3.5 min-w-0 overflow-hidden print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
           {/* Period Selector: Day-wise, Month-wise, Year-wise, Custom Range */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs w-full lg:w-auto">
             <button
               onClick={() => setReportType("daily")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 reportType === "daily"
-                  ? "bg-white text-indigo-700 font-bold shadow-xs"
+                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Day-wise (Daily)</span>
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>Daily</span>
             </button>
 
             <button
               onClick={() => setReportType("monthly")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 reportType === "monthly"
-                  ? "bg-white text-indigo-700 font-bold shadow-xs"
+                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Month-wise (Monthly)</span>
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>Monthly</span>
             </button>
 
             <button
               onClick={() => setReportType("yearly")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 reportType === "yearly"
-                  ? "bg-white text-indigo-700 font-bold shadow-xs"
+                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>Year-wise (Yearly)</span>
+              <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+              <span>Yearly</span>
             </button>
 
             <button
               onClick={() => setReportType("custom")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 reportType === "custom"
-                  ? "bg-white text-indigo-700 font-bold shadow-xs"
+                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Custom Range</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span>Custom</span>
             </button>
           </div>
 
           {/* Date Picker Inputs according to frequency */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
             {reportType === "daily" && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">Select Date:</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="text-xs text-slate-500 font-medium shrink-0">Date:</span>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
                 />
               </div>
             )}
 
             {reportType === "monthly" && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">Select Month:</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="text-xs text-slate-500 font-medium shrink-0">Month:</span>
                 <input
                   type="month"
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
                 />
               </div>
             )}
 
             {reportType === "yearly" && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">Select Year:</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="text-xs text-slate-500 font-medium shrink-0">Year:</span>
                 <select
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
                 >
                   <option value="2026">2026 (Current Year)</option>
                   <option value="2025">2025 (Previous Year)</option>
@@ -614,20 +609,18 @@ export default function ReportsAndDownloadsPage() {
             )}
 
             {reportType === "custom" && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">From:</span>
+              <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+                  className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
                 />
-                <span className="text-xs text-slate-500 font-medium">To:</span>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+                  className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
                 />
               </div>
             )}
@@ -635,44 +628,46 @@ export default function ReportsAndDownloadsPage() {
         </div>
 
         {/* Secondary Filter Row: Department, Shift, Module Selection, Search */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Department Filter */}
-            <div className="flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-slate-400" />
-              <select
-                value={selectedDepartment}
-                onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-indigo-600 shadow-2xs"
-              >
-                <option value="ALL">All Departments (Factory-wide)</option>
-                {(data?.allDepartments || []).map((d) => (
-                  <option key={d._id} value={d._id}>
-                    {d.name} ({d.code})
-                  </option>
-                ))}
-              </select>
-            </div>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-slate-100 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:flex-wrap min-w-0 w-full">
+            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto min-w-0">
+              {/* Department Filter */}
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  value={selectedDepartment}
+                  onChange={(e) => setSelectedDepartment(e.target.value)}
+                  className="w-full sm:w-auto min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 sm:py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#0052CC] shadow-2xs truncate"
+                >
+                  <option value="ALL">All Departments (Factory-wide)</option>
+                  {(data?.allDepartments || []).map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name} ({d.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Shift Filter */}
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <select
-                value={selectedShift}
-                onChange={(e) => setSelectedShift(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-indigo-600 shadow-2xs"
-              >
-                <option value="ALL">All Shifts (Complete Day)</option>
-                <option value="SHIFT_1">Shift 1 (Morning)</option>
-                <option value="GENERAL">General Shift</option>
-                <option value="SHIFT_2">Shift 2 (Afternoon)</option>
-                <option value="SHIFT_3">Shift 3 (Night)</option>
-                <option value="VIP">VIP Dining Suite</option>
-              </select>
+              {/* Shift Filter */}
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+                <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  value={selectedShift}
+                  onChange={(e) => setSelectedShift(e.target.value)}
+                  className="w-full sm:w-auto min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 sm:py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#0052CC] shadow-2xs"
+                >
+                  <option value="ALL">All Shifts (Complete Day)</option>
+                  <option value="SHIFT_1">Shift 1 (Morning)</option>
+                  <option value="GENERAL">General Shift</option>
+                  <option value="SHIFT_2">Shift 2 (Afternoon)</option>
+                  <option value="SHIFT_3">Shift 3 (Night)</option>
+                  <option value="VIP">VIP Dining Suite</option>
+                </select>
+              </div>
             </div>
 
             {/* Module Filter Pills */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap w-full sm:w-auto min-w-0 pb-0.5">
               {[
                 { id: "ALL", label: "All Modules" },
                 { id: "TEA", label: "Tea (Liters)" },
@@ -684,9 +679,9 @@ export default function ReportsAndDownloadsPage() {
                 <button
                   key={m.id}
                   onClick={() => setSelectedModule(m.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0 ${
                     selectedModule === m.id
-                      ? "bg-slate-900 text-white font-semibold shadow-xs"
+                      ? "bg-[#0A2540] text-white font-semibold shadow-xs"
                       : "bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200"
                   }`}
                 >
@@ -697,14 +692,14 @@ export default function ReportsAndDownloadsPage() {
           </div>
 
           {/* Quick Search across tables */}
-          <div className="relative w-full sm:w-56">
+          <div className="relative w-full lg:w-56 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search in report tables..."
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 shadow-2xs"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 sm:py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
             />
           </div>
         </div>
@@ -713,132 +708,136 @@ export default function ReportsAndDownloadsPage() {
       {/* ========================================================================= */}
       {/* PRODUCTION-LEVEL PRINTABLE DOSSIER (OPTIMIZED FOR PDF & SCREEN)          */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-xs print:border-none print:shadow-none print:p-0 print:m-0 print:space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-6 md:p-8 space-y-5 sm:space-y-6 shadow-xs min-w-0 overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print:space-y-4">
         {/* OFFICIAL CORPORATE LETTERHEAD (VISIBLE BOTH ON SCREEN AND PDF) */}
-        <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-600 flex items-center justify-center font-extrabold text-white text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
+        <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0A2540] flex items-center justify-center font-extrabold text-white text-lg sm:text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
               B
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-extrabold text-slate-900 tracking-tight print:text-black">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight print:text-black">
                   BAJAJ AUTO LIMITED
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 print:border-black print:text-black">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#0052CC] border border-blue-200 print:border-black print:text-black">
                   OPERATIONS OS 2.0
                 </span>
               </div>
-              <p className="text-xs font-semibold text-slate-600 print:text-black">
-                Akurdi Industrial Complex &bull; Factory Canteen &amp; Shop Floor Services
+              <p className="text-xs font-semibold text-slate-600 print:text-black truncate">
+                Akurdi Industrial Complex &bull; Factory Canteen
               </p>
-              <p className="text-[10px] text-slate-500 font-mono print:text-black">
-                ISO 22000 Food Safety &amp; HACCP Compliant Operations Audit Trail
+              <p className="text-[10px] text-slate-500 font-mono print:text-black truncate">
+                ISO 22000 &amp; HACCP Audit Trail
               </p>
             </div>
           </div>
 
           {/* Audit Metadata Box */}
-          <div className="text-right sm:text-right border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4 space-y-1">
+          <div className="text-left sm:text-right border-t sm:border-t-0 sm:border-l border-slate-200 pt-2.5 sm:pt-0 sm:pl-4 space-y-0.5 min-w-0">
             <div className="text-xs font-bold text-slate-900 print:text-black uppercase tracking-wider">
-              Official {reportType.toUpperCase()} Audit Dossier
+              {reportType.toUpperCase()} Audit Dossier
             </div>
-            <div className="text-xs font-mono font-semibold text-indigo-700 print:text-black">
+            <div className="text-xs font-mono font-semibold text-[#0052CC] print:text-black">
               Period: {data?.period || "Today"}
             </div>
-            <div className="text-[10px] text-slate-500 font-mono print:text-black">
-              Generated: {generatedTimestamp || "Live System Run"}
-            </div>
-            <div className="text-[10px] text-slate-500 font-mono print:text-black">
-              Doc Ref: BAJ-CAN-REP-{(data?.period || "").replace(/[\s/:]+/g, "-")}
+            <div className="text-[10px] text-slate-500 font-mono print:text-black truncate">
+              Ref: BAJ-CAN-{(data?.period || "").replace(/[\s/:]+/g, "-")}
             </div>
           </div>
         </div>
 
-        {/* 1. EXECUTIVE KPI SUMMARY STRIP (5 CARDS) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 print:grid-cols-5 print:gap-2">
+        {/* 1. EXECUTIVE KPI SUMMARY STRIP (2-GRID ON MOBILE, 5-COL ON DESKTOP) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5 print:grid-cols-5 print:gap-2">
           {/* Card 1: Checksheets Compliance */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 print:bg-white print:border-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Checksheets</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Checksheets</span>
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-extrabold text-slate-900 font-mono">
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
               {data?.summary?.fillupPercentage || 0}%
             </div>
-            <div className="text-[11px] text-emerald-700 font-medium">
+            <div className="text-[11px] text-emerald-700 font-medium truncate">
               {data?.summary?.filledChecksheets || 0} / {data?.summary?.totalChecksheets || 0} Filled
             </div>
-            <div className="text-[10px] text-slate-500">
+            <div className="text-[10px] text-slate-500 truncate">
               Defects: <b className={data?.summary?.totalDefectsCount > 0 ? "text-rose-600" : "text-emerald-600"}>{data?.summary?.totalDefectsCount || 0} flagged</b>
             </div>
           </div>
 
           {/* Card 2: Tea Logistics in Liters */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 print:bg-white print:border-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Tea Dispatched</span>
-              <Coffee className="w-3.5 h-3.5 text-amber-600" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Tea Sent</span>
+              <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Coffee className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-extrabold text-amber-950 font-mono">
-              {data?.summary?.totalDeliveredLiters || 0} <span className="text-sm font-normal">L</span>
+            <div className="text-xl sm:text-2xl font-extrabold text-amber-950 font-mono tabular-nums">
+              {data?.summary?.totalDeliveredLiters || 0}<span className="text-xs font-normal ml-0.5">L</span>
             </div>
-            <div className="text-[11px] text-emerald-700 font-medium">
-              Net: {data?.summary?.totalConsumedLiters || 0} L Consumed
+            <div className="text-[11px] text-emerald-700 font-medium truncate">
+              Used: {data?.summary?.totalConsumedLiters || 0} L
             </div>
-            <div className="text-[10px] text-rose-600 font-semibold">
-              Wastage: {data?.summary?.totalWasteLiters || 0} L ({data?.summary?.teaWastageRate || 0}%)
+            <div className="text-[10px] text-rose-600 font-semibold truncate">
+              Waste: {data?.summary?.totalWasteLiters || 0}L ({data?.summary?.teaWastageRate || 0}%)
             </div>
           </div>
 
           {/* Card 3: Canteen Meal Plates */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 print:bg-white print:border-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Meal Plates</span>
-              <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Meal Plates</span>
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <UtensilsCrossed className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-extrabold text-emerald-950 font-mono">
-              {data?.summary?.totalConsumedPlates || 0} <span className="text-sm font-normal">Plates</span>
+            <div className="text-xl sm:text-2xl font-extrabold text-emerald-950 font-mono tabular-nums">
+              {data?.summary?.totalConsumedPlates || 0}
             </div>
-            <div className="text-[11px] text-slate-600 font-medium">
-              Prepared: {data?.summary?.totalPreparedPlates || 0} ({data?.summary?.plateConsumptionRate || 0}%)
+            <div className="text-[11px] text-slate-600 font-medium truncate">
+              Prep: {data?.summary?.totalPreparedPlates || 0} ({data?.summary?.plateConsumptionRate || 0}%)
             </div>
-            <div className="text-[10px] text-indigo-700 font-semibold">
-              Balance: {data?.summary?.totalBalancePlates || 0} leftover
+            <div className="text-[10px] text-[#0052CC] font-semibold truncate">
+              Leftover: {data?.summary?.totalBalancePlates || 0}
             </div>
           </div>
 
           {/* Card 4: Factory Overtime Headcount */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 print:bg-white print:border-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Overtime (OT)</span>
-              <Clock className="w-3.5 h-3.5 text-blue-600" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Overtime</span>
+              <span className="w-7 h-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-extrabold text-blue-950 font-mono">
-              {data?.summary?.totalOvertimeCount || 0} <span className="text-sm font-normal">Workers</span>
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
+              {data?.summary?.totalOvertimeCount || 0}
             </div>
-            <div className="text-[11px] text-blue-700 font-medium">
-              2-Hour: {data?.summary?.totalTwoHourOT || 0} persons
+            <div className="text-[11px] text-sky-700 font-medium truncate">
+              2-Hr OT: {data?.summary?.totalTwoHourOT || 0}
             </div>
-            <div className="text-[10px] text-indigo-700">
-              3-Hour: {data?.summary?.totalThreeHourOT || 0} persons
+            <div className="text-[10px] text-slate-600 truncate">
+              3-Hr OT: {data?.summary?.totalThreeHourOT || 0}
             </div>
           </div>
 
           {/* Card 5: Biscuit Inventory Balance */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 print:bg-white print:border-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-[10px] font-bold uppercase tracking-wider">Biscuit Pantry</span>
-              <Package className="w-3.5 h-3.5 text-purple-600" />
+          <div className="col-span-2 lg:col-span-1 p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Biscuit Pantry</span>
+              <span className="w-7 h-7 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                <Package className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-extrabold text-purple-950 font-mono">
-              {data?.summary?.totalStockClosing || 0} <span className="text-sm font-normal">pkts</span>
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
+              {data?.summary?.totalStockClosing || 0} <span className="text-xs font-normal">pkts</span>
             </div>
             <div className="text-[11px] text-amber-700 font-medium">
-              Consumed: {data?.summary?.totalStockConsumed || 0} pkts
-            </div>
-            <div className="text-[10px] text-slate-500">
-              Added: +{data?.summary?.totalStockAdded || 0} pkts fresh
+              Consumed: {data?.summary?.totalStockConsumed || 0} • Added: +{data?.summary?.totalStockAdded || 0}
             </div>
           </div>
         </div>

@@ -226,44 +226,40 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Operational Communications Hub
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <BellRing className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <BellRing className="w-7 h-7 text-indigo-600" />
             <span>Notification Center</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Real-time 2-way shop floor alerts, operator submission feeds, and automated multi-channel broadcasts.
+          <p className="text-xs text-slate-500 mt-1">
+            Shop floor alerts, operator feeds, and automated WhatsApp/Email broadcasts.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant="default"
             size="default"
             onClick={() => setModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-xs cursor-pointer"
+            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer flex-1 sm:flex-none"
           >
-            <Send className="w-4 h-4 text-white mr-1.5" />
-            <span>+ Send Notification</span>
+            <Send className="w-4 h-4 text-white shrink-0" />
+            <span>Send Alert</span>
           </Button>
 
           <Button
             variant="outline"
             size="default"
             onClick={handleMarkAllRead}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer flex-1 sm:flex-none"
           >
-            <CheckCheck className="w-4 h-4 mr-1.5 text-indigo-600" />
-            Mark All Read
+            <CheckCheck className="w-4 h-4 text-[#0052CC] shrink-0" />
+            <span>Mark Read</span>
           </Button>
 
           <Button
@@ -272,52 +268,52 @@ export default function NotificationsPage() {
             onClick={fetchNotifications}
             disabled={loading}
             title="Refresh"
-            className="h-9 w-9 border-slate-200 cursor-pointer"
+            className="h-9 w-9 border-slate-200 cursor-pointer shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
           </Button>
         </div>
       </div>
 
-      {/* QUICK STATS CARDS STRIP */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-            <BellRing className="w-5 h-5" />
+      {/* QUICK STATS CARDS STRIP (2-GRID ON MOBILE) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0052CC] shrink-0">
+            <BellRing className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[11px] font-medium text-slate-500">Total Notifications</div>
-            <div className="text-xl font-bold text-slate-900 font-mono mt-0.5">{stats.total}</div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-slate-500">Unread Pending</div>
-            <div className="text-xl font-bold text-rose-600 font-mono mt-0.5">{stats.unread}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-500 truncate">Total Alerts</div>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">{stats.total}</div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-700 shrink-0">
-            <ArrowDownLeft className="w-5 h-5" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+            <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[11px] font-medium text-slate-500">Floor Alerts (Inbound)</div>
-            <div className="text-xl font-bold text-slate-900 font-mono mt-0.5">{stats.incoming}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-500 truncate">Unread</div>
+            <div className="text-lg sm:text-xl font-bold text-rose-600 font-mono tabular-nums mt-0.5">{stats.unread}</div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
-            <ArrowUpRight className="w-5 h-5" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-700 shrink-0">
+            <ArrowDownLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-[11px] font-medium text-slate-500">Admin Broadcasts (Outbound)</div>
-            <div className="text-xl font-bold text-slate-900 font-mono mt-0.5">{stats.outgoing}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-500 truncate">Inbound</div>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">{stats.incoming}</div>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
+            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-500 truncate">Outbound</div>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">{stats.outgoing}</div>
           </div>
         </div>
       </div>

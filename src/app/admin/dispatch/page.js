@@ -336,34 +336,30 @@ export default function ReportDispatchPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Automated Report Dispatch Configuration (Point 6)
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <MailCheck className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <MailCheck className="w-7 h-7 text-indigo-600" />
-            <span>Report Dispatch &amp; Schedule Settings</span>
+            <span className="truncate">Report Dispatch &amp; Cron</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manage WhatsApp recipients, automate shift timings, and configure cron report dispatches.
+          <p className="text-xs text-slate-500 mt-1">
+            Manage report recipients, shift timings, and automated WhatsApp dispatches.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full md:w-auto">
           <Button
             variant="outline"
             size="sm"
             onClick={() => window.open("/api/reports/export?format=pdf&inline=true", "_blank")}
-            className="text-rose-700 border-rose-200 bg-rose-50/50 hover:bg-rose-100 hover:text-rose-800 font-medium"
+            className="text-rose-700 border-rose-200 bg-rose-50/50 hover:bg-rose-100 hover:text-rose-800 font-medium w-full sm:w-auto"
             title="Preview official PDF audit report in new tab"
           >
-            <FileText className="w-3.5 h-3.5 mr-1 text-rose-600" />
+            <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             <span>Preview PDF</span>
           </Button>
 
@@ -371,10 +367,10 @@ export default function ReportDispatchPage() {
             variant="outline"
             size="sm"
             onClick={() => window.open("/api/reports/export?format=excel", "_blank")}
-            className="text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 font-medium"
+            className="text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 font-medium w-full sm:w-auto"
             title="Download full operational spreadsheet (XLSX)"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>Export Excel</span>
           </Button>
 
@@ -385,20 +381,21 @@ export default function ReportDispatchPage() {
                 size="default"
                 onClick={handleBatchDispatch}
                 disabled={batchSending || recipients.length === 0}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer font-semibold shadow-xs"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer font-semibold shadow-xs col-span-2 sm:col-span-auto w-full sm:w-auto"
                 title="Dispatch today's audit report to all active WhatsApp recipients"
               >
-                <Send className={`w-4 h-4 mr-1.5 ${batchSending ? "animate-spin" : ""}`} />
-                <span>{batchSending ? "Dispatching WhatsApp..." : "Dispatch Daily WhatsApp"}</span>
+                <Send className={`w-4 h-4 shrink-0 ${batchSending ? "animate-spin" : ""}`} />
+                <span>{batchSending ? "Dispatching..." : "Dispatch Daily WhatsApp"}</span>
               </Button>
 
               <Button
                 variant="default"
                 size="default"
                 onClick={openCreateModal}
+                className="flex-1 sm:flex-none"
               >
-                <Plus className="w-4 h-4 text-white" />
-                <span>+ Add Report Recipient</span>
+                <Plus className="w-4 h-4 text-white shrink-0" />
+                <span>Add Recipient</span>
               </Button>
             </>
           ) : (
@@ -407,11 +404,11 @@ export default function ReportDispatchPage() {
               size="default"
               onClick={handleExecuteCronNow}
               disabled={cronExecuting}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer font-semibold shadow-xs"
+              className="bg-[#0052CC] hover:bg-[#0041A3] text-white cursor-pointer font-semibold shadow-xs flex-1 sm:flex-none"
               title="Force trigger the automated cron batch right now"
             >
-              <Zap className={`w-4 h-4 mr-1.5 ${cronExecuting ? "animate-spin" : ""}`} />
-              <span>{cronExecuting ? "Executing Cron..." : "Run Cron Batch Now"}</span>
+              <Zap className={`w-4 h-4 shrink-0 ${cronExecuting ? "animate-spin" : ""}`} />
+              <span>{cronExecuting ? "Executing Cron..." : "Run Cron Now"}</span>
             </Button>
           )}
 
@@ -424,9 +421,9 @@ export default function ReportDispatchPage() {
             }}
             disabled={loading || cronLoading}
             title="Refresh"
-            className="h-9 w-9"
+            className="h-9 w-9 justify-self-end shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading || cronLoading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading || cronLoading ? "animate-spin text-[#0052CC]" : ""}`} />
           </Button>
         </div>
       </div>
@@ -516,13 +513,10 @@ export default function ReportDispatchPage() {
             </a>
           </div>
 
-          {/* QUICK DELIVERY TIP */}
-          <div className="px-4 py-3 rounded-xl bg-blue-50/70 border border-blue-200/60 text-blue-900 text-xs flex items-start gap-2.5 leading-relaxed">
-            <span className="text-base select-none shrink-0">💡</span>
-            <div>
-              <span className="font-semibold text-blue-950">WhatsApp Delivery Tip: </span>
-              Official templates and documents (PDF &amp; XLSX) deliver directly to verified handsets. Reply with any message (e.g. &quot;Hi&quot;) to the WhatsApp sender on your mobile to activate your 24-hour custom text session!
-            </div>
+          {/* QUICK DELIVERY NOTE */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60 text-blue-900 text-xs leading-relaxed">
+            <span className="font-semibold text-blue-950">Delivery Note: </span>
+            Official templates, PDF dossiers, and Excel workbooks deliver directly to verified WhatsApp numbers.
           </div>
 
           {/* RECIPIENTS CARDS GRID */}

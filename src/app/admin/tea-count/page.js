@@ -328,50 +328,41 @@ export default function TeaLogisticsAdminPage() {
   );
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-amber-600">
-              OPERATIONS &amp; TEA LOGISTICS
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Coffee className="w-5 h-5" />
             </span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              100% IN LITERS • ZERO CUPS
-            </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Coffee className="w-7 h-7 text-amber-500" />
-            <span>Tea Logistics &amp; Wastage Management</span>
+            <span className="truncate">Tea Logistics &amp; Wastage</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Monitor shop floor kettle distribution in Liters, calculate automated returns and wastage, and track monthly day-wise trends.
+          <p className="text-xs text-slate-500 mt-1">
+            Kettle distribution in Liters, automated returns, and daily wastage trends.
           </p>
         </div>
 
         {/* Action Controls & Date/Month Selectors */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
           {activeTab === "DAILY" ? (
-            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-slate-500 text-[11px] font-medium">Day:</span>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs flex-1 sm:flex-none">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none"
+                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none w-full"
               />
             </div>
           ) : (
-            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
-              <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-slate-500 text-[11px] font-medium">Month:</span>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs flex-1 sm:flex-none">
+              <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <input
                 type="month"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
-                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none"
+                className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none w-full"
               />
             </div>
           )}
@@ -382,8 +373,8 @@ export default function TeaLogisticsAdminPage() {
             onClick={() => setDispatchModalOpen(true)}
             className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
           >
-            <Plus className="w-4 h-4 text-white" />
-            <span>+ Dispatch Tea (Liters)</span>
+            <Plus className="w-4 h-4 text-white shrink-0" />
+            <span>Dispatch Tea</span>
           </Button>
 
           <Button
@@ -392,8 +383,8 @@ export default function TeaLogisticsAdminPage() {
             onClick={handleExportCSV}
             className="border-slate-200 hover:bg-slate-50 shadow-2xs"
           >
-            <FileDown className="w-4 h-4 text-emerald-600" />
-            <span>Export CSV</span>
+            <FileDown className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>CSV</span>
           </Button>
 
           <Button
@@ -402,9 +393,9 @@ export default function TeaLogisticsAdminPage() {
             onClick={() => (activeTab === "DAILY" ? fetchDailyData() : fetchMonthlyData())}
             disabled={loading}
             title="Refresh Data"
-            className="h-9 w-9 border-slate-200"
+            className="h-9 w-9 border-slate-200 shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
           </Button>
         </div>
       </div>
@@ -447,63 +438,78 @@ export default function TeaLogisticsAdminPage() {
       {/* ============================================================== */}
       {activeTab === "DAILY" && (
         <div className="space-y-6">
-          {/* Daily KPI Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Total Delivered Tea
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-indigo-600 font-mono">
+          {/* Daily KPI Metric Cards (2-Grid on Mobile) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                  Delivered
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                  <Coffee className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-[#0052CC] font-mono tabular-nums">
                   {dailySummary.totalDeliveredLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Shop floor kettle dispatches</p>
+              <p className="text-[11px] text-slate-400 truncate">Kettle dispatches</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Net Consumed Tea
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-emerald-600 font-mono">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                  Consumed
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
                   {dailySummary.totalConsumedLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Delivered minus returned</p>
+              <p className="text-[11px] text-slate-400 truncate">Net intake</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">
-                Returned Tea
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-amber-600 font-mono">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider truncate">
+                  Returned
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <TrendingDown className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-amber-600 font-mono tabular-nums">
                   {dailySummary.totalReturnedLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Brought back from kettles</p>
+              <p className="text-[11px] text-slate-400 truncate">From shop floors</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">
-                  Total Dept. Wastage
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">
+                  Wastage
                 </span>
-                <Badge variant={dailySummary.wastePercentage > 20 ? "destructive" : "secondary"} className="text-[10px] font-mono">
-                  {dailySummary.wastePercentage}% Waste
-                </Badge>
+                <span className="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-4 h-4" />
+                </span>
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-rose-600 font-mono">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <span className="text-2xl sm:text-3xl font-extrabold text-rose-600 font-mono tabular-nums">
                   {dailySummary.totalWasteLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L ({dailySummary.wastePercentage}%)</span>
               </div>
-              <p className="text-[11px] text-slate-400">Automatic: Wastage = Returned</p>
+              <p className="text-[11px] text-slate-400 truncate">Auto-calculated</p>
             </Card>
           </div>
 
@@ -750,58 +756,77 @@ export default function TeaLogisticsAdminPage() {
       {/* ============================================================== */}
       {activeTab === "MONTHLY" && (
         <div className="space-y-6">
-          {/* Monthly KPI Metric Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Total Monthly Dispatched
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-indigo-600 font-mono">
+          {/* Monthly KPI Metric Strip (2-Grid on Mobile) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                  Dispatched
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                  <Coffee className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-[#0052CC] font-mono tabular-nums">
                   {monthlySummary.totalDeliveredLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Total tea sent to floors in {month}</p>
+              <p className="text-[11px] text-slate-400 truncate">Month {month}</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                Total Monthly Consumed
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-emerald-600 font-mono">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                  Consumed
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
                   {monthlySummary.totalConsumedLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Net consumed by workforce</p>
+              <p className="text-[11px] text-slate-400 truncate">Net workforce</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">
-                Total Monthly Wastage
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-rose-600 font-mono">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">
+                  Wastage
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-rose-600 font-mono tabular-nums">
                   {monthlySummary.totalWasteLiters}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Liters Waste</span>
+                <span className="text-xs text-slate-500 font-medium">L</span>
               </div>
-              <p className="text-[11px] text-slate-400">Surplus returned from kettles</p>
+              <p className="text-[11px] text-slate-400 truncate">Surplus returned</p>
             </Card>
 
-            <Card className="p-4 space-y-1 bg-white border-slate-200 shadow-2xs">
-              <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">
-                Overall Wastage Rate
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-amber-600 font-mono">
+            <Card className="p-3.5 sm:p-4 space-y-1.5 bg-white border-slate-200 shadow-2xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider truncate">
+                  Waste Rate
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-amber-600 font-mono tabular-nums">
                   {monthlySummary.wastePercentage}%
                 </span>
-                <span className="text-xs text-slate-500 font-medium">Wastage %</span>
               </div>
-              <p className="text-[11px] text-slate-400">Benchmark target: Below 15%</p>
+              <p className="text-[11px] text-slate-400 truncate">Target &lt; 15%</p>
             </Card>
           </div>
 

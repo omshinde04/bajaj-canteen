@@ -116,44 +116,42 @@ export default function AdminDashboardPage() {
   const deptLitersSummary = teaDeliveryData?.deptSummary || [];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-6 sm:space-y-8 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* TOP HEADER & QUICK ACTIONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Bajaj Canteen Operations Console
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <PieChart className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">
-            Admin Dashboard
+            <span>Operations Dashboard</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Checksheet completion chart, department-wise tea tracking & automated report dispatch.
+          <p className="text-xs text-slate-500 mt-1">
+            Live checksheet compliance, kettle tea logistics &amp; shift dispatch.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant="default"
             size="default"
             onClick={() => setQuickTeaModal(true)}
-            className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs"
+            className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs flex-1 sm:flex-none"
           >
-            <Coffee className="w-4 h-4 text-white" />
-            <span>+ Dispatch Tea (Liters)</span>
+            <Coffee className="w-4 h-4 text-white shrink-0" />
+            <span>Dispatch Tea</span>
           </Button>
 
           <Button
             variant="outline"
             size="default"
             asChild
+            className="flex-1 sm:flex-none"
           >
             <Link href="/admin/reports">
-              <FileDown className="w-4 h-4 text-emerald-600" />
-              <span>Download Reports</span>
+              <FileDown className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Reports</span>
             </Link>
           </Button>
 
@@ -163,30 +161,30 @@ export default function AdminDashboardPage() {
             onClick={fetchDashboardData}
             disabled={loading}
             title="Refresh Data"
-            className="h-9 w-9"
+            className="h-9 w-9 shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
           </Button>
         </div>
       </div>
 
-      {/* TOP KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* TOP KPI CARDS (2-COL GRID ON MOBILE, 4-COL ON DESKTOP) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* KPI 1: Checksheet Fill-up */}
-        <Card className="p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Checksheets Fill-up
+        <Card className="p-3.5 sm:p-5 space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+              Checksheets
             </span>
-            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-slate-900">{fillupPct}%</span>
-            <span className="text-xs text-slate-500">({filledChecksheets}/{totalChecksheets} done)</span>
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{fillupPct}%</span>
+            <span className="text-[11px] text-slate-500 tabular-nums">({filledChecksheets}/{totalChecksheets})</span>
           </div>
-          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-2">
+          <div className="w-full bg-slate-100 h-1.5 sm:h-2 rounded-full overflow-hidden">
             <div
               className="bg-emerald-500 h-full rounded-full transition-all duration-500"
               style={{ width: `${fillupPct}%` }}
@@ -195,61 +193,61 @@ export default function AdminDashboardPage() {
         </Card>
 
         {/* KPI 2: Pending Checksheets */}
-        <Card className="p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Pending Checksheets
+        <Card className="p-3.5 sm:p-5 space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+              Pending
             </span>
-            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-amber-600">{pendingChecksheets}</span>
-            <span className="text-xs text-slate-500">Awaiting Fill-up</span>
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-xl sm:text-2xl font-extrabold text-amber-600 tabular-nums">{pendingChecksheets}</span>
+            <span className="text-[11px] text-slate-500">Due</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Requires floor operator entry</p>
+          <p className="text-[11px] text-slate-400 truncate">Floor operator entry</p>
         </Card>
 
         {/* KPI 3: Total Tea Dispatched Today (In Liters) */}
-        <Card className="p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Tea Dispatched (Today)
+        <Card className="p-3.5 sm:p-5 space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+              Tea Sent
             </span>
-            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
+            <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-100 text-amber-600 flex items-center justify-center shrink-0">
               <Coffee className="w-4 h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-amber-600 font-mono">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
               {teaLitersSummary.totalDeliveredLiters}
             </span>
-            <span className="text-xs text-slate-500 font-medium">Liters</span>
+            <span className="text-[11px] text-slate-500 font-medium">Liters</span>
           </div>
-          <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
-            <span className="text-emerald-700 font-medium">{teaLitersSummary.totalConsumedLiters}L Used</span>
-            <span className="text-rose-600 font-semibold">{teaLitersSummary.totalWasteLiters}L Waste ({teaLitersSummary.wastePercentage}%)</span>
+          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] pt-1 border-t border-slate-100">
+            <span className="text-emerald-700 font-medium truncate">{teaLitersSummary.totalConsumedLiters}L used</span>
+            <span className="text-rose-600 font-semibold truncate">{teaLitersSummary.wastePercentage}% waste</span>
           </div>
         </Card>
 
         {/* KPI 4: Active Factory Departments */}
-        <Card className="p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Active Departments
+        <Card className="p-3.5 sm:p-5 space-y-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+              Departments
             </span>
-            <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-slate-900">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
               {allDepartments.length || 10}
             </span>
-            <span className="text-xs text-slate-500">Count Centers</span>
+            <span className="text-[11px] text-slate-500">Units</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Engine, Vehicle Assy, etc.</p>
+          <p className="text-[11px] text-slate-400 truncate">Engine, Vehicle, QA</p>
         </Card>
       </div>
 

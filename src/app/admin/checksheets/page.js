@@ -472,34 +472,30 @@ function CheckSheetsContent() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Checksheets Master & Points Builder (Points 2 & 3)
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <FileSpreadsheet className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <FileSpreadsheet className="w-7 h-7 text-indigo-600" />
-            <span>Checksheets Management</span>
+            <span>Checksheets</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Total checksheets: Add, edit inspection points, tolerances & real-time fill-up status.
+          <p className="text-xs text-slate-500 mt-1">
+            Manage 54 inspection templates, points, tolerances &amp; live fill-up status.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <Button
             variant="default"
             size="default"
             onClick={handleOpenCreateModal}
-            className="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+            className="cursor-pointer bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4 text-white" />
-            <span>+ Add Checksheet</span>
+            <Plus className="w-4 h-4 text-white shrink-0" />
+            <span>Add Checksheet</span>
           </Button>
 
           <Button
@@ -509,36 +505,36 @@ function CheckSheetsContent() {
             disabled={loading}
             className="cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
             <span>Refresh</span>
           </Button>
         </div>
       </div>
 
-      {/* TABS SWITCHER: POINT 2 (MASTER CRUD) vs POINT 3 (CHECK STATUS) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar">
+      {/* TABS SWITCHER */}
+      <div className="grid grid-cols-2 sm:flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           onClick={() => setActiveTab("master")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
             activeTab === "master"
-              ? "bg-indigo-600 text-white shadow-xs"
+              ? "bg-[#0A2540] text-white shadow-xs"
               : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
           }`}
         >
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>Point 2: Total Checksheets Master (CRUD & Points Builder)</span>
+          <FileSpreadsheet className="w-4 h-4 shrink-0" />
+          <span>Templates ({pagination.total || checkSheets.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab("status")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
             activeTab === "status"
-              ? "bg-indigo-600 text-white shadow-xs"
+              ? "bg-[#0A2540] text-white shadow-xs"
               : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
           }`}
         >
-          <CheckCircle2 className="w-4 h-4" />
-          <span>Point 3: Check Status (Filled Up vs Pending)</span>
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>Daily Fill-up Status</span>
         </button>
       </div>
 

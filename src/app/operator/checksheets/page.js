@@ -179,24 +179,18 @@ export default function OperatorChecksheetsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-12">
       {/* Top Banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
-              Operational Maintenance
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-5 h-5" />
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-              54 Active Checklists
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 mt-2 flex items-center gap-2">
-            <FileSpreadsheet className="w-7 h-7 text-indigo-600" />
-            Operational &amp; Autonomous Checksheets
+            <span className="truncate">Daily Checksheets</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Complete scheduled kitchen hygiene logs, cold chain telemetry, and machine autonomous maintenance with photo verification.
+          <p className="text-xs text-slate-500 mt-1">
+            Kitchen hygiene logs, cold chain telemetry &amp; machine maintenance with camera proof.
           </p>
         </div>
 
@@ -205,47 +199,58 @@ export default function OperatorChecksheetsPage() {
           size="sm"
           onClick={fetchData}
           disabled={loading}
-          className="border-slate-200"
+          className="border-slate-200 self-start sm:self-auto"
         >
-          <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Status
+          <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+          Refresh
         </Button>
       </div>
 
-      {/* KPI Overview Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-medium text-slate-500">Total Checksheets</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{countTotal}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">50+ Active Checksheets</div>
+      {/* KPI Overview Strip (2-Grid on Mobile) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Total</span>
+            <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{countTotal}</div>
+          <div className="text-[11px] text-slate-500 truncate">Active Catalog</div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-medium text-indigo-700 flex items-center gap-1.5">
-            <UtensilsCrossed className="w-3.5 h-3.5" />
-            0–25 Main Sheets
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0052CC] truncate">0–25 Main</span>
+            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-indigo-900 mt-1">{countMain}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Kitchen Hygiene &amp; Safety</div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{countMain}</div>
+          <div className="text-[11px] text-slate-500 truncate">Kitchen Safety</div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-medium text-purple-700 flex items-center gap-1.5">
-            <Wrench className="w-3.5 h-3.5" />
-            25–50 JH Machines
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700 truncate">26–50+ JH</span>
+            <span className="w-7 h-7 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center shrink-0">
+              <Wrench className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-purple-900 mt-1">{countJH}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Autonomous Maintenance</div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{countJH}</div>
+          <div className="text-[11px] text-slate-500 truncate">Maintenance</div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-medium text-amber-700 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5" />
-            Execution Due
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 truncate">Due Today</span>
+            <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-bold text-amber-900 mt-1">{countDue}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
-            Completed: {countCompleted}
+          <div className="text-xl sm:text-2xl font-extrabold text-amber-700 tabular-nums">{countDue}</div>
+          <div className="text-[11px] text-emerald-700 font-medium truncate">
+            {countCompleted} completed
           </div>
         </div>
       </div>

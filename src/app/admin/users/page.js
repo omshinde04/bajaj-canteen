@@ -227,20 +227,16 @@ export default function UsersPage() {
   return (
     <div className="space-y-6 pb-12 font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Point 1: All Access — (Admin, Operator)
+          <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Users className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-600" />
             <span>User Access Management</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Add, update, delete Admin and Operator accounts with credentials and department bindings.
+            Manage Admin, Operator, and OT Supervisor accounts and department access.
           </p>
         </div>
 

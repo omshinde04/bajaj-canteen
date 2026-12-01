@@ -888,20 +888,20 @@ export default function OperatorCountersPage() {
         </div>
 
         {/* Date Selector & Refresh */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-40 text-xs font-medium"
+            className="flex-1 sm:w-40 text-xs font-medium"
           />
           <button
             onClick={fetchLogs}
             disabled={loading}
-            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition cursor-pointer"
+            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition cursor-pointer shrink-0"
             title="Refresh Counter Logs"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
           </button>
         </div>
       </div>
@@ -920,7 +920,7 @@ export default function OperatorCountersPage() {
       )}
 
       {/* 2. TOP TABS SWITCHER: 5 DEDICATED SEPARATE TABS */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto no-scrollbar whitespace-nowrap w-full min-w-0">
         {/* TAB 1: SHIFT 1 */}
         <button
           onClick={() => setActiveTab("SHIFT_1")}

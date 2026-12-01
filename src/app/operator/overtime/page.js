@@ -180,42 +180,39 @@ export default function OvertimeOperatorPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER BANNER */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-100">
-              Department Overtime Terminal
-            </span>
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
             {isSupervisorLocked && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1">
-                <Lock className="w-3 h-3 text-slate-500" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1">
+                <Lock className="w-3 h-3" />
                 Department Locked
               </span>
             )}
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Clock className="w-7 h-7 text-blue-600" />
-            <span>Overtime (OT) Headcount Entry</span>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0052CC] text-white flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </span>
+            <span className="truncate">Overtime (OT) Entry</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Fast 30-second logging for factory floor 2-Hour and 3-Hour overtime headcount to allocate canteen tea &amp; snacks.
+            Log 2-Hour and 3-Hour overtime headcount for canteen meal allocation.
           </p>
         </div>
 
         {/* DATE & REFRESH */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <span className="text-slate-500 font-medium">Date:</span>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs flex-1 sm:flex-none">
+            <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
             <input
               type="date"
               value={date}
               max={new Date().toISOString().split("T")[0]}
               onChange={(e) => setDate(e.target.value)}
-              className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer"
+              className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer w-full"
             />
           </div>
 
@@ -248,50 +245,58 @@ export default function OvertimeOperatorPage() {
         </div>
       )}
 
-      {/* OVERVIEW METRICS CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
-        <div className="bg-gradient-to-br from-blue-500/10 to-blue-500/5 border border-blue-200/80 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">2-Hour OT</span>
-            <Clock className="w-4 h-4 text-blue-600" />
+      {/* OVERVIEW METRICS CARDS (2-GRID ON MOBILE) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="bg-white border border-blue-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 truncate">2-Hour OT</span>
+            <span className="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-extrabold text-blue-950 font-mono mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
             {summary?.totalTwoHour || 0}
           </div>
-          <p className="text-[10px] text-blue-700/80 mt-0.5">Workers staying for 2 hours</p>
+          <p className="text-[10px] text-slate-500 truncate">2h shift workers</p>
         </div>
 
-        <div className="bg-gradient-to-br from-indigo-500/10 to-indigo-500/5 border border-indigo-200/80 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">3-Hour OT</span>
-            <TrendingUp className="w-4 h-4 text-indigo-600" />
+        <div className="bg-white border border-indigo-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0052CC] truncate">3-Hour OT</span>
+            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-extrabold text-indigo-950 font-mono mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
             {summary?.totalThreeHour || 0}
           </div>
-          <p className="text-[10px] text-indigo-700/80 mt-0.5">Workers staying for 3 hours</p>
+          <p className="text-[10px] text-slate-500 truncate">3h shift workers</p>
         </div>
 
-        <div className="bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 border border-emerald-200/80 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total OT Pool</span>
-            <Users className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white border border-emerald-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 truncate">Total Pool</span>
+            <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-extrabold text-emerald-950 font-mono mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 font-mono tabular-nums">
             {summary?.grandTotal || 0}
           </div>
-          <p className="text-[10px] text-emerald-700/80 mt-0.5">Total factory overtime headcount</p>
+          <p className="text-[10px] text-slate-500 truncate">Meal headcount</p>
         </div>
 
-        <div className="bg-gradient-to-br from-purple-500/10 to-purple-500/5 border border-purple-200/80 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700">Bays Logged</span>
-            <Building2 className="w-4 h-4 text-purple-600" />
+        <div className="bg-white border border-violet-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700 truncate">Bays Logged</span>
+            <span className="w-7 h-7 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+              <Building2 className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-2xl font-extrabold text-purple-950 font-mono mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
             {summary?.departmentsLogged || 0} / {summary?.totalDepartments || 6}
           </div>
-          <p className="text-[10px] text-purple-700/80 mt-0.5">Departments submitted today</p>
+          <p className="text-[10px] text-slate-500 truncate">Submitted today</p>
         </div>
       </div>
 

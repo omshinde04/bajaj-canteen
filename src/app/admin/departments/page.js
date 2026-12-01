@@ -162,20 +162,16 @@ export default function DepartmentsPage() {
   return (
     <div className="space-y-6 pb-16 max-w-7xl mx-auto font-sans">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-indigo-600">
-              Point 7: Factory Departments (हे फक्त count साठी)
+          <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Building2 className="w-5 h-5" />
             </span>
-          </div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <Building2 className="w-6 h-6 text-indigo-600" />
             <span>Departments Master</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Add, update, delete factory departments (Engine Assembly, Vehicle Assembly, Machine Shop, etc.) specifically for count tracking.
+            Configure plant departments for tea distribution and overtime tracking.
           </p>
         </div>
 

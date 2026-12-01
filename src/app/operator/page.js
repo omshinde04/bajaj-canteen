@@ -331,54 +331,54 @@ export default function OperatorTaskboard() {
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans max-w-7xl mx-auto">
+    <div className="space-y-5 w-full min-w-0 pb-12 font-sans max-w-7xl mx-auto">
       {/* 1. HERO BANNER - SCOPED BY USER ROLE */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+      <div className="rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-6 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               {isOp1 && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Operator 1 Active • Meal Service &amp; Dining
+                  Operator 1 Active
                 </span>
               )}
               {isOp2 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                  Operator 2 Active • Checksheets &amp; Hygiene
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0052CC] border border-blue-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] animate-pulse" />
+                  Operator 2 Active
                 </span>
               )}
               {isOp3 && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  Operator 3 Active • Shop Floor Tea Logistics
+                  Operator 3 Active
                 </span>
               )}
               {isOT && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  OT Supervisor Active • {currentUser?.department?.name || "Department"}
+                  {currentUser?.department?.name || "Department"} OT
                 </span>
               )}
               {isAdmin && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
-                  Master Operations Control • Akurdi Facility
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-[#0A2540] border border-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Floor Operations • Akurdi
                 </span>
               )}
-              <span className="text-xs text-slate-400 font-mono">Date: {activeDate}</span>
+              <span className="text-[11px] text-slate-400 font-mono">{activeDate}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              {isOp1 && "Food Counters & VIP Dining Command"}
-              {isOp2 && "Operational Checksheets & Hygiene Command"}
-              {isOp3 && "Shop Floor Tea Distribution & Wastage Command"}
-              {isOT && `${currentUser?.department?.name || "Department"} Overtime (OT) Roster`}
-              {isAdmin && "Factory Canteen Operations Command"}
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
+              {isOp1 && "Counters & VIP Dining"}
+              {isOp2 && "Checksheets & Hygiene"}
+              {isOp3 && "Tea Kettle Logistics"}
+              {isOT && `${currentUser?.department?.name || "Department"} Overtime`}
+              {isAdmin && "Canteen Floor Hub"}
             </h1>
 
-            <p className="text-xs sm:text-sm text-slate-500 max-w-xl leading-relaxed">
+            <p className="text-xs text-slate-500 max-w-xl leading-relaxed hidden sm:block">
               {isOp1 &&
                 "Confirm counter readiness, capture mandatory opening and closing live photo proof, and log plate counts across Shift 1, General Shift, Shift 2, Shift 3, and VIP Dining Suite."}
               {isOp2 &&
@@ -540,7 +540,7 @@ export default function OperatorTaskboard() {
         </div>
 
         {/* Dynamic Grid: Cards rendered strictly according to role */}
-        <div className={`grid grid-cols-1 ${isOp1 || isOp2 ? "md:grid-cols-2" : isOp3 || isOT ? "md:grid-cols-1" : "md:grid-cols-2 lg:grid-cols-4"} gap-4`}>
+        <div className={`grid ${isOp1 || isOp2 ? "grid-cols-1 md:grid-cols-2" : isOp3 || isOT ? "grid-cols-1" : "grid-cols-2 lg:grid-cols-4"} gap-3 sm:gap-4`}>
           {/* Card: Counters & Plates (Op 1 & Admins Only) */}
           {(isOp1 || isAdmin) && (
             <Link href="/operator/counters" className="group">
