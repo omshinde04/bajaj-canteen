@@ -42,6 +42,41 @@ import {
   Share2,
 } from "lucide-react";
 
+function ReportSectionHeader({ icon: Icon, iconTone, title, children }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${iconTone}`}>
+          <Icon className="w-3.5 h-3.5" />
+        </span>
+        <h3 className="font-bold text-[#0A2540] text-[13px] sm:text-sm truncate">
+          {title}
+        </h3>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ModuleEmptyState({ icon: Icon, iconTone, title, subtitle }) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-3.5 py-3 flex items-center justify-between gap-3 print:p-2.5 print:my-1.5 print:rounded-none print:border-dashed">
+      <div className="flex items-center gap-3 min-w-0">
+        <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 opacity-85 ${iconTone}`}>
+          <Icon className="w-4 h-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-slate-700 truncate">{title}</p>
+          <p className="text-[11px] text-slate-400 truncate">{subtitle}</p>
+        </div>
+      </div>
+      <span className="text-[10px] font-mono font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full shrink-0 print:hidden">
+        0 logs
+      </span>
+    </div>
+  );
+}
+
 export default function ReportsAndDownloadsPage() {
   // 1. Report Period State: "daily", "monthly", "yearly", "custom"
   const [reportType, setReportType] = useState("daily");
@@ -829,46 +864,44 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 2. TIME-SERIES PERIODIC BREAKDOWN TABLE (FOR MONTHLY OR YEARLY) */}
         {data?.periodicBreakdown && data.periodicBreakdown.length > 0 && (
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-indigo-600" />
-                <span>
-                  {reportType === "yearly" ? "Month-by-Month Annual Progression (12 Months)" : "Day-by-Day Periodic Ledger Breakdown"}
-                </span>
-              </h3>
-              <span className="text-xs text-slate-500 font-mono print:hidden">
-                {data.periodicBreakdown.length} intervals recorded
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={TrendingUp}
+              iconTone="bg-blue-100 text-[#0052CC]"
+              title={reportType === "yearly" ? "Monthly Progression (12 Months)" : "Daily Ledger Breakdown"}
+            >
+              <span className="text-[11px] text-slate-600 font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs print:hidden">
+                {data.periodicBreakdown.length} intervals
               </span>
-            </div>
+            </ReportSectionHeader>
 
             {/* Mobile Periodic Cards */}
-            <div className="lg:hidden print:hidden space-y-2.5">
+            <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
               {data.periodicBreakdown.map((row) => (
-                <div key={row.periodKey} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div key={row.periodKey} className="p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900 text-xs">{row.label}</span>
-                    <span className="text-[11px] font-mono text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full font-semibold">
-                      {row.deliveredLiters} L Del.
+                    <span className="text-[11px] font-mono tabular-nums text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full font-semibold">
+                      {row.deliveredLiters}L Del.
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-1.5">
                       <p className="text-[9px] uppercase font-semibold text-slate-400">Tea Used / Waste</p>
-                      <p className="text-xs font-bold text-emerald-700 font-mono">
+                      <p className="text-xs font-bold text-emerald-700 font-mono tabular-nums">
                         {row.consumedLiters}L <span className="text-rose-500 font-medium">/ {row.wasteLiters}L</span>
                       </p>
                     </div>
-                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
-                      <p className="text-[9px] uppercase font-semibold text-slate-400">Plates Taken</p>
-                      <p className="text-xs font-bold text-slate-800 font-mono">
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-1.5">
+                      <p className="text-[9px] uppercase font-semibold text-slate-400">Plates</p>
+                      <p className="text-xs font-bold text-slate-800 font-mono tabular-nums">
                         {row.consumedPlates}<span className="text-slate-400 font-normal">/{row.preparedPlates}</span>
                       </p>
                     </div>
-                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-1.5">
                       <p className="text-[9px] uppercase font-semibold text-slate-400">OT / Biscuits</p>
-                      <p className="text-xs font-bold text-blue-700 font-mono">
-                        {row.overtimeHeadcount} <span className="text-purple-600">/ {row.biscuitConsumed}</span>
+                      <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">
+                        {row.overtimeHeadcount} <span className="text-slate-600">/ {row.biscuitConsumed}</span>
                       </p>
                     </div>
                   </div>
@@ -913,59 +946,62 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 3. MODULE A: TEA LITERS LOGISTICS & WASTAGE (SHEET 3) */}
         {(selectedModule === "ALL" || selectedModule === "TEA") && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Coffee className="w-4 h-4 text-amber-600" />
-                <span>Shop Floor Tea Delivery, Return &amp; Wastage Audit (Sheet 3)</span>
-              </h3>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="text-slate-500">Delivered: <b>{data?.summary?.totalDeliveredLiters || 0}L</b></span>
-                <span>•</span>
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={Coffee}
+              iconTone="bg-amber-100 text-amber-700"
+              title="Tea Delivery & Wastage (Sheet 3)"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <span className="text-slate-600">Del: <b>{data?.summary?.totalDeliveredLiters || 0}L</b></span>
+                <span className="text-slate-300">&bull;</span>
                 <span className="text-rose-600 font-bold">Waste: {data?.summary?.totalWasteLiters || 0}L ({data?.summary?.teaWastageRate || 0}%)</span>
               </div>
-            </div>
+            </ReportSectionHeader>
 
             {filteredTeaLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
-                No tea distribution records logged for this period and filter.
-              </div>
+              <ModuleEmptyState
+                icon={Coffee}
+                iconTone="bg-amber-50 text-amber-600"
+                title="No tea dispatches logged"
+                subtitle="No shop floor tea logs recorded for this period."
+              />
             ) : (
               <>
-                {/* Mobile Tea Logistics Cards */}
-                <div className="lg:hidden print:hidden space-y-2.5">
+                {/* Mobile Tea Logistics Grouped List */}
+                <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
                   {filteredTeaLogs.map((t, idx) => {
                     const isPageMatch = idx >= (teaPage - 1) * teaPageSize && idx < teaPage * teaPageSize;
                     if (!isPageMatch) return null;
                     return (
-                      <div key={t._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                      <div key={t._id} className="p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h4 className="font-bold text-slate-900 text-sm truncate">{t.departmentName}</h4>
-                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-                              {t.date} • {t.shift}
+                            <h4 className="font-bold text-slate-900 text-[13px] truncate">{t.departmentName}</h4>
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                              {t.date} &bull; {t.shift}
                             </p>
                           </div>
                           <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px] shrink-0">
                             {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
-                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-1">
-                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Deliv.</p>
-                            <p className="text-xs font-bold text-indigo-700 font-mono">{t.deliveredLiters}L</p>
+                        <div className="grid grid-cols-4 gap-1.5 text-center">
+                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-1">
+                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Sent</p>
+                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{t.deliveredLiters}L</p>
                           </div>
                           <div className="bg-slate-50 rounded-xl py-1.5 px-1">
                             <p className="text-[9px] font-semibold uppercase text-slate-400">Ret.</p>
-                            <p className="text-xs font-bold text-slate-700 font-mono">{t.returnedLiters || 0}L</p>
+                            <p className="text-xs font-bold text-slate-700 font-mono tabular-nums">{t.returnedLiters || 0}L</p>
                           </div>
                           <div className="bg-emerald-50/70 rounded-xl py-1.5 px-1">
                             <p className="text-[9px] font-semibold uppercase text-emerald-600">Used</p>
-                            <p className="text-xs font-bold text-emerald-700 font-mono">{t.consumedLiters || 0}L</p>
+                            <p className="text-xs font-bold text-emerald-700 font-mono tabular-nums">{t.consumedLiters || 0}L</p>
                           </div>
                           <div className="bg-rose-50/70 rounded-xl py-1.5 px-1">
                             <p className="text-[9px] font-semibold uppercase text-rose-500">Waste</p>
-                            <p className="text-xs font-bold text-rose-600 font-mono">{t.wasteLiters || 0}L</p>
+                            <p className="text-xs font-bold text-rose-600 font-mono tabular-nums">{t.wasteLiters || 0}L</p>
                           </div>
                         </div>
                       </div>
@@ -1038,39 +1074,42 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 4. MODULE B: CANTEEN COUNTERS & PLATES (SHEETS 1 & 2) */}
         {(selectedModule === "ALL" || selectedModule === "COUNTERS") && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <UtensilsCrossed className="w-4 h-4 text-emerald-600" />
-                <span>Canteen Meal Service Counters &amp; Plate Audits (Sheets 1 &amp; 2)</span>
-              </h3>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="text-slate-500">Prepared: <b>{data?.summary?.totalPreparedPlates || 0}</b></span>
-                <span>•</span>
-                <span className="text-emerald-700 font-bold">Consumed: {data?.summary?.totalConsumedPlates || 0}</span>
-                <span>•</span>
-                <span className="text-indigo-700 font-bold">Balance: {data?.summary?.totalBalancePlates || 0}</span>
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={UtensilsCrossed}
+              iconTone="bg-emerald-100 text-emerald-700"
+              title="Meal Counters & Plates (Sheets 1 & 2)"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <span className="text-slate-600">Prep: <b>{data?.summary?.totalPreparedPlates || 0}</b></span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-emerald-700 font-bold">Used: {data?.summary?.totalConsumedPlates || 0}</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-[#0052CC] font-bold">Bal: {data?.summary?.totalBalancePlates || 0}</span>
               </div>
-            </div>
+            </ReportSectionHeader>
 
             {filteredCounterLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
-                No meal counter records logged for this period.
-              </div>
+              <ModuleEmptyState
+                icon={UtensilsCrossed}
+                iconTone="bg-emerald-50 text-emerald-600"
+                title="No meal counter audits"
+                subtitle="No counter plate reconciliation entries for this period."
+              />
             ) : (
               <>
-                {/* Mobile Counter Cards */}
-                <div className="lg:hidden print:hidden space-y-2.5">
+                {/* Mobile Counter Grouped List */}
+                <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
                   {filteredCounterLogs.map((c, idx) => {
                     const isPageMatch = idx >= (counterPage - 1) * counterPageSize && idx < counterPage * counterPageSize;
                     if (!isPageMatch) return null;
                     return (
-                      <div key={c._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                      <div key={c._id} className="p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h4 className="font-bold text-slate-900 text-sm truncate">{getCounterTitle(c)}</h4>
-                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-                              {c.date} • {getShiftLabel(c.shift)}
+                            <h4 className="font-bold text-slate-900 text-[13px] truncate">{getCounterTitle(c)}</h4>
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                              {c.date} &bull; {getShiftLabel(c.shift)}
                             </p>
                           </div>
                           <Badge
@@ -1080,18 +1119,18 @@ export default function ReportsAndDownloadsPage() {
                             {c.status === "CLOSED" ? "Closed" : c.status === "OPEN" ? "Active" : "Awaiting"}
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                        <div className="grid grid-cols-3 gap-1.5 text-center">
                           <div className="bg-slate-50 rounded-xl py-1.5 px-2">
                             <p className="text-[9px] font-semibold uppercase text-slate-400">Prepared</p>
-                            <p className="text-xs font-bold text-slate-800 font-mono">{c.totalPlates || 0}</p>
+                            <p className="text-xs font-bold text-slate-800 font-mono tabular-nums">{c.totalPlates || 0}</p>
                           </div>
                           <div className="bg-emerald-50/70 rounded-xl py-1.5 px-2">
                             <p className="text-[9px] font-semibold uppercase text-emerald-600">Consumed</p>
-                            <p className="text-xs font-bold text-emerald-700 font-mono">{c.consumedPlates || 0}</p>
+                            <p className="text-xs font-bold text-emerald-700 font-mono tabular-nums">{c.consumedPlates || 0}</p>
                           </div>
-                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Balance</p>
-                            <p className="text-xs font-bold text-indigo-700 font-mono">{c.balancePlates || 0}</p>
+                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Balance</p>
+                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{c.balancePlates || 0}</p>
                           </div>
                         </div>
                       </div>
@@ -1165,49 +1204,56 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 5. MODULE C: FACTORY OVERTIME (OT) HEADCOUNT DOSSIER */}
         {(selectedModule === "ALL" || selectedModule === "OVERTIME") && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Clock className="w-4 h-4 text-blue-600" />
-                <span>Factory Overtime (OT) Participant Attendance &amp; Headcount</span>
-              </h3>
-              <div className="flex items-center gap-2 text-xs font-mono font-bold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
-                Total OT: {data?.summary?.totalOvertimeCount || 0} Workers (2h: {data?.summary?.totalTwoHourOT || 0}, 3h: {data?.summary?.totalThreeHourOT || 0})
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={Clock}
+              iconTone="bg-sky-100 text-sky-700"
+              title="Factory Overtime (OT) Roster"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <span className="text-[#0052CC] font-bold">Total: {data?.summary?.totalOvertimeCount || 0}</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-slate-600">2h: {data?.summary?.totalTwoHourOT || 0}</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-slate-600">3h: {data?.summary?.totalThreeHourOT || 0}</span>
               </div>
-            </div>
+            </ReportSectionHeader>
 
             {filteredOvertimeLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
-                No overtime rosters recorded for this period.
-              </div>
+              <ModuleEmptyState
+                icon={Clock}
+                iconTone="bg-sky-50 text-sky-600"
+                title="No overtime rosters"
+                subtitle="No 2-hour or 3-hour OT attendance submitted yet."
+              />
             ) : (
               <>
-                {/* Mobile Overtime Cards */}
-                <div className="lg:hidden print:hidden space-y-2.5">
+                {/* Mobile Overtime Grouped List */}
+                <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
                   {filteredOvertimeLogs.map((o, idx) => {
                     const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
                     if (!isPageMatch) return null;
                     return (
-                      <div key={o._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                      <div key={o._id} className="p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h4 className="font-bold text-slate-900 text-sm truncate">{o.departmentName}</h4>
-                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-                              {o.date} • {o.shift} • By {o.loggedBy || "Supervisor"}
+                            <h4 className="font-bold text-slate-900 text-[13px] truncate">{o.departmentName}</h4>
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                              {o.date} &bull; {o.shift} &bull; {o.loggedBy || "Supervisor"}
                             </p>
                           </div>
-                          <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
+                          <span className="text-[11px] font-mono tabular-nums font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
                             {o.totalCount || 0} Total
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2 text-center pt-0.5">
-                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-blue-600">2-Hour OT</p>
-                            <p className="text-xs font-bold text-blue-700 font-mono">{o.twoHourCount || 0} Workers</p>
+                        <div className="grid grid-cols-2 gap-1.5 text-center">
+                          <div className="bg-sky-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-sky-700">2-Hour OT</p>
+                            <p className="text-xs font-bold text-sky-800 font-mono tabular-nums">{o.twoHourCount || 0} Workers</p>
                           </div>
-                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-indigo-600">3-Hour OT</p>
-                            <p className="text-xs font-bold text-indigo-700 font-mono">{o.threeHourCount || 0} Workers</p>
+                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">3-Hour OT</p>
+                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{o.threeHourCount || 0} Workers</p>
                           </div>
                         </div>
                       </div>
@@ -1274,57 +1320,60 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 6. MODULE D: BISCUIT & PANTRY INVENTORY AUDIT (SHEET 4) */}
         {(selectedModule === "ALL" || selectedModule === "BISCUITS") && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Package className="w-4 h-4 text-purple-600" />
-                <span>Biscuit &amp; Pantry Daily Stock Roll-over Ledger (Sheet 4)</span>
-              </h3>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="text-slate-500">Starting: {data?.summary?.totalStockOpening || 0} pkts</span>
-                <span>•</span>
-                <span className="text-indigo-700 font-bold">Added: +{data?.summary?.totalStockAdded || 0}</span>
-                <span>•</span>
-                <span className="text-emerald-700 font-bold">Closing: {data?.summary?.totalStockClosing || 0} pkts</span>
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={Package}
+              iconTone="bg-violet-100 text-violet-700"
+              title="Biscuit & Pantry Stock (Sheet 4)"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <span className="text-slate-600">Open: <b>{data?.summary?.totalStockOpening || 0}</b></span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-[#0052CC] font-bold">+{data?.summary?.totalStockAdded || 0}</span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-emerald-700 font-bold">Close: {data?.summary?.totalStockClosing || 0} pkts</span>
               </div>
-            </div>
+            </ReportSectionHeader>
 
             {filteredStockLogs.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
-                No biscuit pantry audits logged for this period.
-              </div>
+              <ModuleEmptyState
+                icon={Package}
+                iconTone="bg-violet-50 text-violet-600"
+                title="No biscuit pantry audits"
+                subtitle="No opening/closing stock roll-overs recorded for this period."
+              />
             ) : (
               <>
-                {/* Mobile Biscuit Ledger Cards */}
-                <div className="lg:hidden print:hidden space-y-2.5">
+                {/* Mobile Biscuit Ledger Grouped List */}
+                <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
                   {filteredStockLogs.map((s, idx) => {
                     const isPageMatch = idx >= (biscuitPage - 1) * biscuitPageSize && idx < biscuitPage * biscuitPageSize;
                     if (!isPageMatch) return null;
                     return (
-                      <div key={s._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                      <div key={s._id} className="p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h4 className="font-bold text-slate-900 text-sm truncate">{s.productName}</h4>
-                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-                              {s.date} • S1: {s.shift1Consumption} • S2: {s.shift2Consumption}
+                            <h4 className="font-bold text-slate-900 text-[13px] truncate">{s.productName}</h4>
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                              {s.date} &bull; S1: {s.shift1Consumption} &bull; S2: {s.shift2Consumption}
                             </p>
                           </div>
-                          <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
-                            {s.closingStock} pkts left
+                          <span className="text-[11px] font-mono tabular-nums font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
+                            {s.closingStock} pkts
                           </span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-center pt-0.5">
+                        <div className="grid grid-cols-3 gap-1.5 text-center">
                           <div className="bg-slate-50 rounded-xl py-1.5 px-2">
                             <p className="text-[9px] font-semibold uppercase text-slate-400">Opening</p>
-                            <p className="text-xs font-bold text-slate-800 font-mono">{s.openingStock}</p>
+                            <p className="text-xs font-bold text-slate-800 font-mono tabular-nums">{s.openingStock}</p>
                           </div>
-                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Added</p>
-                            <p className="text-xs font-bold text-indigo-700 font-mono">+{s.newAddedStock}</p>
+                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Added</p>
+                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">+{s.newAddedStock}</p>
                           </div>
                           <div className="bg-amber-50/70 rounded-xl py-1.5 px-2">
                             <p className="text-[9px] font-semibold uppercase text-amber-600">Consumed</p>
-                            <p className="text-xs font-bold text-amber-700 font-mono">{s.totalConsumption}</p>
+                            <p className="text-xs font-bold text-amber-700 font-mono tabular-nums">{s.totalConsumption}</p>
                           </div>
                         </div>
                       </div>
@@ -1389,22 +1438,20 @@ export default function ReportsAndDownloadsPage() {
 
         {/* 7. MODULE E: CHECKSHEET COMPLIANCE STATUS BREAKDOWN */}
         {(selectedModule === "ALL" || selectedModule === "CHECKSHEETS") && (
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-[13px] sm:text-sm flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                </span>
-                <span>Checksheets SLA Status (Main &amp; JH)</span>
-              </h3>
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-mono tabular-nums font-semibold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={CheckCircle2}
+              iconTone="bg-blue-100 text-[#0052CC]"
+              title="Checksheets SLA Status (Main & JH)"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums font-semibold text-slate-600 bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
                 <span>{data?.summary?.filledChecksheets || 0} Done</span>
-                <span className="text-slate-300">•</span>
+                <span className="text-slate-300">&bull;</span>
                 <span className="text-amber-700">{data?.summary?.pendingChecksheets || 0} Due</span>
-                <span className="text-slate-300">•</span>
+                <span className="text-slate-300">&bull;</span>
                 <span className="text-[#0052CC] font-bold">{data?.summary?.fillupPercentage || 0}% SLA</span>
               </div>
-            </div>
+            </ReportSectionHeader>
 
             {filteredChecksheets.length === 0 ? (
               <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200/80 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
