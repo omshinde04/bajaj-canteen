@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
@@ -21,21 +20,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { LoaderBlock, Spinner } from "@/components/ui/loader";
+import { Spinner } from "@/components/ui/loader";
 import {
   CheckCircle2,
   Calendar,
-  Layers,
-  ArrowRight,
-  TrendingDown,
-  TrendingUp,
   Package,
   Save,
-  RotateCcw,
-  Sparkles,
-  Info,
+  RefreshCw,
   Clock,
-  ArrowDownRight,
   FileSpreadsheet,
   Plus,
   Trash2,
@@ -43,6 +35,10 @@ import {
   Check,
   ShieldCheck,
   AlertTriangle,
+  AlertCircle,
+  X,
+  ChevronDown,
+  Radio,
 } from "lucide-react";
 
 const PRODUCTS = [
@@ -53,17 +49,21 @@ const PRODUCTS = [
   { id: "krackjack", name: "Krackjack", code: "KJ-05" },
 ];
 
+const QUICK_DELIVERY_BATCHES = [500, 1000, 2000, 4000, 5000, 9000];
+
 export default function BiscuitAuditPage() {
   const [selectedProduct, setSelectedProduct] = useState("parle-g");
   const [selectedDate, setSelectedDate] = useState("");
+  const [todayStr, setTodayStr] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
   const [user, setUser] = useState(null);
   const [currentAuditEntry, setCurrentAuditEntry] = useState(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
-  // Form states for today's entry
+  // Form states for selected day/product
   const [openingStock, setOpeningStock] = useState(0);
   const [newAddedStock, setNewAddedStock] = useState(0);
   const [deliveries, setDeliveries] = useState([]);
@@ -77,8 +77,9 @@ export default function BiscuitAuditPage() {
   const [batchNote, setBatchNote] = useState("");
 
   useEffect(() => {
-    setSelectedDate(new Date().toISOString().split("T")[0]);
-    // Fetch logged in operator details
+    const today = new Date().toISOString().split("T")[0];
+    setTodayStr(today);
+    setSelectedDate(today);
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
@@ -99,13 +100,11 @@ export default function BiscuitAuditPage() {
       if (json.success) {
         setData(json);
 
-        // Find entry for current product
         const curEntry = (json.currentDayAudit || []).find(
           (e) => e.productId === selectedProduct
         );
         setCurrentAuditEntry(curEntry || null);
 
-        // ONLY update form input fields on explicit load/reset/save, NEVER during silent background polling!
         if (!isBackground) {
           if (curEntry) {
             setOpeningStock(curEntry.openingStock !== undefined ? curEntry.openingStock : 0);
@@ -133,28 +132,31 @@ export default function BiscuitAuditPage() {
 
   useEffect(() => {
     fetchAuditData(false);
-    // Background polling every 20s updates ledger & notifications WITHOUT overwriting user's active inputs
     const interval = setInterval(() => {
       fetchAuditData(true);
     }, 20000);
     return () => clearInterval(interval);
   }, [selectedDate, selectedProduct]);
 
-  // Derived calculations
+  const auditMap = useMemo(() => {
+    const map = {};
+    (data?.currentDayAudit || []).forEach((item) => {
+      map[item.productId] = item;
+    });
+    return map;
+  }, [data]);
+
   const parsedOpening = Number(openingStock) || 0;
   const parsedAdded = Number(newAddedStock) || 0;
   const parsedShift1 = Number(shift1Consumption) || 0;
   const parsedShift2 = Number(shift2Consumption) || 0;
 
-  // Simple, intuitive math:
-  // Total Available = Opening in Pantry + All Deliveries Arrived
-  // Total Consumed = Shift 1 + Shift 2
-  // Remaining Balance = Total Available - Total Consumed
   const totalAvailable = parsedOpening + parsedAdded;
   const totalConsumption = parsedShift1 + parsedShift2;
   const closingStock = totalAvailable - totalConsumption;
 
-  // Add Delivery Batch handler
+  const currentProductObj = PRODUCTS.find((p) => p.id === selectedProduct);
+
   const handleAddBatch = (e) => {
     e?.preventDefault();
     const qty = Number(batchQuantity);
@@ -171,23 +173,17 @@ export default function BiscuitAuditPage() {
 
     const updated = [...deliveries, newBatch];
     setDeliveries(updated);
+    setNewAddedStock(updated.reduce((acc, d) => acc + (Number(d.quantity) || 0), 0));
 
-    // Sum all deliveries into newAddedStock
-    const sum = updated.reduce((acc, d) => acc + (Number(d.quantity) || 0), 0);
-    setNewAddedStock(sum);
-
-    // Reset modal
     setBatchQuantity("");
     setBatchNote("");
     setDeliveryModalOpen(false);
   };
 
-  // Remove a delivery batch
   const handleRemoveBatch = (index) => {
     const updated = deliveries.filter((_, idx) => idx !== index);
     setDeliveries(updated);
-    const sum = updated.reduce((acc, d) => acc + (Number(d.quantity) || 0), 0);
-    setNewAddedStock(sum);
+    setNewAddedStock(updated.reduce((acc, d) => acc + (Number(d.quantity) || 0), 0));
   };
 
   const handleSave = async (e) => {
@@ -224,9 +220,9 @@ export default function BiscuitAuditPage() {
           json.entry?.closingStock ?? json.audit?.closingStock ?? closingStock;
         setMessage({
           type: "success",
-          text: `Audit log for ${currentProductObj?.name || "Product"} committed! Remaining stock balance: ${savedClosing} pkts.`,
+          text: `${currentProductObj?.name || "Product"} saved. Closing balance: ${savedClosing} pkts.`,
         });
-        fetchAuditData();
+        fetchAuditData(false);
       } else {
         setMessage({ type: "error", text: json.error || "Failed to save audit record." });
       }
@@ -237,22 +233,24 @@ export default function BiscuitAuditPage() {
     }
   };
 
-  const currentProductObj = PRODUCTS.find((p) => p.id === selectedProduct);
-
   if (user && ["OPERATOR_3", "OT_SUPERVISOR"].includes(user.role?.code)) {
     return (
-      <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
-        <div className="w-12 h-12 bg-purple-50 text-purple-700 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="max-w-xl mx-auto my-10 p-6 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
+        <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Biscuit Audit Restricted</h2>
+        <h2 className="text-lg font-bold text-[#0A2540]">Biscuit Audit Restricted</h2>
         <p className="text-xs text-slate-600">
-          Biscuit inventory audit is managed jointly by <b>Operator 1 and Operator 2</b>.
-          You are currently signed in as <b>{user.name} ({user.role?.name})</b>.
+          Biscuit inventory audit is managed jointly by <b>Operator 1 and Operator 2</b>. You are currently signed in
+          as{" "}
+          <b>
+            {user.name} ({user.role?.name})
+          </b>
+          .
         </p>
         <Link href={user.role?.code === "OPERATOR_3" ? "/operator/tea-delivery" : "/operator/overtime"}>
-          <Button className="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
-            Go to Your Assigned Workspace →
+          <Button className="mt-2 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white text-xs">
+            Go to Your Assigned Workspace
           </Button>
         </Link>
       </div>
@@ -260,435 +258,448 @@ export default function BiscuitAuditPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-2 font-sans">
-      {/* Page Header */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
-              Kitchen Pantry
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-2 font-sans">
+      {/* HEADER & DATE PICKER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Package className="w-5 h-5" />
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-              Live Stock Inventory
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 mt-2 flex items-center gap-2">
-            <Package className="w-7 h-7 text-indigo-600" />
-            Biscuit Count &amp; Inventory Audit
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Track available pantry stock, log fresh supplier deliveries, and record shift draws with automatic remaining balance.
-          </p>
-        </div>
-
-        {/* Date Selector */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-            <Calendar className="w-4 h-4 text-slate-500" />
-            <input
-              type="date"
-              value={selectedDate}
-              max={new Date().toISOString().split("T")[0]}
-              onChange={(e) => {
-                const val = e.target.value;
-                const today = new Date().toISOString().split("T")[0];
-                if (val > today) return;
-                setSelectedDate(val);
-              }}
-              className="bg-transparent border-none text-sm font-medium text-slate-800 focus:outline-none"
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchAuditData}
-            disabled={loading}
-            className="border-slate-200"
-          >
-            <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            Sync
-          </Button>
-        </div>
-      </div>
-
-      {/* TWO-WAY OPERATOR 1 & OPERATOR 2 SYNC BANNER */}
-      <div className="bg-gradient-to-r from-indigo-50 via-purple-50 to-emerald-50 border border-indigo-200/80 rounded-2xl p-4 shadow-2xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-2xs">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-900">Shared Biscuit Pantry Synchronization</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Op 1 ⟷ Op 2
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Jointly managed by Operator 1 (Shift 1 &amp; VIP) &amp; Operator 2 (Checksheets). Changes made by either operator are instantly synced.
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate">
+                Biscuit Pantry Audit
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+                Opening roll-over, deliveries &amp; shift issues
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto text-xs font-medium text-slate-700 bg-white/80 border border-slate-200/80 px-3 py-1.5 rounded-xl">
-            <span className="text-slate-400">Logged in as:</span>
-            <span className="font-bold text-indigo-700">
-              {user?.name || "Operator"} ({user?.role?.name || "Canteen Operator"})
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => fetchAuditData(false)}
+            disabled={loading}
+            aria-label="Sync pantry stock"
+            className="md:hidden h-9 w-9 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+          </button>
         </div>
 
-        {/* RECENT NOTIFICATIONS / AUDIT TRAIL */}
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <div className="flex-1 md:flex-none flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl px-3 h-10 shadow-2xs">
+            <Calendar className="w-4 h-4 text-[#0052CC] shrink-0" />
+            <input
+              type="date"
+              value={selectedDate}
+              max={todayStr || undefined}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (todayStr && val > todayStr) return;
+                setSelectedDate(val);
+              }}
+              className="flex-1 bg-transparent text-xs sm:text-sm font-mono font-semibold text-slate-900 focus:outline-none tabular-nums"
+            />
+            {todayStr && selectedDate !== todayStr && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(todayStr)}
+                className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
+              >
+                Today
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => fetchAuditData(false)}
+            disabled={loading}
+            title="Sync Audit Data"
+            className="hidden md:flex h-10 px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 items-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <span>Sync</span>
+          </button>
+        </div>
+      </div>
+
+      {/* COMPACT LIVE PANTRY SYNC BAR */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+              <Radio className="w-3.5 h-3.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-900 truncate">Shared Pantry Sync</span>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Op 1 &harr; Op 2
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 truncate">
+                Signed in: <b className="text-slate-700">{user?.name || "Operator"}</b>
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setRulesOpen((v) => !v)}
+            className="sm:hidden inline-flex items-center gap-1 text-[11px] font-bold text-[#0052CC] bg-blue-50 px-2.5 py-1 rounded-lg shrink-0 cursor-pointer"
+          >
+            <span>Rules</span>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${rulesOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+
         {data?.recentActivity && data.recentActivity.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-indigo-100/80 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Latest Sync Activity:</span>
-            {data.recentActivity.slice(0, 2).map((act, idx) => (
-              <span key={idx} className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 text-[11px] shadow-2xs">
-                <b>{act.sender}:</b> {act.message.slice(0, 65)}...
-              </span>
-            ))}
+          <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 px-2.5 py-1 rounded-xl truncate max-w-full sm:max-w-sm">
+            <span className="font-bold text-[#0A2540]">{data.recentActivity[0].sender}: </span>
+            <span>{data.recentActivity[0].message}</span>
           </div>
         )}
       </div>
 
-      {/* Product Selection Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0 pb-1">
+      {/* MOBILE COLLAPSIBLE RULES DRAWER */}
+      {rulesOpen && (
+        <div className="sm:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2 text-xs text-slate-600">
+          <p className="font-bold text-[#0A2540]">Floor Inventory Roll-Over Rule</p>
+          <p className="text-[11px] leading-relaxed">
+            Closing Balance = Opening Stock + Fresh Deliveries &minus; (Shift 1 + Shift 2 Issued). Remaining packets
+            carry forward automatically as tomorrow&apos;s opening count.
+          </p>
+        </div>
+      )}
+
+      {/* PRODUCT SWITCHER PILLS WITH CLOSING COUNT */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         {PRODUCTS.map((prod) => {
           const isSelected = selectedProduct === prod.id;
+          const entry = auditMap[prod.id];
+          const qty = entry?.closingStock;
           return (
             <button
               key={prod.id}
+              type="button"
               onClick={() => {
                 setSelectedProduct(prod.id);
                 setMessage(null);
               }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-95 ${
                 isSelected
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  ? "bg-[#0A2540] text-white shadow-xs"
+                  : "bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <Package className={`w-4 h-4 ${isSelected ? "text-white" : "text-slate-400"}`} />
               <span>{prod.name}</span>
               <span
-                className={`text-xs px-2 py-0.5 rounded-full ${
+                className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
                   isSelected
-                    ? "bg-indigo-700 text-indigo-100"
-                    : "bg-slate-100 text-slate-600"
+                    ? "bg-white/15 text-white"
+                    : qty !== undefined
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-500"
                 }`}
               >
-                {prod.code}
+                {qty !== undefined ? qty : prod.code}
               </span>
             </button>
           );
         })}
       </div>
 
+      {/* FEEDBACK BANNER */}
       {message && (
         <div
-          className={`p-4 rounded-xl border flex items-center justify-between ${
+          className={`p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs shadow-xs ${
             message.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
           }`}
         >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span className="text-sm font-medium">{message.text}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            {message.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span className="font-semibold">{message.text}</span>
           </div>
           <button
+            type="button"
             onClick={() => setMessage(null)}
-            className="text-xs hover:underline font-semibold"
+            className="font-bold px-1.5 cursor-pointer shrink-0"
           >
-            Dismiss
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Main Grid: Today's Stock Entry */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Entry Form Card */}
-        <Card className="lg:col-span-2 bg-white border-slate-200 shadow-xs">
-          <CardHeader className="border-b border-slate-100 pb-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-indigo-600" />
-                  Daily Stock Entry: {currentProductObj?.name}
+      {/* MAIN GRID: ENTRY FORM + DESKTOP SIDEBAR */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+        <Card className="lg:col-span-2 bg-white border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+          <CardHeader className="border-b border-slate-100 pb-3.5 px-4 sm:px-6 pt-4 sm:pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className="text-base sm:text-lg font-extrabold text-[#0A2540] flex items-center gap-2">
+                  <span>{currentProductObj?.name}</span>
+                  <span className="text-[11px] font-mono font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md">
+                    {currentProductObj?.code}
+                  </span>
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Update starting stock, log incoming deliveries, and deduct shift consumption.
+                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                  {currentAuditEntry?.loggedBy
+                    ? `Last updated by ${currentAuditEntry.loggedBy}`
+                    : "Enter opening stock, deliveries & shift consumption"}
                 </p>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                {currentAuditEntry?.loggedBy && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
-                    <span className="text-slate-400">Last updated by:</span>
-                    <span className="font-bold text-indigo-700">{currentAuditEntry.loggedBy}</span>
-                  </div>
-                )}
-                <Badge variant="outline" className="border-indigo-200 text-indigo-700 bg-indigo-50">
-                  Date: {selectedDate}
-                </Badge>
-              </div>
+              <span className="text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl tabular-nums shrink-0">
+                {selectedDate}
+              </span>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
-            <form onSubmit={handleSave} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. Starting Stock in Pantry (Freely Editable) */}
-                <div className="space-y-1.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                      1. Starting Pantry Stock (Previous Day Closing)
+
+          <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+            {/* LIVE 3-PILL BALANCE EQUATION STRIP */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-[#0A2540] text-white rounded-2xl p-3 sm:p-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Available
+                </p>
+                <p className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-white mt-0.5">
+                  {totalAvailable}
+                </p>
+                <p className="text-[10px] text-slate-400 font-mono tabular-nums truncate">
+                  {parsedOpening} + {parsedAdded}
+                </p>
+              </div>
+
+              <div className="border-l border-white/15 pl-2.5 sm:pl-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Consumed
+                </p>
+                <p className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-amber-300 mt-0.5">
+                  {totalConsumption}
+                </p>
+                <p className="text-[10px] text-slate-400 font-mono tabular-nums truncate">
+                  S1:{parsedShift1} S2:{parsedShift2}
+                </p>
+              </div>
+
+              <div className="border-l border-white/15 pl-2.5 sm:pl-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Closing Bal
+                </p>
+                <p
+                  className={`text-lg sm:text-2xl font-extrabold font-mono tabular-nums mt-0.5 ${
+                    closingStock < 0 ? "text-rose-400" : "text-emerald-400"
+                  }`}
+                >
+                  {closingStock}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">pkts in pantry</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 1. OPENING STOCK */}
+                <div className="bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
+                      <span>1. Opening Stock</span>
                     </label>
                     {currentAuditEntry?.hasPrevious ? (
-                      <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-mono font-bold flex items-center gap-1">
-                        <Check className="w-3 h-3 text-emerald-600" />
-                        From {currentAuditEntry.previousDate}: {currentAuditEntry.previousClosingStock} pkts
+                      <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-mono font-bold inline-flex items-center gap-1 shrink-0">
+                        <Check className="w-2.5 h-2.5" />
+                        Prev: {currentAuditEntry.previousClosingStock}
                       </span>
                     ) : (
-                      <span className="text-[10px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-medium">
-                        Initial Starting Count
+                      <span className="text-[10px] bg-white text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full font-semibold">
+                        Initial
                       </span>
                     )}
                   </div>
+
                   <Input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     value={openingStock}
                     onChange={(e) => setOpeningStock(e.target.value)}
-                    className="bg-white font-bold text-slate-900 text-xl border-slate-300"
+                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-slate-900 text-lg border-slate-200 tabular-nums"
                   />
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
-                    <span>
-                      {currentAuditEntry?.hasPrevious ? (
-                        <>
-                          Carried forward from <b>{currentAuditEntry.previousDate}</b> closing balance ({currentAuditEntry.previousClosingStock} pkts).
-                          {Number(openingStock) !== Number(currentAuditEntry.previousClosingStock) && (
-                            <span className="text-amber-700 font-semibold ml-1">
-                              (Adjusted by {Number(openingStock) - Number(currentAuditEntry.previousClosingStock) > 0 ? "+" : ""}{Number(openingStock) - Number(currentAuditEntry.previousClosingStock)} pkts)
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        "Physical count in kitchen pantry or stock allocated for today."
-                      )}
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span className="truncate">
+                      {currentAuditEntry?.hasPrevious
+                        ? `Carried from ${currentAuditEntry.previousDate}`
+                        : "Physical count in pantry"}
                     </span>
-                    {currentAuditEntry?.hasPrevious && Number(openingStock) !== Number(currentAuditEntry.previousClosingStock) && (
-                      <button
-                        type="button"
-                        onClick={() => setOpeningStock(currentAuditEntry.previousClosingStock)}
-                        className="text-[10px] text-indigo-600 hover:underline font-semibold cursor-pointer shrink-0 ml-2"
-                      >
-                        Reset to Previous ({currentAuditEntry.previousClosingStock})
-                      </button>
-                    )}
+                    {currentAuditEntry?.hasPrevious &&
+                      Number(openingStock) !== Number(currentAuditEntry.previousClosingStock) && (
+                        <button
+                          type="button"
+                          onClick={() => setOpeningStock(currentAuditEntry.previousClosingStock)}
+                          className="text-[10px] text-[#0052CC] hover:underline font-bold cursor-pointer shrink-0 ml-2"
+                        >
+                          Reset ({currentAuditEntry.previousClosingStock})
+                        </button>
+                      )}
                   </div>
                 </div>
 
-                {/* 2. New Added Stock (+ Deliveries Accumulator) */}
-                <div className="space-y-1.5 bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-indigo-950 flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-indigo-600" />
-                      2. Fresh Deliveries Received Today
+                {/* 2. FRESH DELIVERIES */}
+                <div className="bg-blue-50/35 p-3.5 rounded-2xl border border-blue-200/70 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-[#0052CC]" />
+                      <span>2. Fresh Deliveries</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setDeliveryModalOpen(true)}
-                      className="text-[10px] font-semibold text-indigo-700 bg-white hover:bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200 transition cursor-pointer flex items-center gap-1"
+                      className="text-[11px] font-bold text-[#0052CC] bg-white hover:bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition cursor-pointer inline-flex items-center gap-1 active:scale-95 shrink-0"
                     >
-                      <Plus className="w-3 h-3 text-indigo-600" /> + Add Delivery
+                      <Plus className="w-3 h-3" />
+                      <span>Add Batch</span>
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min="0"
-                      value={newAddedStock}
-                      onChange={(e) => setNewAddedStock(e.target.value)}
-                      placeholder="e.g. 4000"
-                      className="bg-white font-bold text-indigo-900 text-xl border-indigo-200 focus:border-indigo-500"
-                    />
-                  </div>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    value={newAddedStock}
+                    onChange={(e) => setNewAddedStock(e.target.value)}
+                    placeholder="e.g. 4000"
+                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-[#0052CC] text-lg border-blue-200 focus:border-[#0052CC] tabular-nums"
+                  />
 
-                  {/* List of Today's Delivery Batches */}
                   {deliveries.length > 0 ? (
-                    <div className="mt-2 space-y-1 bg-white p-2 rounded-lg border border-indigo-100 text-xs">
-                      <div className="text-[10px] font-semibold text-indigo-900">
-                        Recorded Today ({deliveries.length} batch{deliveries.length > 1 ? "es" : ""}):
+                    <div className="space-y-1 bg-white p-2 rounded-xl border border-blue-100 text-xs">
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        {deliveries.length} Batch{deliveries.length > 1 ? "es" : ""} Logged
                       </div>
                       {deliveries.map((b, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between py-0.5 text-[11px] text-slate-700"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                            <span className="font-semibold text-indigo-900">+{b.quantity} pkts</span>
-                            <span className="text-slate-400">({b.time || "Logged"})</span>
-                            {b.note && <span className="text-slate-500 italic">• {b.note}</span>}
+                        <div key={idx} className="flex items-center justify-between py-0.5 text-[11px] text-slate-700">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] shrink-0" />
+                            <span className="font-mono font-bold text-[#0A2540] tabular-nums">+{b.quantity}</span>
+                            <span className="text-slate-400 truncate">
+                              {b.time || "Logged"}
+                              {b.note ? ` • ${b.note}` : ""}
+                            </span>
                           </span>
                           <button
                             type="button"
                             onClick={() => handleRemoveBatch(idx)}
-                            className="text-slate-400 hover:text-rose-600 transition p-0.5"
-                            title="Remove delivery batch"
+                            aria-label="Remove delivery batch"
+                            className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer shrink-0"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-slate-500">
-                      Total new stock received into kitchen pantry today.
-                    </p>
+                    <p className="text-[11px] text-slate-500">Tap Add Batch to log multiple truck arrivals.</p>
                   )}
                 </div>
 
-                {/* 3. 1st Shift Consumed */}
-                <div className="space-y-1.5 bg-amber-50/50 p-4 rounded-xl border border-amber-100">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-amber-900">
-                      3. 1st Shift Consumed
-                    </label>
-                    <span className="text-[10px] font-semibold text-amber-700 bg-white px-2 py-0.5 rounded border border-amber-200">
+                {/* 3. SHIFT 1 CONSUMED */}
+                <div className="bg-amber-50/40 p-3.5 rounded-2xl border border-amber-200/70 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#0A2540]">3. Shift 1 Issued</label>
+                    <span className="text-[10px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">
                       Morning
                     </span>
                   </div>
                   <Input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     value={shift1Consumption}
                     onChange={(e) => setShift1Consumption(e.target.value)}
-                    placeholder="e.g. 200 or 250"
-                    className="bg-white font-bold text-amber-900 text-xl border-amber-200 focus:border-amber-500"
+                    placeholder="e.g. 200"
+                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-amber-950 text-lg border-amber-200 tabular-nums"
                   />
-                  <p className="text-[11px] text-slate-500">
-                    Packets issued for Shift 1 breakfast &amp; tea.
-                  </p>
+                  <p className="text-[11px] text-slate-500">Packets issued for Shift 1 tea service.</p>
                 </div>
 
-                {/* 4. 2nd Shift Consumed */}
-                <div className="space-y-1.5 bg-amber-50/50 p-4 rounded-xl border border-amber-100">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-amber-900">
-                      4. 2nd Shift Consumed
-                    </label>
-                    <span className="text-[10px] font-semibold text-amber-700 bg-white px-2 py-0.5 rounded border border-amber-200">
+                {/* 4. SHIFT 2 CONSUMED */}
+                <div className="bg-amber-50/40 p-3.5 rounded-2xl border border-amber-200/70 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#0A2540]">4. Shift 2 Issued</label>
+                    <span className="text-[10px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">
                       Evening
                     </span>
                   </div>
                   <Input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     value={shift2Consumption}
                     onChange={(e) => setShift2Consumption(e.target.value)}
-                    placeholder="e.g. 200 or 250"
-                    className="bg-white font-bold text-amber-900 text-xl border-amber-200 focus:border-amber-500"
+                    placeholder="e.g. 250"
+                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-amber-950 text-lg border-amber-200 tabular-nums"
                   />
-                  <p className="text-[11px] text-slate-500">
-                    Packets issued for Shift 2 tea &amp; snacks service.
-                  </p>
+                  <p className="text-[11px] text-slate-500">Packets issued for Shift 2 snacks &amp; tea.</p>
                 </div>
               </div>
 
-              {/* Intuitive 3-Column Math Summary Banner */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-900 text-white">
-                <div>
-                  <div className="text-xs text-slate-400 font-medium">Total Available Stock</div>
-                  <div className="text-2xl font-bold text-indigo-300 mt-1 font-mono">
-                    {totalAvailable}{" "}
-                    <span className="text-xs font-normal text-slate-300">pkts</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    ({parsedOpening} starting + {parsedAdded} added)
-                  </div>
-                </div>
-
-                <div className="border-t md:border-t-0 md:border-l border-slate-700 pt-3 md:pt-0 md:pl-4">
-                  <div className="text-xs text-slate-400 font-medium">Total Consumed Today</div>
-                  <div className="text-2xl font-bold text-amber-400 mt-1 font-mono">
-                    {totalConsumption}{" "}
-                    <span className="text-xs font-normal text-slate-300">pkts</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    (Shift 1: {parsedShift1} + Shift 2: {parsedShift2})
-                  </div>
-                </div>
-
-                <div className="border-t md:border-t-0 md:border-l border-slate-700 pt-3 md:pt-0 md:pl-4">
-                  <div className="text-xs text-slate-400 font-medium flex items-center justify-between">
-                    <span>Remaining Balance</span>
-                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-mono">
-                      In Pantry
-                    </span>
-                  </div>
-                  <div
-                    className={`text-2xl font-bold mt-1 font-mono ${
-                      closingStock < 0 ? "text-rose-400" : "text-emerald-400"
-                    }`}
-                  >
-                    {closingStock}{" "}
-                    <span className="text-xs font-normal text-slate-300">pkts remaining</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    ({totalAvailable} available - {totalConsumption} used)
-                  </div>
-                </div>
-              </div>
-
-              {/* Notes Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Audit Remarks / Batch Notes (Optional)</label>
+              {/* REMARKS */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Audit Remarks / Carton Lot (Optional)
+                </label>
                 <Input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Parle-G 100g standard packets carton lot #481"
-                  className="bg-white text-sm border-slate-200"
+                  placeholder="e.g. Parle-G carton lot #481"
+                  className="h-10 rounded-xl bg-white text-xs sm:text-sm border-slate-200"
                 />
               </div>
 
               {closingStock < 0 && (
-                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl text-xs flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold">Negative Balance Warning ({closingStock} pkts):</span>{" "}
-                    Total consumption ({totalConsumption}) exceeds available stock ({totalAvailable}). Please check if starting stock or fresh deliveries need adjustment.
+                    <span className="font-bold">Negative Balance ({closingStock} pkts):</span> Issued total (
+                    {totalConsumption}) exceeds available stock ({totalAvailable}). Verify opening stock or deliveries.
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center gap-2.5 pt-1">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => fetchAuditData(false)}
-                  className="border-slate-200 cursor-pointer"
+                  className="h-11 px-4 rounded-xl border-slate-200 text-xs font-semibold"
                 >
-                  Reset Form
+                  Reset
                 </Button>
                 <Button
                   type="submit"
                   disabled={saving}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold shadow-xs"
                 >
                   {saving ? (
                     <>
                       <Spinner className="mr-2" />
-                      Saving...
+                      <span>Saving...</span>
                     </>
                   ) : (
                     <>
-                      <Save className="w-4 h-4 mr-1.5" />
-                      Save &amp; Commit Daily Audit
+                      <Save className="w-4 h-4 shrink-0" />
+                      <span>Save Daily Audit</span>
                     </>
                   )}
                 </Button>
@@ -697,90 +708,78 @@ export default function BiscuitAuditPage() {
           </CardContent>
         </Card>
 
-        {/* Right Sidebar: Rules & All 5 Products Today */}
-        <div className="space-y-6">
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-3 border-b border-slate-100">
-              <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
-                Floor Audit Rules
+        {/* RIGHT COLUMN: RULES (DESKTOP) & ALL 5 PRODUCTS SUMMARY */}
+        <div className="space-y-4">
+          <Card className="hidden sm:block bg-white border-slate-200/90 rounded-2xl shadow-xs">
+            <CardHeader className="pb-2.5 border-b border-slate-100">
+              <CardTitle className="text-sm font-bold text-[#0A2540] flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-[#0052CC]" />
+                <span>Floor Inventory Rules</span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-4 space-y-3 text-xs text-slate-600">
-              <div className="bg-indigo-50/70 p-3 rounded-lg border border-indigo-100 space-y-1">
-                <span className="font-semibold text-indigo-950 block">Simple Floor Inventory Rule:</span>
-                <p className="text-indigo-800 text-[11px] leading-relaxed">
-                  Start with available stock, add any shipments received, and subtract shift draws. The remaining balance rolls forward.
+            <CardContent className="pt-3.5 space-y-2.5 text-xs text-slate-600">
+              <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-100 space-y-1">
+                <span className="font-bold text-[#0A2540] block">Automatic Roll-Over</span>
+                <p className="text-slate-600 text-[11px] leading-relaxed">
+                  Closing Balance = Opening + Deliveries &minus; Shift Issues. Remaining packets carry forward to next day.
                 </p>
               </div>
-
-              <div className="space-y-2">
-                <div className="flex items-start gap-2">
-                  <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 font-bold text-[10px] shrink-0 mt-0.5">
-                    1
-                  </div>
-                  <div>
-                    <span className="font-semibold text-slate-800">Multiple Deliveries Supported:</span>
-                    <p className="text-slate-500 mt-0.5">
-                      If 4,000 arrives in the morning and 9,000 in the afternoon, add both batches to get the true 13,000 total.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 font-bold text-[10px] shrink-0 mt-0.5">
-                    2
-                  </div>
-                  <div>
-                    <span className="font-semibold text-slate-800">Flexible Shift Draws:</span>
-                    <p className="text-slate-500 mt-0.5">
-                      Shift consumption changes every day (sometimes 200, sometimes 250). Enter what is actually distributed.
-                    </p>
-                  </div>
-                </div>
+              <div className="flex items-start gap-2 text-[11px]">
+                <span className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-700 shrink-0">
+                  1
+                </span>
+                <p className="text-slate-500">Use <b>Add Batch</b> to stack morning &amp; afternoon deliveries.</p>
+              </div>
+              <div className="flex items-start gap-2 text-[11px]">
+                <span className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-700 shrink-0">
+                  2
+                </span>
+                <p className="text-slate-500">Enter actual packets issued in Shift 1 and Shift 2.</p>
               </div>
             </CardContent>
           </Card>
 
-          {/* Quick Product Status Summary */}
-          <Card className="bg-white border-slate-200 shadow-xs">
-            <CardHeader className="pb-3 border-b border-slate-100">
-              <CardTitle className="text-sm font-semibold text-slate-900 flex items-center justify-between">
-                <span>All 5 Products Today</span>
-                <span className="text-xs font-normal text-slate-500">{selectedDate}</span>
+          {/* ALL 5 PRODUCTS GROUPED LIST */}
+          <Card className="bg-white border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+            <CardHeader className="pb-2.5 border-b border-slate-100 px-4 pt-3.5">
+              <CardTitle className="text-sm font-bold text-[#0A2540] flex items-center justify-between">
+                <span>All 5 Products</span>
+                <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">{selectedDate}</span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-3 divide-y divide-slate-100">
+            <CardContent className="p-0 divide-y divide-slate-100">
               {(data?.currentDayAudit || []).map((entry) => {
                 const isCurrent = entry.productId === selectedProduct;
                 return (
-                  <div
+                  <button
                     key={entry.productId}
-                    onClick={() => setSelectedProduct(entry.productId)}
-                    className={`py-2 px-1.5 rounded-lg flex items-center justify-between cursor-pointer transition-colors ${
-                      isCurrent ? "bg-indigo-50 font-medium" : "hover:bg-slate-50"
+                    type="button"
+                    onClick={() => {
+                      setSelectedProduct(entry.productId);
+                      setMessage(null);
+                    }}
+                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition cursor-pointer ${
+                      isCurrent ? "bg-blue-50/60" : "hover:bg-slate-50"
                     }`}
                   >
-                    <div>
-                      <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                        {entry.productName}
-                        {isCurrent && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
-                        )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
+                        {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] shrink-0" />}
+                        <span className="truncate">{entry.productName}</span>
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Open: {entry.openingStock} | Added: {entry.newAddedStock}
+                      <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                        Open: {entry.openingStock} &bull; +{entry.newAddedStock}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-xs font-bold text-slate-900 font-mono">
-                        {entry.closingStock} <span className="text-[10px] font-normal text-slate-500">pkts</span>
+                    <div className="text-right shrink-0">
+                      <div className="text-xs font-extrabold text-emerald-700 font-mono tabular-nums">
+                        {entry.closingStock} pkts
                       </div>
-                      <div className="text-[10px] text-amber-600 font-mono">
+                      <div className="text-[10px] text-amber-700 font-mono tabular-nums">
                         Used: {entry.totalConsumption}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </CardContent>
@@ -788,32 +787,31 @@ export default function BiscuitAuditPage() {
         </div>
       </div>
 
-      {/* Historical Ledger Table */}
-      <Card className="bg-white border-slate-200 shadow-xs">
-        <CardHeader className="border-b border-slate-100 pb-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* HISTORICAL LEDGER */}
+      <Card className="bg-white border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-slate-100 px-4 sm:px-6 py-3.5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
-                Ledger Audit Trail: {currentProductObj?.name}
+              <CardTitle className="text-sm sm:text-base font-bold text-[#0A2540] flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-[#0052CC]" />
+                <span>Ledger History: {currentProductObj?.name}</span>
               </CardTitle>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Daily record of starting stock, additions, shift draws, and remaining balance.
-              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Daily opening, additions, shift issues &amp; roll-over</p>
             </div>
           </div>
         </CardHeader>
+
         <CardContent className="p-0">
-          {/* Mobile Native Cards (< lg) */}
+          {/* Mobile Grouped List */}
           <div className="lg:hidden divide-y divide-slate-100">
             {loading ? (
               <div className="py-8 text-center">
                 <Spinner className="mx-auto" />
-                <div className="text-xs text-slate-500 mt-2">Loading audit ledger...</div>
+                <div className="text-xs text-slate-500 mt-2">Loading ledger...</div>
               </div>
             ) : !data?.recentLedger || data.recentLedger.length === 0 ? (
-              <div className="py-8 px-4 text-center text-xs text-slate-500">
-                No ledger history found for {currentProductObj?.name}.
+              <div className="py-6 px-4 text-center text-xs text-slate-500">
+                No ledger history recorded for {currentProductObj?.name}.
               </div>
             ) : (
               data.recentLedger.map((row) => (
@@ -821,26 +819,41 @@ export default function BiscuitAuditPage() {
                   key={row._id || row.date}
                   className={`p-3.5 space-y-2 ${row.date === selectedDate ? "bg-blue-50/40" : ""}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0A2540] font-mono tabular-nums flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       {row.date}
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px] font-bold">
-                      {row.closingStock} pkts closing
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[11px] font-bold tabular-nums">
+                      {row.closingStock} pkts
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-[11px] text-slate-600 font-mono tabular-nums">
-                    <div>Open: <strong className="text-slate-900">{row.openingStock}</strong></div>
-                    <div>Added: <strong className="text-[#0052CC]">+{row.newAddedStock || 0}</strong></div>
-                    <div>Used: <strong className="text-amber-700">{row.totalConsumption}</strong></div>
+                  <div className="grid grid-cols-4 gap-1.5 text-center font-mono tabular-nums">
+                    <div className="bg-slate-50 rounded-xl py-1 px-1">
+                      <p className="text-[9px] font-sans uppercase text-slate-400 font-semibold">Open</p>
+                      <p className="text-xs font-bold text-slate-800">{row.openingStock}</p>
+                    </div>
+                    <div className="bg-blue-50/70 rounded-xl py-1 px-1">
+                      <p className="text-[9px] font-sans uppercase text-[#0052CC] font-semibold">Added</p>
+                      <p className="text-xs font-bold text-[#0052CC]">+{row.newAddedStock || 0}</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl py-1 px-1">
+                      <p className="text-[9px] font-sans uppercase text-slate-400 font-semibold">S1/S2</p>
+                      <p className="text-xs font-bold text-slate-700">
+                        {row.shift1Consumption}/{row.shift2Consumption}
+                      </p>
+                    </div>
+                    <div className="bg-amber-50/70 rounded-xl py-1 px-1">
+                      <p className="text-[9px] font-sans uppercase text-amber-700 font-semibold">Used</p>
+                      <p className="text-xs font-bold text-amber-800">{row.totalConsumption}</p>
+                    </div>
                   </div>
                 </div>
               ))
             )}
           </div>
 
-          {/* Desktop Table (>= lg) */}
+          {/* Desktop Table */}
           <div className="hidden lg:block overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50">
@@ -874,29 +887,28 @@ export default function BiscuitAuditPage() {
                     return (
                       <TableRow
                         key={row._id || row.date}
-                        className={isCurrentSelected ? "bg-indigo-50/40 font-medium" : "hover:bg-slate-50/70"}
+                        className={isCurrentSelected ? "bg-blue-50/40 font-medium" : "hover:bg-slate-50/70"}
                       >
-                        <TableCell className="font-semibold text-slate-800">
+                        <TableCell className="font-semibold text-slate-800 font-mono tabular-nums">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-slate-400" />
                             {row.date}
                           </div>
                         </TableCell>
-                        <TableCell className="font-semibold text-slate-900 font-mono">
+                        <TableCell className="font-semibold text-slate-900 font-mono tabular-nums">
                           {row.openingStock}
                         </TableCell>
-                        <TableCell className="text-indigo-600 font-medium font-mono">
+                        <TableCell className="text-[#0052CC] font-semibold font-mono tabular-nums">
                           {row.newAddedStock > 0 ? `+${row.newAddedStock}` : "0"}
                         </TableCell>
-                        <TableCell className="text-slate-700 font-mono">{row.shift1Consumption}</TableCell>
-                        <TableCell className="text-slate-700 font-mono">{row.shift2Consumption}</TableCell>
-                        <TableCell className="font-semibold text-amber-700 font-mono">
+                        <TableCell className="text-slate-700 font-mono tabular-nums">{row.shift1Consumption}</TableCell>
+                        <TableCell className="text-slate-700 font-mono tabular-nums">{row.shift2Consumption}</TableCell>
+                        <TableCell className="font-semibold text-amber-700 font-mono tabular-nums">
                           {row.totalConsumption}
                         </TableCell>
                         <TableCell className="font-bold text-slate-900 text-right">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold tabular-nums">
                             <span>{row.closingStock} pkts</span>
-                            <span className="text-[10px] text-emerald-600 font-medium">→ roll</span>
                           </span>
                         </TableCell>
                       </TableRow>
@@ -909,40 +921,39 @@ export default function BiscuitAuditPage() {
         </CardContent>
       </Card>
 
-      {/* Add Delivery Batch Dialog Modal */}
+      {/* ADD DELIVERY BATCH MODAL */}
       <Dialog open={deliveryModalOpen} onOpenChange={setDeliveryModalOpen}>
-        <DialogContent className="max-w-md bg-white">
+        <DialogContent className="max-w-md bg-white rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Truck className="w-5 h-5 text-indigo-600" />
-              Add Delivery Batch ({currentProductObj?.name})
+            <DialogTitle className="text-base font-bold text-[#0A2540] flex items-center gap-2">
+              <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+                <Truck className="w-4 h-4" />
+              </span>
+              <span>Add Delivery Batch ({currentProductObj?.name})</span>
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleAddBatch} className="space-y-4 pt-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Packets Received in This Batch
-              </label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Packets Received in Batch</label>
               <Input
                 type="number"
+                inputMode="numeric"
                 min="1"
-                placeholder="e.g. 4000 or 9000"
+                placeholder="e.g. 4000"
                 value={batchQuantity}
                 onChange={(e) => setBatchQuantity(e.target.value)}
                 autoFocus
-                className="text-lg font-bold text-indigo-900"
+                className="h-11 rounded-xl text-lg font-mono font-extrabold text-[#0A2540] tabular-nums"
               />
 
-              {/* Quick Click Add Buttons */}
-              <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-[11px] text-slate-400">Quick:</span>
-                {[500, 1000, 2000, 4000, 5000, 9000].map((num) => (
+              <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                {QUICK_DELIVERY_BATCHES.map((num) => (
                   <button
                     key={num}
                     type="button"
                     onClick={() => setBatchQuantity(String(num))}
-                    className="px-2 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-[10px] font-mono font-medium text-slate-700 border border-slate-200 transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-[#0052CC] text-[11px] font-mono font-bold text-slate-700 border border-slate-200 transition cursor-pointer tabular-nums"
                   >
                     +{num}
                   </button>
@@ -951,15 +962,15 @@ export default function BiscuitAuditPage() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1">
-                Delivery Note / Challan / Truck (Optional)
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
+                Challan / Truck Note (Optional)
               </label>
               <Input
                 type="text"
-                placeholder="e.g. Supplier Challan #104 / Truck 2"
+                placeholder="e.g. Challan #104 / Morning Truck"
                 value={batchNote}
                 onChange={(e) => setBatchNote(e.target.value)}
-                className="text-sm"
+                className="h-10 rounded-xl text-xs sm:text-sm"
               />
             </div>
 
@@ -968,17 +979,17 @@ export default function BiscuitAuditPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setDeliveryModalOpen(false)}
-                className="border-slate-200 cursor-pointer"
+                className="rounded-xl border-slate-200 cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={!batchQuantity || Number(batchQuantity) <= 0}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold cursor-pointer"
               >
-                <Plus className="w-4 h-4 mr-1" />
-                Add to Today&apos;s Stock
+                <Plus className="w-4 h-4" />
+                <span>Add to Stock</span>
               </Button>
             </DialogFooter>
           </form>
