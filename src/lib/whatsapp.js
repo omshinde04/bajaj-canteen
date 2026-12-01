@@ -397,6 +397,10 @@ export async function sendWhatsAppReportMessage({
 
   const effectiveSummary = auditData?.summary || summary;
   const defectRecords = auditData?.defectRecords || [];
+  const biscuitRows =
+    auditData?.stockProductSummary?.length > 0
+      ? auditData.stockProductSummary
+      : auditData?.stockAuditLogs || [];
 
   const fullReportLines = [
     `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
@@ -411,9 +415,20 @@ export async function sendWhatsAppReportMessage({
     `• ☕ *Net Tea Consumed:* ${effectiveSummary.totalConsumedLiters || 0} Liters`,
     `• ⚠️ *Tea Wastage:* ${effectiveSummary.totalWasteLiters || 0} Liters (${effectiveSummary.teaWastageRate || 0}%)`,
     `• 🍽️ *Meal Service Plates:* ${effectiveSummary.totalConsumedPlates || 0} Consumed (Balance: ${effectiveSummary.totalBalancePlates || 0})`,
+    `• 🍪 *Biscuit Pantry:* ${effectiveSummary.totalStockConsumed || 0} Pkts Used (Open: ${effectiveSummary.totalStockOpening || 0} | Added: +${effectiveSummary.totalStockAdded || 0} | Close: ${effectiveSummary.totalStockClosing || 0})`,
     `• ⏱️ *Factory Overtime:* ${effectiveSummary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
     ``,
   ];
+
+  if (biscuitRows.length > 0) {
+    fullReportLines.push(`🍪 *BISCUIT STOCK BREAKDOWN (PACKETS):*`);
+    biscuitRows.forEach((b) => {
+      fullReportLines.push(
+        `• *${b.productName || b.productId}:* Used ${b.totalConsumption || 0} pkts (Open: ${b.openingStock || 0}, +${b.newAddedStock || 0}) → Close: ${b.closingStock || 0} pkts`
+      );
+    });
+    fullReportLines.push(``);
+  }
 
   if (defectRecords.length > 0) {
     fullReportLines.push(`🚨 *QUALITY DEFECT REGISTER (${effectiveSummary.totalDefectsCount || defectRecords.length} Issues):*`);

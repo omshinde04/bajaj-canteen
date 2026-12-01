@@ -220,6 +220,9 @@ export async function sendOperationsReportEmail({
   const teaLogs = reportData?.teaLogs || [];
   const counterLogs = reportData?.counterLogs || [];
   const overtimeLogs = reportData?.overtimeLogs || [];
+  const stockProductSummary = reportData?.stockProductSummary || [];
+  const stockAuditLogs = reportData?.stockAuditLogs || [];
+  const biscuitRows = stockProductSummary.length > 0 ? stockProductSummary : stockAuditLogs;
 
   const titleBadge = isMonthly ? "Monthly Consolidated Operations Audit" : "Daily EOD Operations Audit";
   const subject = `[Bajaj Auto Plant II] ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit — ${periodLabel}`;
@@ -244,6 +247,10 @@ export async function sendOperationsReportEmail({
   const twoHrOt = Number(summary.totalTwoHourOT || 0);
   const threeHrOt = Number(summary.totalThreeHourOT || 0);
   const totalOt = Number(summary.totalOvertimeCount || 0);
+  const stockOpening = Number(summary.totalStockOpening || 0);
+  const stockAdded = Number(summary.totalStockAdded || 0);
+  const stockConsumed = Number(summary.totalStockConsumed || 0);
+  const stockClosing = Number(summary.totalStockClosing || 0);
 
   const hasDefects = totalDefects > 0;
   const statusBg = hasDefects ? "#FEE2E2" : "#DCFCE7";
@@ -323,6 +330,32 @@ export async function sendOperationsReportEmail({
         </tr>
       </table>`;
 
+  const biscuitTableHtml =
+    biscuitRows.length > 0
+      ? `
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border:1px solid #DDD6FE;border-radius:10px;overflow:hidden;margin-bottom:20px;font-size:12px;">
+        <tr style="background-color:#4C1D95;color:#FFFFFF;">
+          <th align="left" style="padding:9px 14px;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;">Biscuit Pantry Breakdown</th>
+          <th align="right" style="padding:9px 10px;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;">Open</th>
+          <th align="right" style="padding:9px 10px;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;">Added</th>
+          <th align="right" style="padding:9px 10px;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;">Used</th>
+          <th align="right" style="padding:9px 14px;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;font-weight:700;">Closing Bal</th>
+        </tr>
+        ${biscuitRows
+          .map(
+            (b, i) => `
+        <tr style="background-color:${i % 2 === 0 ? "#FFFFFF" : "#F5F3FF"};">
+          <td style="padding:9px 14px;border-bottom:${i === biscuitRows.length - 1 ? "none" : "1px solid #EDE9FE"};font-weight:700;color:#0F172A;">${escapeHtml(b.productName || b.productId || "Biscuit")}</td>
+          <td align="right" style="padding:9px 10px;border-bottom:${i === biscuitRows.length - 1 ? "none" : "1px solid #EDE9FE"};font-family:'Courier New',Consolas,monospace;color:#475569;">${Number(b.openingStock || 0)}</td>
+          <td align="right" style="padding:9px 10px;border-bottom:${i === biscuitRows.length - 1 ? "none" : "1px solid #EDE9FE"};font-family:'Courier New',Consolas,monospace;color:#047857;">+${Number(b.newAddedStock || 0)}</td>
+          <td align="right" style="padding:9px 10px;border-bottom:${i === biscuitRows.length - 1 ? "none" : "1px solid #EDE9FE"};font-family:'Courier New',Consolas,monospace;font-weight:700;color:#6D28D9;">${Number(b.totalConsumption || 0)}</td>
+          <td align="right" style="padding:9px 14px;border-bottom:${i === biscuitRows.length - 1 ? "none" : "1px solid #EDE9FE"};font-family:'Courier New',Consolas,monospace;font-weight:800;color:#0A2540;">${Number(b.closingStock || 0)} pkts</td>
+        </tr>`
+          )
+          .join("")}
+      </table>`
+      : "";
+
   const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -332,7 +365,7 @@ export async function sendOperationsReportEmail({
   <title>${escapeHtml(subject)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#EEF2F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased;">
-  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Bajaj Auto Plant II ${isMonthly ? "Monthly" : "Daily"} Canteen Audit (${safePeriod}): SLA ${fillupPct}% | Defects ${totalDefects} | Tea ${deliveredTea}L | Plates ${consumedPlates} | OT ${totalOt}</span>
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Bajaj Auto Plant II ${isMonthly ? "Monthly" : "Daily"} Canteen Audit (${safePeriod}): SLA ${fillupPct}% | Defects ${totalDefects} | Tea ${deliveredTea}L | Plates ${consumedPlates} | Biscuits ${stockConsumed} pkts | OT ${totalOt}</span>
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#EEF2F6;padding:28px 12px;">
     <tr>
       <td align="center">
@@ -461,18 +494,33 @@ export async function sendOperationsReportEmail({
                   </td>
                 </tr>
                 <tr style="background-color:#F8FAFC;">
-                  <td style="padding:11px 14px;">
+                  <td style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
                     <div style="font-weight:700;color:#0F172A;">Factory Overtime (OT) Headcount</div>
                     <div style="font-size:11px;color:#64748B;">${overtimeLogs.length} department OT log(s) &bull; Meals allocated</div>
                   </td>
-                  <td align="right" style="padding:11px 14px;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0052CC;">
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0052CC;">
                     ${totalOt} Workers (2h: ${twoHrOt} | 3h: ${threeHrOt})
                   </td>
-                  <td align="right" style="padding:11px 14px;">
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
                     <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#F1F5F9;color:#334155;font-size:10px;font-weight:700;">Reconciled</span>
                   </td>
                 </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td style="padding:11px 14px;">
+                    <div style="font-weight:700;color:#0F172A;">Biscuit &amp; Pantry Stock Ledger</div>
+                    <div style="font-size:11px;color:#64748B;">Open: ${stockOpening} pkts &bull; Added: +${stockAdded} pkts &bull; Close: ${stockClosing} pkts</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#6D28D9;">
+                    ${stockConsumed} Pkts Consumed
+                  </td>
+                  <td align="right" style="padding:11px 14px;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#EDE9FE;color:#5B21B6;font-size:10px;font-weight:700;">Bal: ${stockClosing} Pkts</span>
+                  </td>
+                </tr>
               </table>
+
+              <!-- BISCUIT PANTRY BREAKDOWN (WHEN LOGGED) -->
+              ${biscuitTableHtml}
 
               <!-- DEFECT ALERT OR COMPLIANCE BANNER -->
               ${defectsHtml}
@@ -534,7 +582,7 @@ export async function sendOperationsReportEmail({
 </body>
 </html>`.trim();
 
-  const text = `Bajaj Auto Plant II — ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit (${periodLabel}) | Checksheets: ${fillupPct}% (${filledCount}/${totalChecksheets}) | Defects: ${totalDefects} | Tea: ${deliveredTea}L (Waste: ${wasteRate}%) | Plates: ${consumedPlates}/${preparedPlates} | OT: ${totalOt} Workers.`;
+  const text = `Bajaj Auto Plant II — ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit (${periodLabel}) | Checksheets: ${fillupPct}% (${filledCount}/${totalChecksheets}) | Defects: ${totalDefects} | Tea: ${deliveredTea}L (Waste: ${wasteRate}%) | Plates: ${consumedPlates}/${preparedPlates} | Biscuits: ${stockConsumed} pkts used (Bal: ${stockClosing} pkts) | OT: ${totalOt} Workers.`;
 
   return sendEmail({ to, subject, html, text, attachments });
 }

@@ -7,6 +7,7 @@ import User from "@/models/User";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
+import StockAudit from "@/models/StockAudit";
 import puppeteer from "puppeteer-core";
 import ExcelJS from "exceljs";
 
@@ -20,6 +21,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     teaLogs,
     counterLogs,
     overtimeLogs,
+    stockAuditLogs,
   ] = await Promise.all([
     CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
     Submission.find(submissionFilter)
@@ -32,6 +34,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     TeaDeliveryLog.find(logDateFilter).lean(),
     CounterLog.find(logDateFilter).lean(),
     OvertimeLog.find(logDateFilter).lean(),
+    StockAudit.find(logDateFilter).sort({ date: 1, productName: 1 }).lean(),
   ]);
 
   const totalChecksheets = checksheets.length;
@@ -108,6 +111,45 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
   const totalThreeHourOT = overtimeLogs.reduce((acc, o) => acc + (o.threeHourCount || 0), 0);
   const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
 
+  // Aggregate Biscuit & Pantry Stock Audit cleanly per product
+  // For daily logs each product has 1 entry; for monthly logs openingStock = earliest entry and closingStock = latest entry
+  const productBuckets = new Map();
+  stockAuditLogs.forEach((entry) => {
+    const pid = entry.productId || entry.productName || "unknown";
+    if (!productBuckets.has(pid)) {
+      productBuckets.set(pid, {
+        productId: entry.productId || pid,
+        productName: entry.productName || pid,
+        openingStock: entry.openingStock || 0,
+        newAddedStock: 0,
+        shift1Consumption: 0,
+        shift2Consumption: 0,
+        totalConsumption: 0,
+        closingStock: entry.closingStock || 0,
+        daysLogged: 0,
+        lastDate: entry.date || periodLabel,
+        loggedBy: entry.loggedBy || "Operator",
+      });
+    }
+    const bucket = productBuckets.get(pid);
+    bucket.newAddedStock += entry.newAddedStock || 0;
+    bucket.shift1Consumption += entry.shift1Consumption || 0;
+    bucket.shift2Consumption += entry.shift2Consumption || 0;
+    bucket.totalConsumption += entry.totalConsumption || 0;
+    bucket.closingStock = entry.closingStock ?? bucket.closingStock;
+    bucket.lastDate = entry.date || bucket.lastDate;
+    bucket.loggedBy = entry.loggedBy || bucket.loggedBy;
+    bucket.daysLogged += 1;
+  });
+
+  const stockProductSummary = Array.from(productBuckets.values());
+  const totalStockOpening = stockProductSummary.reduce((acc, s) => acc + (s.openingStock || 0), 0);
+  const totalStockAdded = stockProductSummary.reduce((acc, s) => acc + (s.newAddedStock || 0), 0);
+  const totalStockShift1 = stockProductSummary.reduce((acc, s) => acc + (s.shift1Consumption || 0), 0);
+  const totalStockShift2 = stockProductSummary.reduce((acc, s) => acc + (s.shift2Consumption || 0), 0);
+  const totalStockConsumed = stockProductSummary.reduce((acc, s) => acc + (s.totalConsumption || 0), 0);
+  const totalStockClosing = stockProductSummary.reduce((acc, s) => acc + (s.closingStock || 0), 0);
+
   const summary = {
     date: periodLabel,
     periodType,
@@ -130,6 +172,13 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     totalTwoHourOT,
     totalThreeHourOT,
     totalOvertimeCount,
+    totalStockOpening,
+    totalStockAdded,
+    totalStockShift1,
+    totalStockShift2,
+    totalStockConsumed,
+    totalStockClosing,
+    stockEntriesCount: stockAuditLogs.length,
   };
 
   return {
@@ -142,6 +191,8 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     teaLogs,
     counterLogs,
     overtimeLogs,
+    stockAuditLogs,
+    stockProductSummary,
   };
 }
 
@@ -196,7 +247,18 @@ export async function getMonthlyOperationalAuditData(monthStr) {
  * Formatted with UTF-8 BOM for instant, pristine rendering in Microsoft Excel and Google Sheets.
  */
 export function generateExcelBuffer(reportData) {
-  const { date, summary, checksheets, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const {
+    date,
+    summary = {},
+    checksheets,
+    submissions,
+    defectRecords,
+    teaLogs,
+    counterLogs,
+    overtimeLogs,
+    stockAuditLogs = [],
+    stockProductSummary = [],
+  } = reportData;
 
   const rows = [];
   rows.push(["BAJAJ AUTO LIMITED - BAJAJ AUTO PLANT II"]);
@@ -228,6 +290,9 @@ export function generateExcelBuffer(reportData) {
   rows.push(["Overtime Workers (2-Hour OT)", summary.totalTwoHourOT || 0, "-", "Department Attendance"]);
   rows.push(["Overtime Workers (3-Hour OT)", summary.totalThreeHourOT || 0, "-", "Department Attendance"]);
   rows.push(["Total Factory Overtime Headcount", summary.totalOvertimeCount || 0, "-", "Canteen Meals Allocated"]);
+  rows.push(["Biscuit Pantry Opening / Added (Pkts)", `${summary.totalStockOpening || 0} Open / +${summary.totalStockAdded || 0} Added`, "-", "Roll-Over Inventory"]);
+  rows.push(["Biscuits Consumed (Pkts)", summary.totalStockConsumed || 0, "-", `Shift 1: ${summary.totalStockShift1 || 0} | Shift 2: ${summary.totalStockShift2 || 0}`]);
+  rows.push(["Biscuit Closing Balance (Pkts)", summary.totalStockClosing || 0, "-", "Carried Forward"]);
   rows.push([]);
 
   // SECTION 2: SHOP FLOOR TEA DISTRIBUTION
@@ -333,6 +398,31 @@ export function generateExcelBuffer(reportData) {
   }
   rows.push([]);
 
+  // SECTION 5B: BISCUIT & PANTRY STOCK AUDIT
+  rows.push(["================================================================="]);
+  rows.push(["5B. BISCUIT & PANTRY STOCK AUDIT LEDGER (PACKETS)"]);
+  rows.push(["================================================================="]);
+  rows.push(["Product", "Date", "Opening", "Added (+)", "Shift 1 Used", "Shift 2 Used", "Total Consumed", "Closing Balance", "Logged By"]);
+  const csvBiscuitRows = stockAuditLogs.length > 0 ? stockAuditLogs : stockProductSummary;
+  if (csvBiscuitRows && csvBiscuitRows.length > 0) {
+    csvBiscuitRows.forEach((b) => {
+      rows.push([
+        b.productName || b.productId || "Biscuit",
+        b.date || b.lastDate || date,
+        b.openingStock || 0,
+        b.newAddedStock || 0,
+        b.shift1Consumption || 0,
+        b.shift2Consumption || 0,
+        b.totalConsumption || 0,
+        b.closingStock || 0,
+        b.loggedBy || "Operator",
+      ]);
+    });
+  } else {
+    rows.push(["No biscuit stock audit records logged for this period.", "", "", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
   // SECTION 6: 3-TIER SIGN-OFF
   rows.push(["================================================================="]);
   rows.push(["6. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF"]);
@@ -362,7 +452,18 @@ export function generateExcelBuffer(reportData) {
  * Generate a genuine Microsoft Excel (.xlsx) Binary Workbook with styled tables and multi-sheet tabs.
  */
 export async function generateExcelWorkbookBuffer(reportData) {
-  const { date, summary, checksheets, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const {
+    date,
+    summary = {},
+    checksheets,
+    submissions,
+    defectRecords,
+    teaLogs,
+    counterLogs,
+    overtimeLogs,
+    stockAuditLogs = [],
+    stockProductSummary = [],
+  } = reportData;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Bajaj Auto Operations";
@@ -420,6 +521,9 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { metric: "Overtime Workers (2-Hour OT)", val: summary.totalTwoHourOT || 0, target: "-", status: "Attendance Log" },
     { metric: "Overtime Workers (3-Hour OT)", val: summary.totalThreeHourOT || 0, target: "-", status: "Attendance Log" },
     { metric: "Total Factory Overtime Headcount", val: summary.totalOvertimeCount || 0, target: "-", status: "Meals Allocated" },
+    { metric: "Biscuit Opening / Added (Pkts)", val: `${summary.totalStockOpening || 0} / +${summary.totalStockAdded || 0}`, target: "-", status: "Pantry Roll-Over" },
+    { metric: "Biscuits Consumed (Pkts)", val: `${summary.totalStockConsumed || 0} Pkts`, target: "-", status: `Shift 1: ${summary.totalStockShift1 || 0} | Shift 2: ${summary.totalStockShift2 || 0}` },
+    { metric: "Biscuit Closing Balance (Pkts)", val: `${summary.totalStockClosing || 0} Pkts`, target: "-", status: "Closing Stock" },
   ];
 
   summaryMetrics.forEach((m) => wsSummary.addRow(m));
@@ -648,6 +752,57 @@ export async function generateExcelWorkbookBuffer(reportData) {
     });
   }
 
+  // 6B. BISCUIT & PANTRY STOCK SHEET
+  const wsBiscuits = wb.addWorksheet("Biscuit & Pantry Stock");
+  wsBiscuits.columns = [
+    { header: "Product Name", key: "product", width: 22 },
+    { header: "Date", key: "date", width: 15 },
+    { header: "Opening (Pkts)", key: "open", width: 16 },
+    { header: "Added (+)", key: "added", width: 14 },
+    { header: "Shift 1 Used", key: "s1", width: 15 },
+    { header: "Shift 2 Used", key: "s2", width: 15 },
+    { header: "Total Consumed", key: "total", width: 17 },
+    { header: "Closing Balance", key: "close", width: 17 },
+    { header: "Logged By", key: "by", width: 20 },
+    { header: "Notes", key: "notes", width: 28 },
+  ];
+  wsBiscuits.getRow(1).eachCell((cell) => {
+    cell.fill = headerFill;
+    cell.font = headerFont;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  const xlsxBiscuitRows = stockAuditLogs.length > 0 ? stockAuditLogs : stockProductSummary;
+  if (xlsxBiscuitRows && xlsxBiscuitRows.length > 0) {
+    xlsxBiscuitRows.forEach((b) => {
+      const row = wsBiscuits.addRow({
+        product: b.productName || b.productId || "Biscuit",
+        date: b.date || b.lastDate || date,
+        open: b.openingStock || 0,
+        added: b.newAddedStock || 0,
+        s1: b.shift1Consumption || 0,
+        s2: b.shift2Consumption || 0,
+        total: b.totalConsumption || 0,
+        close: b.closingStock || 0,
+        by: b.loggedBy || "Operator",
+        notes: b.notes || "",
+      });
+      row.getCell("close").font = { bold: true, color: { argb: "FF166534" } };
+    });
+  } else {
+    wsBiscuits.addRow({
+      product: "No biscuit stock entries logged for this period.",
+      date: date || "-",
+      open: 0,
+      added: 0,
+      s1: 0,
+      s2: 0,
+      total: 0,
+      close: 0,
+      by: "-",
+      notes: "",
+    });
+  }
+
   // 7. CHECKSHEETS MASTER SHEET
   if (checksheets && checksheets.length > 0) {
     const wsChecksheets = wb.addWorksheet("Checksheets Master");
@@ -681,7 +836,17 @@ export async function generateExcelWorkbookBuffer(reportData) {
  * Generate official PDF Report Buffer via Puppeteer and Headless Chrome.
  */
 export async function generatePdfBuffer(reportData) {
-  const { date, summary, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
+  const {
+    date,
+    summary = {},
+    submissions,
+    defectRecords,
+    teaLogs,
+    counterLogs,
+    overtimeLogs,
+    stockAuditLogs = [],
+    stockProductSummary = [],
+  } = reportData;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -698,7 +863,7 @@ export async function generatePdfBuffer(reportData) {
     .meta-block { text-align: right; font-size: 10px; color: #475569; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: #e0e7ff; color: #3730a3; margin-bottom: 4px; }
     
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
     .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
     .card-label { font-size: 9px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
     .card-val { font-size: 15px; font-weight: 800; color: #0f172a; }
@@ -758,6 +923,11 @@ export async function generatePdfBuffer(reportData) {
       <div class="card-label">Meal Service Plates</div>
       <div class="card-val">${summary.totalConsumedPlates || 0}</div>
       <div class="card-sub">Balance: ${summary.totalBalancePlates || 0} Leftover</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Biscuit Pantry (Pkts)</div>
+      <div class="card-val">${summary.totalStockConsumed || 0} Used</div>
+      <div class="card-sub">Closing Bal: ${summary.totalStockClosing || 0} Pkts</div>
     </div>
   </div>
 
@@ -935,7 +1105,44 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
-  <!-- SECTION 5: 3-TIER GOVERNANCE SIGN-OFF -->
+  <!-- SECTION 5: BISCUIT & PANTRY STOCK AUDIT -->
+  <div class="section-title">5. Biscuit &amp; Pantry Stock Audit Ledger (Packets)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Product Name</th>
+        <th>Date</th>
+        <th>Opening</th>
+        <th>Added (+)</th>
+        <th>Shift 1 Used</th>
+        <th>Shift 2 Used</th>
+        <th>Total Consumed</th>
+        <th>Closing Balance</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        (stockProductSummary && stockProductSummary.length > 0) || (stockAuditLogs && stockAuditLogs.length > 0)
+          ? (stockProductSummary.length > 0 ? stockProductSummary : stockAuditLogs)
+              .map(
+                (b) => `<tr>
+                  <td><strong>${b.productName || b.productId || "Biscuit"}</strong></td>
+                  <td>${b.date || b.lastDate || date}</td>
+                  <td>${b.openingStock || 0}</td>
+                  <td>+${b.newAddedStock || 0}</td>
+                  <td>${b.shift1Consumption || 0}</td>
+                  <td>${b.shift2Consumption || 0}</td>
+                  <td><strong>${b.totalConsumption || 0}</strong></td>
+                  <td style="font-weight:700; color:#166534;">${b.closingStock || 0} pkts</td>
+                </tr>`
+              )
+              .join("")
+          : `<tr><td colspan="8" style="text-align:center; color:#64748b">No biscuit pantry stock audit records logged for this period.</td></tr>`
+      }
+    </tbody>
+  </table>
+
+  <!-- SECTION 6: 3-TIER GOVERNANCE SIGN-OFF -->
   <div class="sign-section">
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
       Official 3-Tier Governance Sign-Off &bull; Standard Operating Procedure SOP-OPS-04

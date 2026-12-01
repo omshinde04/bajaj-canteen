@@ -100,6 +100,10 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
         totalTwoHourOT: 15,
         totalThreeHourOT: 10,
         totalOvertimeCount: 25,
+        totalStockOpening: 500,
+        totalStockAdded: 200,
+        totalStockConsumed: 150,
+        totalStockClosing: 550,
       },
       teaLogs: [
         { departmentName: "Machine Shop", shift: "Shift A", deliveredLiters: 40, returnedLiters: 2, consumedLiters: 38, wasteLiters: 2 },
@@ -109,6 +113,9 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
       ],
       overtimeLogs: [
         { departmentName: "Paint Shop Bay", date: "2026-11-30", shift: "General", twoHourCount: 10, threeHourCount: 5, totalCount: 15, submittedByName: "Ramesh Kulkarni" },
+      ],
+      stockAuditLogs: [
+        { productId: "parle-g", productName: "Parle-G", date: "2026-11-30", openingStock: 500, newAddedStock: 200, shift1Consumption: 90, shift2Consumption: 60, totalConsumption: 150, closingStock: 550, loggedBy: "Operator 1" },
       ],
     };
 
@@ -125,11 +132,13 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(content).toContain("3. CANTEEN MEAL COUNTER READINESS");
     expect(content).toContain("4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER");
     expect(content).toContain("5. CHECKSHEET QUALITY DEFECT REGISTER & CORRECTIVE ACTION");
+    expect(content).toContain("5B. BISCUIT & PANTRY STOCK AUDIT LEDGER");
     expect(content).toContain("OFFICIAL 3-TIER GOVERNANCE SIGN-OFF");
     // Check Values
     expect(content).toContain("Machine Shop");
     expect(content).toContain("Main Line Counter");
     expect(content).toContain("Paint Shop Bay");
+    expect(content).toContain("Parle-G");
   });
 
   it("generates genuine binary Excel (.xlsx) workbook with multi-tab structure", async () => {

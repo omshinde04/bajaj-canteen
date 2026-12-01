@@ -112,7 +112,7 @@ export async function executeReportBatchDispatch({
 
         const notif = await Notification.create({
           title: `${isMonthly ? "Monthly" : "Daily"} Canteen Audit WhatsApp (${periodLabel})`,
-          message: `WhatsApp ${isMonthly ? "monthly" : "daily"} audit dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${summaryData.fillupPercentage}%, Tea: ${summaryData.totalDeliveredLiters}L, Plates: ${summaryData.totalConsumedPlates}, OT: ${summaryData.totalOvertimeCount}.`,
+          message: `WhatsApp ${isMonthly ? "monthly" : "daily"} audit dispatched to ${recipient.name} (${recipient.whatsapp}). Checksheets: ${summaryData.fillupPercentage}%, Tea: ${summaryData.totalDeliveredLiters}L, Plates: ${summaryData.totalConsumedPlates}, Biscuits: ${summaryData.totalStockConsumed || 0} pkts, OT: ${summaryData.totalOvertimeCount}.`,
           channel: "WHATSAPP",
           direction: "OUTGOING",
           sender: senderName,
@@ -190,7 +190,7 @@ export async function executeReportBatchDispatch({
 
         const notif = await Notification.create({
           title: `${isMonthly ? "Monthly" : "Daily"} Outlook Email Audit (${periodLabel})`,
-          message: `Outlook email ${isMonthly ? "monthly" : "daily"} report delivered to ${recipient.name} (${recipient.email}). Checksheets: ${summaryData.fillupPercentage}%, Tea: ${summaryData.totalDeliveredLiters}L, Plates: ${summaryData.totalConsumedPlates}, OT: ${summaryData.totalOvertimeCount}.${attachmentsFailedNote ? ` Note: ${attachmentsFailedNote}.` : ""}`,
+          message: `Outlook email ${isMonthly ? "monthly" : "daily"} report delivered to ${recipient.name} (${recipient.email}). Checksheets: ${summaryData.fillupPercentage}%, Tea: ${summaryData.totalDeliveredLiters}L, Plates: ${summaryData.totalConsumedPlates}, Biscuits: ${summaryData.totalStockConsumed || 0} pkts, OT: ${summaryData.totalOvertimeCount}.${attachmentsFailedNote ? ` Note: ${attachmentsFailedNote}.` : ""}`,
           channel: "EMAIL",
           direction: "OUTGOING",
           sender: senderName,

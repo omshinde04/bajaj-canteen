@@ -54,7 +54,21 @@ describe("Outlook / Brevo SMTP Mailer Service", () => {
         totalOvertimeCount: 48,
         totalTwoHourOT: 30,
         totalThreeHourOT: 18,
+        totalStockOpening: 1000,
+        totalStockAdded: 500,
+        totalStockConsumed: 320,
+        totalStockClosing: 1180,
       },
+      stockProductSummary: [
+        {
+          productId: "parle-g",
+          productName: "Parle-G",
+          openingStock: 1000,
+          newAddedStock: 500,
+          totalConsumption: 320,
+          closingStock: 1180,
+        },
+      ],
     };
 
     const res = await sendOperationsReportEmail({
