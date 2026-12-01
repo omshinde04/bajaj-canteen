@@ -51,19 +51,33 @@ export default function OperatorHeader() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 font-sans shadow-2xs">
-      {/* Left: Hamburger menu on mobile + Quick Search Bar */}
+    <header className="h-14 lg:h-16 pt-safe border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 font-sans shadow-2xs">
+      {/* Left: Mobile Brand + Hamburger menu on mobile + Quick Search Bar */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {/* Mobile Hamburger Menu Toggle Button (visible on < lg) */}
         <button
           type="button"
           onClick={toggle}
-          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95 transition cursor-pointer shrink-0"
           aria-label="Toggle navigation drawer"
           title="Toggle Navigation"
         >
           <Menu className="w-5 h-5 text-slate-700" />
         </button>
+
+        {/* Mobile App Title (< md) */}
+        <div className="flex items-center gap-2 md:hidden min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#0A2540] text-white text-xs font-black flex items-center justify-center shrink-0">
+            B
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-slate-900 leading-tight truncate">Bajaj Floor</div>
+            <div className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1 leading-tight">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Shift 1 Live
+            </div>
+          </div>
+        </div>
 
         <div className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

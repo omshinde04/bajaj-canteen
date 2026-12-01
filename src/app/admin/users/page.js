@@ -325,8 +325,72 @@ export default function UsersPage() {
         </span>
       </div>
 
-      {/* Staff Table */}
-      <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
+      {/* Mobile Native Card List (< lg) */}
+      <div className="lg:hidden space-y-2.5">
+        {loading ? (
+          <div className="rounded-2xl bg-white border border-slate-200 p-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Spinner size="sm" />
+            <span>Loading staff directory...</span>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-400">
+            No users found matching your search.
+          </div>
+        ) : (
+          paginatedUsers.map((u) => (
+            <div
+              key={u._id}
+              className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-2xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">{u.name}</div>
+                  <div className="text-[11px] font-mono text-[#0052CC]">{u.employeeId}</div>
+                  <div className="text-xs text-slate-500 truncate mt-0.5">{u.email}</div>
+                </div>
+                {u.isActive ? (
+                  <Badge variant="success">Active</Badge>
+                ) : (
+                  <Badge variant="secondary">Inactive</Badge>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                  {getRoleBadge(u.role?.code)}
+                  <span className="text-[11px] text-slate-500 truncate">
+                    {u.department?.name || "All Departments"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditModal(u)}
+                    className="h-8 px-2.5"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDeactivate(u._id, u.name, u.isActive)}
+                    className={`h-8 w-8 ${
+                      u.isActive ? "text-rose-600 hover:bg-rose-50" : "text-emerald-600 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Staff Table (Desktop >= lg) */}
+      <div className="hidden lg:block rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>

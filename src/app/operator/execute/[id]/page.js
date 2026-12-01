@@ -669,10 +669,10 @@ export default function CheckSheetExecutionWizard({ params }) {
                     <button
                       type="button"
                       onClick={() => removePhoto(pIdx)}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-md bg-white/90 hover:bg-rose-600 hover:text-white text-slate-700 transition-all opacity-0 group-hover:opacity-100 shadow-xs cursor-pointer"
+                      className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-white/95 hover:bg-rose-600 hover:text-white text-slate-700 transition-all opacity-100 lg:opacity-0 lg:group-hover:opacity-100 shadow-xs cursor-pointer"
                       title="Remove Photo"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                     <div className="absolute bottom-0 inset-x-0 p-1 bg-white/90 backdrop-blur-xs text-[9px] text-slate-700 truncate border-t border-slate-200">
                       {photo.caption || "Inspection Evidence"}
@@ -716,7 +716,7 @@ export default function CheckSheetExecutionWizard({ params }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="w-full min-h-[48px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white text-sm font-bold transition-all shadow-xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? (
                   <>

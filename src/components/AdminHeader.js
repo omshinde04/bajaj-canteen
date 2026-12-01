@@ -49,19 +49,27 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 shadow-xs font-sans print:hidden">
-      {/* Left: Mobile Hamburger Toggle + Search / Context bar */}
+    <header className="h-14 lg:h-16 pt-safe border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 shadow-2xs font-sans print:hidden">
+      {/* Left: Mobile Bajaj Brand + Hamburger Toggle + Search / Context bar */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {/* Mobile Hamburger Menu Button (visible on screens < lg) */}
         <button
           type="button"
           onClick={toggle}
-          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95 transition cursor-pointer shrink-0"
           aria-label="Toggle navigation drawer"
           title="Toggle Navigation"
         >
           <Menu className="w-5 h-5 text-slate-700" />
         </button>
+
+        {/* Mobile App Brand Pill (< md) */}
+        <div className="flex items-center gap-2 md:hidden min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#0A2540] text-white text-xs font-black flex items-center justify-center shrink-0">
+            B
+          </div>
+          <span className="text-xs font-bold text-slate-900 truncate">Admin OS</span>
+        </div>
 
         <form onSubmit={handleHeaderSearch} className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

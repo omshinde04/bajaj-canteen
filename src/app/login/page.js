@@ -28,7 +28,9 @@ import {
   ClipboardCheck,
   Coffee,
   Factory,
+  Download,
 } from "lucide-react";
+import { usePwa } from "@/components/PwaPlatformProvider";
 
 const DEMO_PRESETS = [
   {
@@ -300,7 +302,7 @@ function LoginForm() {
           size="lg"
           loading={loading}
           disabled={loading || success}
-          className="w-full mt-1 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+          className="w-full mt-1 h-12 sm:h-11 bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold cursor-pointer"
         >
           <span>{loading ? "Authenticating..." : "Sign In to Console"}</span>
           <ArrowRight className="w-4 h-4" />
@@ -389,8 +391,10 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
+  const { isStandalone, promptInstall } = usePwa();
+
   return (
-    <div className="min-h-screen w-full bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-indigo-100 selection:text-indigo-900">
+    <div className="min-h-[100dvh] w-full bg-[#F4F5F7] sm:bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       <div className="flex-1 flex">
         {/* LEFT COLUMN: Industrial Operations Showcase (Desktop Only) */}
         <div className="hidden lg:flex lg:w-[50%] xl:w-[54%] relative flex-col justify-between p-12 border-r border-slate-200 bg-linear-to-b from-indigo-50/70 via-slate-50 to-white overflow-hidden">
@@ -506,22 +510,37 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Ultra-Clean SaaS Login Experience */}
-        <div className="flex-1 flex flex-col justify-between p-4 sm:p-10 lg:p-12 relative bg-white overflow-y-auto">
+        {/* RIGHT COLUMN: Ultra-Clean Executive Login Experience */}
+        <div className="flex-1 flex flex-col justify-between p-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] sm:p-10 lg:p-12 relative bg-white overflow-y-auto">
           {/* Mobile Top Header (Hidden on Desktop) */}
-          <div className="flex items-center justify-between lg:hidden mb-6 relative z-10">
+          <div className="flex items-center justify-between lg:hidden mb-5 pb-3 border-b border-slate-100 relative z-10">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white text-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#0A2540] flex items-center justify-center font-black text-white text-sm shadow-xs">
                 B
               </div>
               <div>
-                <span className="font-bold text-sm tracking-tight text-slate-900">BAJAJ CANTEEN</span>
-                <p className="text-[10px] text-slate-500">Operations Console</p>
+                <span className="font-extrabold text-sm tracking-tight text-slate-900 block leading-tight">
+                  BAJAJ CANTEEN
+                </span>
+                <p className="text-[10px] text-slate-500 font-medium">
+                  Akurdi Plant • Operations OS
+                </p>
               </div>
             </div>
-            <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700">
-              OPERATIONS 2.0
-            </span>
+            {!isStandalone ? (
+              <button
+                type="button"
+                onClick={promptInstall}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/20 text-[#0052CC] active:scale-95 transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Install App</span>
+              </button>
+            ) : (
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+                APP MODE
+              </span>
+            )}
           </div>
 
           {/* Empty Spacer on Desktop Top */}
