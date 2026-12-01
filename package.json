@@ -18,6 +18,7 @@
     "exceljs": "^4.4.0",
     "ioredis": "^6.1.0",
     "jsonwebtoken": "^9.0.3",
+    "konsta": "^5.6.0",
     "lucide-react": "^1.78.0",
     "mongoose": "^9.12.3",
     "next": "16.4.6",
