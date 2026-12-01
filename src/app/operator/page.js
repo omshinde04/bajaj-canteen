@@ -3,42 +3,51 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Pagination from "@/components/Pagination";
+import { Card } from "@/components/ui/card";
 import {
   ClipboardCheck,
   Clock,
   CheckCircle2,
-  AlertTriangle,
   Camera,
   ArrowRight,
   RefreshCw,
   Building2,
-  Calendar,
   Layers,
-  Sparkles,
   Search,
-  Filter,
   Coffee,
-  FileSpreadsheet,
   PackageCheck,
   UtensilsCrossed,
   Wrench,
-  TrendingUp,
-  ShieldCheck,
   Crown,
+  ChevronRight,
   Users,
-  Check,
-  Flame,
+  Activity,
+  Droplets,
 } from "lucide-react";
+
+function getCounterStatusMeta(log) {
+  if (log?.status === "CLOSED") {
+    return { label: "Closed", tone: "bg-blue-50 text-[#0052CC] border-blue-200/80" };
+  }
+  if (log?.status === "OPEN" || log?.isReady) {
+    return { label: "Live", tone: "bg-emerald-50 text-emerald-700 border-emerald-200/80" };
+  }
+  return { label: "Pending", tone: "bg-slate-100 text-slate-600 border-slate-200/80" };
+}
+
+function getStockTotals(stockSummary) {
+  const list = Array.isArray(stockSummary) ? stockSummary : [];
+  const totalClosing = list.reduce((sum, item) => sum + (Number(item.closingStock) || 0), 0);
+  const totalUsed = list.reduce((sum, item) => sum + (Number(item.totalConsumption) || 0), 0);
+  return { count: list.length, totalClosing, totalUsed };
+}
 
 export default function OperatorTaskboard() {
   const [currentUser, setCurrentUser] = useState(null);
-  const [loadingUser, setLoadingUser] = useState(true);
-
-  // Common Data State
   const [loading, setLoading] = useState(true);
   const [activeDate, setActiveDate] = useState("");
 
-  // Checksheets State (for Op 2 & Admins)
+  // Checksheets State (Op 2 & Admins)
   const [checkSheets, setCheckSheets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [checksheetGroup, setChecksheetGroup] = useState("MAIN"); // MAIN (0-25), JH (26-50+), ALL
@@ -47,42 +56,30 @@ export default function OperatorTaskboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
 
-  // Counters State (for Op 1 & Admins)
+  // Counters State (Op 1 & Admins)
   const [counterLogs, setCounterLogs] = useState([]);
   const [counterSummary, setCounterSummary] = useState(null);
-  const [activeCounterShift, setActiveCounterShift] = useState("SHIFT_1");
 
-  // Tea Logistics State (for Op 3 & Admins)
+  // Tea Logistics State (Op 3 & Admins)
   const [teaSummary, setTeaSummary] = useState(null);
-  const [teaLogs, setTeaLogs] = useState([]);
 
-  // Stock State (for Op 1, Op 2 & Admins)
-  const [stockSummary, setStockSummary] = useState(null);
+  // Stock State (Op 1, Op 2 & Admins)
+  const [stockSummary, setStockSummary] = useState([]);
 
-  // Overtime State (for OT Supervisors & Admins)
+  // Overtime State (OT Supervisors & Admins)
   const [otSummary, setOtSummary] = useState(null);
-  const [otLogs, setOtLogs] = useState([]);
 
-  // Admin View switcher
-  const [adminViewTab, setAdminViewTab] = useState("CHECKSHEETS");
-
-  // 1. Initial User Profile Fetch
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setActiveDate(today);
+    setActiveDate(new Date().toISOString().split("T")[0]);
 
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
-        if (data.user) {
-          setCurrentUser(data.user);
-        }
+        if (data.user) setCurrentUser(data.user);
       })
-      .catch((err) => console.error("Failed to load user profile:", err))
-      .finally(() => setLoadingUser(false));
+      .catch((err) => console.error("Failed to load user profile:", err));
   }, []);
 
-  // 2. Fetch Module Data based on Role
   const fetchData = async () => {
     if (!activeDate) return;
     try {
@@ -92,44 +89,16 @@ export default function OperatorTaskboard() {
 
       const promises = [];
 
-      // Checksheets (Only for Op 2, Admin, Super Admin, General)
       const needChecksheets =
-        !roleCode ||
-        roleCode === "OPERATOR_2" ||
-        roleCode === "ADMIN" ||
-        roleCode === "SUPER_ADMIN" ||
-        roleCode === "OPERATOR";
-
-      // Counters (Only for Op 1, Admin, Super Admin, General)
+        !roleCode || ["OPERATOR_2", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
       const needCounters =
-        !roleCode ||
-        roleCode === "OPERATOR_1" ||
-        roleCode === "ADMIN" ||
-        roleCode === "SUPER_ADMIN" ||
-        roleCode === "OPERATOR";
-
-      // Tea (Only for Op 3, Admin, Super Admin, General)
+        !roleCode || ["OPERATOR_1", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
       const needTea =
-        !roleCode ||
-        roleCode === "OPERATOR_3" ||
-        roleCode === "ADMIN" ||
-        roleCode === "SUPER_ADMIN" ||
-        roleCode === "OPERATOR";
-
-      // Biscuits (Op 1, Op 2, Admin, Super Admin)
+        !roleCode || ["OPERATOR_3", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
       const needStock =
-        !roleCode ||
-        roleCode === "OPERATOR_1" ||
-        roleCode === "OPERATOR_2" ||
-        roleCode === "ADMIN" ||
-        roleCode === "SUPER_ADMIN";
-
-      // Overtime (OT Supervisor, Admin, Super Admin)
+        !roleCode || ["OPERATOR_1", "OPERATOR_2", "ADMIN", "SUPER_ADMIN"].includes(roleCode);
       const needOT =
-        !roleCode ||
-        roleCode === "OT_SUPERVISOR" ||
-        roleCode === "ADMIN" ||
-        roleCode === "SUPER_ADMIN";
+        !roleCode || ["OT_SUPERVISOR", "ADMIN", "SUPER_ADMIN"].includes(roleCode);
 
       if (needChecksheets) {
         promises.push(
@@ -165,10 +134,7 @@ export default function OperatorTaskboard() {
           fetch(`/api/tea-delivery?date=${today}`, { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => {
-              if (d.success) {
-                setTeaSummary(d.summary || null);
-                setTeaLogs(d.logs || []);
-              }
+              if (d.success) setTeaSummary(d.summary || null);
             })
             .catch(() => {})
         );
@@ -190,10 +156,7 @@ export default function OperatorTaskboard() {
           fetch(`/api/overtime?date=${today}`, { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => {
-              if (d.success) {
-                setOtSummary(d.summary || null);
-                setOtLogs(d.logs || []);
-              }
+              if (d.success) setOtSummary(d.summary || null);
             })
             .catch(() => {})
         );
@@ -220,36 +183,33 @@ export default function OperatorTaskboard() {
   const isOT = roleCode === "OT_SUPERVISOR";
   const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
 
-  // Checksheets Mapping & Status
+  // Checksheets Mapping
   const mappedTasks = checkSheets.map((cs) => {
     const matchingSub = submissions.find(
       (s) => s.checkSheet?._id === cs._id || s.checkSheet?.code === cs.code
     );
 
     let status = "DUE";
-    let statusLabel = "Action Required";
+    let statusLabel = "Due";
     let statusColor = "text-amber-700 bg-amber-50 border-amber-200";
 
     if (matchingSub) {
       if (matchingSub.status === "APPROVED") {
         status = "COMPLETED";
-        statusLabel = "Completed";
+        statusLabel = "Done";
         statusColor = "text-emerald-700 bg-emerald-50 border-emerald-200";
       } else if (matchingSub.status === "PENDING_APPROVAL" || matchingSub.status === "SUBMITTED") {
         status = "PENDING_REVIEW";
-        statusLabel = "Pending Review";
-        statusColor = "text-indigo-700 bg-indigo-50 border-indigo-200";
+        statusLabel = "In Review";
+        statusColor = "text-[#0052CC] bg-blue-50 border-blue-200";
       } else if (matchingSub.status === "REJECTED") {
         status = "REJECTED";
-        statusLabel = "Rework Required";
+        statusLabel = "Rework";
         statusColor = "text-rose-700 bg-rose-50 border-rose-200";
       }
     }
 
-    let group = "MAIN";
-    if (cs.code && cs.code.startsWith("CS-JH-")) {
-      group = "JH";
-    }
+    const group = cs.code && cs.code.startsWith("CS-JH-") ? "JH" : "MAIN";
 
     return {
       ...cs,
@@ -257,11 +217,9 @@ export default function OperatorTaskboard() {
       statusLabel,
       statusColor,
       group,
-      submission: matchingSub || null,
     };
   });
 
-  // Calculate Checksheet Metrics
   const countMain = mappedTasks.filter((s) => s.group === "MAIN").length;
   const countJH = mappedTasks.filter((s) => s.group === "JH").length;
   const mainDone = mappedTasks.filter(
@@ -271,31 +229,29 @@ export default function OperatorTaskboard() {
     (s) => s.group === "JH" && (s.taskStatus === "COMPLETED" || s.taskStatus === "PENDING_REVIEW")
   ).length;
 
-  const dueCount = mappedTasks.filter((t) => t.taskStatus === "DUE" || t.taskStatus === "REJECTED").length;
+  const dueCount = mappedTasks.filter(
+    (t) => t.taskStatus === "DUE" || t.taskStatus === "REJECTED"
+  ).length;
   const completedCount = mappedTasks.filter(
     (t) => t.taskStatus === "COMPLETED" || t.taskStatus === "PENDING_REVIEW"
   ).length;
+  const compliancePct = checkSheets.length
+    ? Math.round((completedCount / checkSheets.length) * 100)
+    : 0;
 
-  // Filter Tasks by Group (0-25 vs 26-50+), Tab, and Search
   const filteredTasks = mappedTasks.filter((t) => {
-    // 1. Group Filter (0-25 Main vs 26-50+ JH)
     if (checksheetGroup === "MAIN" && t.group !== "MAIN") return false;
     if (checksheetGroup === "JH" && t.group !== "JH") return false;
-
-    // 2. Status Filter
     if (checksheetTab === "DUE" && t.taskStatus !== "DUE" && t.taskStatus !== "REJECTED") return false;
     if (checksheetTab === "COMPLETED" && t.taskStatus !== "COMPLETED" && t.taskStatus !== "PENDING_REVIEW") return false;
-
-    // 3. Search Query
     if (search.trim()) {
       const q = search.toLowerCase();
-      const matches =
+      return (
         t.title.toLowerCase().includes(q) ||
         t.code.toLowerCase().includes(q) ||
-        (t.category && t.category.toLowerCase().includes(q));
-      if (!matches) return false;
+        (t.category && t.category.toLowerCase().includes(q))
+      );
     }
-
     return true;
   });
 
@@ -304,15 +260,15 @@ export default function OperatorTaskboard() {
   }, [checksheetGroup, checksheetTab, search]);
 
   const totalPages = Math.ceil(filteredTasks.length / pageSize) || 1;
-  const paginatedTasks = filteredTasks.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
+  const paginatedTasks = filteredTasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  // Counter Status Breakdown
-  const shift1Breakfast = counterLogs.find((l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "BREAKFAST");
-  const shift1Lunch = counterLogs.find((l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "LUNCH");
-  const genBreakfast = counterLogs.find((l) => l.shift === "GENERAL" && l.mealType === "BREAKFAST");
+  // Counters Snapshot Data
+  const shift1Breakfast = counterLogs.find(
+    (l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "BREAKFAST"
+  );
+  const shift1Lunch = counterLogs.find(
+    (l) => (l.shift === "SHIFT_1" || l.shift === "SHIFT_1_GEN") && l.mealType === "LUNCH"
+  );
   const genLunch = counterLogs.find((l) => l.shift === "GENERAL" && l.mealType === "LUNCH");
   const shift2Snacks = counterLogs.find((l) => l.shift === "SHIFT_2" && l.mealType === "SNACKS");
   const shift2Dinner = counterLogs.find((l) => l.shift === "SHIFT_2" && l.mealType === "DINNER");
@@ -320,927 +276,744 @@ export default function OperatorTaskboard() {
   const shift3Dinner = counterLogs.find((l) => l.shift === "SHIFT_3" && l.mealType === "DINNER");
   const vipLogs = counterLogs.filter((l) => l.shift === "VIP");
 
-  const getCounterStatusPill = (log) => {
-    if (log?.status === "CLOSED") {
-      return { label: "Closed & Reconciled", color: "bg-indigo-100 text-indigo-800" };
-    }
-    if (log?.status === "OPEN" || log?.isReady) {
-      return { label: "Service Active", color: "bg-emerald-100 text-emerald-800" };
-    }
-    return { label: "Awaiting Opening", color: "bg-slate-200 text-slate-700" };
-  };
+  const counterSnapshots = [
+    { key: "s1b", title: "Shift 1 Breakfast", log: shift1Breakfast },
+    { key: "s1l", title: "Shift 1 Lunch", log: shift1Lunch },
+    { key: "gl", title: "General Lunch", log: genLunch },
+  ];
+
+  const stockTotals = getStockTotals(stockSummary);
+
+  const roleHeader = isOp1
+    ? {
+        badge: "Operator 1",
+        dot: "bg-emerald-500",
+        title: "Counters & VIP Dining",
+        subtitle: "Meal readiness, plate counts & biscuit pantry",
+        icon: UtensilsCrossed,
+      }
+    : isOp2
+    ? {
+        badge: "Operator 2",
+        dot: "bg-[#0052CC]",
+        title: "Checksheets & Hygiene",
+        subtitle: "Kitchen hygiene (0–25) & machine JH (26–50+)",
+        icon: ClipboardCheck,
+      }
+    : isOp3
+    ? {
+        badge: "Operator 3",
+        dot: "bg-amber-500",
+        title: "Tea Kettle Logistics",
+        subtitle: "Shop floor delivery liters, returns & wastage",
+        icon: Coffee,
+      }
+    : isOT
+    ? {
+        badge: currentUser?.department?.code || "OT Lead",
+        dot: "bg-[#0052CC]",
+        title: `${currentUser?.department?.name || "Department"} Overtime`,
+        subtitle: "Shift 2-hour & 3-hour overtime attendance roster",
+        icon: Clock,
+      }
+    : {
+        badge: "Floor Hub",
+        dot: "bg-emerald-500",
+        title: "Canteen Floor Overview",
+        subtitle: "Live snapshot across counters, tea, checksheets & stock",
+        icon: Layers,
+      };
+
+  const RoleIcon = roleHeader.icon;
+
+  // Assigned Modules Table
+  const modules = [];
+  if (isOp1 || isAdmin) {
+    modules.push({
+      href: "/operator/counters",
+      title: "Meal Counters & Plates",
+      subtitle: "Shift 1, General, Shift 2, Shift 3 & VIP suites",
+      pill: `${counterSummary?.consumedPlates || 0} / ${counterSummary?.totalPlates || 0}`,
+      icon: UtensilsCrossed,
+      iconTone: "bg-emerald-100 text-emerald-700",
+    });
+  }
+  if (isOp2 || isAdmin) {
+    modules.push({
+      href: "/operator/checksheets",
+      title: "54 Operational Checksheets",
+      subtitle: "Main Kitchen (0–25) & Machine JH (26–50+)",
+      pill: `${completedCount}/${checkSheets.length} Done`,
+      icon: ClipboardCheck,
+      iconTone: "bg-blue-100 text-[#0052CC]",
+    });
+  }
+  if (isOp1 || isOp2 || isAdmin) {
+    modules.push({
+      href: "/operator/biscuit-audit",
+      title: "Biscuit Pantry Audit",
+      subtitle: "5 products • Live roll-over Op 1 ↔ Op 2",
+      pill: `${stockTotals.totalClosing} pkts`,
+      icon: PackageCheck,
+      iconTone: "bg-amber-100 text-amber-700",
+    });
+  }
+  if (isOp3 || isAdmin) {
+    modules.push({
+      href: "/operator/tea-delivery",
+      title: "Tea Logistics & Wastage",
+      subtitle: "Floor kettle deliveries, returns & usage",
+      pill: `${teaSummary?.totalDeliveredLiters || 0} L`,
+      icon: Coffee,
+      iconTone: "bg-amber-100 text-amber-700",
+    });
+  }
+  if (isOT || isAdmin) {
+    modules.push({
+      href: "/operator/overtime",
+      title: "Department Overtime (OT)",
+      subtitle: `${currentUser?.department?.name || "Plant"} 2h & 3h rosters`,
+      pill: `${(otSummary?.totalTwoHourCount || 0) + (otSummary?.totalThreeHourCount || 0)} OT`,
+      icon: Clock,
+      iconTone: "bg-sky-100 text-sky-700",
+    });
+  }
 
   return (
-    <div className="space-y-5 w-full min-w-0 pb-2 font-sans max-w-7xl mx-auto">
-      {/* 1. HERO BANNER - SCOPED BY USER ROLE */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-6 shadow-2xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              {isOp1 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Operator 1 Active
-                </span>
-              )}
-              {isOp2 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0052CC] border border-blue-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] animate-pulse" />
-                  Operator 2 Active
-                </span>
-              )}
-              {isOp3 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  Operator 3 Active
-                </span>
-              )}
-              {isOT && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  {currentUser?.department?.name || "Department"} OT
-                </span>
-              )}
-              {isAdmin && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-[#0A2540] border border-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Floor Operations • Akurdi
-                </span>
-              )}
-              <span className="text-[11px] text-slate-400 font-mono">{activeDate}</span>
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 pb-2 font-sans max-w-7xl mx-auto">
+      {/* 1. COMPACT ROLE HEADER */}
+      <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-3.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <RoleIcon className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[#0A2540] text-[10px] font-bold uppercase tracking-wider">
+                <span className={`w-1.5 h-1.5 rounded-full ${roleHeader.dot} animate-pulse`} />
+                {roleHeader.badge}
+              </span>
+              <span className="text-[11px] text-slate-400 font-mono tabular-nums">{activeDate}</span>
             </div>
-
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-              {isOp1 && "Counters & VIP Dining"}
-              {isOp2 && "Checksheets & Hygiene"}
-              {isOp3 && "Tea Kettle Logistics"}
-              {isOT && `${currentUser?.department?.name || "Department"} Overtime`}
-              {isAdmin && "Canteen Floor Hub"}
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate mt-0.5">
+              {roleHeader.title}
             </h1>
-
-            <p className="text-xs text-slate-500 max-w-xl leading-relaxed hidden sm:block">
-              {isOp1 &&
-                "Confirm counter readiness, capture mandatory opening and closing live photo proof, and log plate counts across Shift 1, General Shift, Shift 2, Shift 3, and VIP Dining Suite."}
-              {isOp2 &&
-                "Execute scheduled daily kitchen hygiene logs (0–25 Main) and autonomous machine maintenance checksheets (26–50+ JH) with mandatory photo verification."}
-              {isOp3 &&
-                "Distribute kettle deliveries measured in Liters to shop floor locations, track returns, auto-calculate net consumption, and record tea wastage."}
-              {isOT &&
-                "Record daily shift overtime attendance for your assigned department, track 2-hour and 3-hour participant headcounts, and lock records with supervisor sign-off."}
-              {isAdmin &&
-                "Real-time monitoring and execution terminal for meal service counters, shop floor tea logistics, autonomous machine checksheets, and pantry stock audit."}
-            </p>
-          </div>
-
-          {/* Quick Hero Summary Metric Box */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between shrink-0 w-full md:w-auto md:min-w-[240px]">
-            {isOp1 && (
-              <>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-600 font-medium">Meal Readiness</span>
-                  <span className="font-bold text-emerald-600 font-mono">
-                    {counterSummary?.allCountersReady ? "All Counters Ready" : "Service In Progress"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-600 space-y-1">
-                  <div className="flex justify-between">
-                    <span>Plates Consumed:</span>
-                    <span className="font-bold text-slate-900 font-mono">
-                      {counterSummary?.consumedPlates || 0} / {counterSummary?.totalPlates || 0}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Balance Remaining:</span>
-                    <span className="font-bold text-indigo-600 font-mono">
-                      {counterSummary?.balancePlates || 0} plates
-                    </span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {isOp2 && (
-              <>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-600 font-medium">Compliance Rate</span>
-                  <span className="font-bold text-indigo-600 font-mono">
-                    {checkSheets.length ? Math.round((completedCount / checkSheets.length) * 100) : 0}%
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-2">
-                  <div
-                    className="bg-indigo-600 h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${checkSheets.length ? (completedCount / checkSheets.length) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-                <div className="text-[11px] text-slate-500 flex items-center justify-between">
-                  <span className="font-medium text-emerald-700">{completedCount} Executed</span>
-                  <span className="text-amber-700 font-semibold">{dueCount} Pending</span>
-                </div>
-              </>
-            )}
-
-            {isOp3 && (
-              <>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-600 font-medium">Tea Dispatched</span>
-                  <span className="font-bold text-amber-600 font-mono">
-                    {teaSummary?.totalDeliveredLiters || 0} Liters
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-600 space-y-1">
-                  <div className="flex justify-between">
-                    <span>Consumed:</span>
-                    <span className="font-bold text-emerald-700 font-mono">
-                      {teaSummary?.totalConsumedLiters || 0} L
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Wastage:</span>
-                    <span className="font-bold text-rose-600 font-mono">
-                      {teaSummary?.totalWasteLiters || 0} L
-                    </span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {isOT && (
-              <>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-600 font-medium">Active Department</span>
-                  <span className="font-bold text-blue-700 font-mono">
-                    {currentUser?.department?.code || "DEPT"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-600 space-y-1">
-                  <div className="flex justify-between">
-                    <span>2-Hour OT:</span>
-                    <span className="font-bold text-blue-600 font-mono">
-                      {otSummary?.totalTwoHourCount || 0} Persons
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>3-Hour OT:</span>
-                    <span className="font-bold text-purple-600 font-mono">
-                      {otSummary?.totalThreeHourCount || 0} Persons
-                    </span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {isAdmin && (
-              <>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="text-slate-600 font-medium">Facility Status</span>
-                  <span className="font-bold text-indigo-600 font-mono">Live Master</span>
-                </div>
-                <div className="text-[11px] text-slate-600 space-y-1">
-                  <div className="flex justify-between">
-                    <span>Checksheets:</span>
-                    <span className="font-semibold text-emerald-700">{completedCount} / {checkSheets.length}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Tea Log:</span>
-                    <span className="font-semibold text-amber-700">{teaSummary?.totalDeliveredLiters || 0} L</span>
-                  </div>
-                </div>
-              </>
-            )}
+            <p className="text-[11px] sm:text-xs text-slate-500 truncate">{roleHeader.subtitle}</p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={fetchData}
+          disabled={loading}
+          aria-label="Refresh floor overview"
+          className="h-9 w-9 sm:h-10 sm:w-auto sm:px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 active:scale-95 transition cursor-pointer"
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+          <span className="hidden sm:inline">Refresh</span>
+        </button>
       </div>
 
-      {/* 2. CORE OPERATIONS MODULES (CLEAN SAAS CARDS FILTERED STRICTLY BY ROLE) */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              {isOp1 && "Operator 1 Assigned Modules"}
-              {isOp2 && "Operator 2 Assigned Modules"}
-              {isOp3 && "Operator 3 Assigned Modules"}
-              {isOT && "Overtime Supervisor Module"}
-              {isAdmin && "Floor Operations Modules"}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isOp1 && "Food counter readiness, plate counts, and shared biscuit inventory ledger."}
-              {isOp2 && "54 Operational and autonomous maintenance checksheets and shared biscuit inventory."}
-              {isOp3 && "Shop floor kettle tea delivery, returns, and wastage management."}
-              {isOT && "Department-locked overtime attendance roster."}
-              {isAdmin && "Instant access to food counter readiness, tea distribution, checksheets, and pantry audit."}
+      {/* 2. 2-COLUMN MOBILE ROLE KPI TELEMETRY */}
+      {isOp1 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Plates Consumed
+              </span>
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <UtensilsCrossed className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {counterSummary?.consumedPlates || 0}
+              <span className="text-xs font-normal text-slate-400 ml-1">
+                / {counterSummary?.totalPlates || 0}
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-700 font-semibold truncate">
+              {counterSummary?.allCountersReady ? "All counters ready" : "Service in progress"}
             </p>
-          </div>
-          <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 hidden sm:inline-flex items-center gap-1.5">
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Leftover Balance
+              </span>
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                <Activity className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+              {counterSummary?.balancePlates || 0}
+              <span className="text-xs font-normal text-slate-400 ml-1">plates</span>
+            </div>
+            <p className="text-[11px] text-slate-500 truncate">Across active shifts</p>
+          </Card>
+
+          <Card className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Biscuit Pantry
+              </span>
+              <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <PackageCheck className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {stockTotals.totalClosing}
+              <span className="text-xs font-normal text-slate-400 ml-1">pkts</span>
+            </div>
+            <p className="text-[11px] text-slate-500 truncate">Used today: {stockTotals.totalUsed} pkts</p>
+          </Card>
+        </div>
+      )}
+
+      {isOp2 && (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Compliance SLA
+              </span>
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {compliancePct}%
+            </div>
+            <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-[#0052CC] h-full rounded-full transition-all duration-500"
+                style={{ width: `${compliancePct}%` }}
+              />
+            </div>
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Tasks Today
+              </span>
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {completedCount}
+              <span className="text-xs font-normal text-slate-400 ml-1">/ {checkSheets.length}</span>
+            </div>
+            <p className="text-[11px] font-semibold text-amber-700 truncate">{dueCount} action due</p>
+          </Card>
+        </div>
+      )}
+
+      {isOp3 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Delivered</span>
+              <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                <Coffee className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {teaSummary?.totalDeliveredLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
+            </div>
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Net Consumed</span>
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <Droplets className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-emerald-700 font-mono tabular-nums">
+              {teaSummary?.totalConsumedLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
+            </div>
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Returned</span>
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center">
+                <Activity className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+              {teaSummary?.totalReturnedLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
+            </div>
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Wastage</span>
+              <span className="w-7 h-7 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <Coffee className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-rose-600 font-mono tabular-nums">
+              {teaSummary?.totalWasteLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {isOT && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">2-Hour OT</span>
+              <span className="w-7 h-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                <Clock className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {otSummary?.totalTwoHourCount || 0}
+            </div>
+          </Card>
+
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">3-Hour OT</span>
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center">
+                <Clock className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+              {otSummary?.totalThreeHourCount || 0}
+            </div>
+          </Card>
+
+          <Card className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Total OT Headcount</span>
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <Users className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="text-xl font-extrabold text-emerald-700 font-mono tabular-nums">
+              {(otSummary?.totalTwoHourCount || 0) + (otSummary?.totalThreeHourCount || 0)}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {isAdmin && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Checksheets</span>
+            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              {completedCount} <span className="text-xs font-normal text-slate-400">/ {checkSheets.length}</span>
+            </div>
+          </Card>
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Tea Sent</span>
+            <div className="text-xl font-extrabold text-amber-700 font-mono tabular-nums">
+              {teaSummary?.totalDeliveredLiters || 0} L
+            </div>
+          </Card>
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Plates Served</span>
+            <div className="text-xl font-extrabold text-emerald-700 font-mono tabular-nums">
+              {counterSummary?.consumedPlates || 0}
+            </div>
+          </Card>
+          <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Biscuits Left</span>
+            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+              {stockTotals.totalClosing}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* 3. ASSIGNED MODULES - CLEAN GROUPED ACTION ROWS */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Quick Workspaces
+          </h2>
+          <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Live Sync
           </span>
         </div>
 
-        {/* Dynamic Grid: Cards rendered strictly according to role */}
-        <div className={`grid ${isOp1 || isOp2 ? "grid-cols-1 md:grid-cols-2" : isOp3 || isOT ? "grid-cols-1" : "grid-cols-2 lg:grid-cols-4"} gap-3 sm:gap-4`}>
-          {/* Card: Counters & Plates (Op 1 & Admins Only) */}
-          {(isOp1 || isAdmin) && (
-            <Link href="/operator/counters" className="group">
-              <div className="h-full bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:border-emerald-400 hover:shadow-sm transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-                      <UtensilsCrossed className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      Shift 1 / Gen / 2 / 3 / VIP
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-emerald-700 transition-colors">
-                      Counters &amp; Plates
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Shift 1 Breakfast &amp; Lunch, General Shift, Shift 2 Snacks &amp; Dinner, Shift 3, and VIP plate audits with dual opening/closing camera proof.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-medium">
-                  <span>Plates Logged</span>
-                  <span className="text-emerald-700 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                    Manage Counters →
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden md:grid md:grid-cols-2 md:divide-y-0 md:gap-3 md:bg-transparent md:border-0 md:shadow-none">
+          {modules.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <Link
+                key={mod.href}
+                href={mod.href}
+                className="flex items-center justify-between gap-3 p-3.5 md:p-4 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs hover:bg-slate-50/70 md:hover:border-[#0052CC]/50 transition active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${mod.iconTone}`}>
+                    <Icon className="w-5 h-5" />
                   </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#0A2540] truncate">{mod.title}</h3>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
+                  </div>
                 </div>
-              </div>
-            </Link>
-          )}
 
-          {/* Card: 54 Checksheets (Op 2 & Admins Only) */}
-          {(isOp2 || isAdmin) && (
-            <Link href="/operator/checksheets" className="group">
-              <div className="h-full bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
-                      <ClipboardCheck className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
-                      0–25 Main &amp; 26–50+ JH
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors">
-                      54 Operational Checksheets
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      25 Main Kitchen Hygiene sheets &amp; 25 JH Autonomous Maintenance machine checksheets with live camera upload.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-medium">
-                  <span>{completedCount} / {checkSheets.length} Done</span>
-                  <span className="text-indigo-600 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                    Open Catalog →
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-mono font-bold text-[#0052CC] bg-blue-50 px-2.5 py-1 rounded-full tabular-nums">
+                    {mod.pill}
                   </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
-              </div>
-            </Link>
-          )}
-
-          {/* Card: Biscuit Inventory Audit (Op 1, Op 2 & Admins Only - Shared Sync) */}
-          {(isOp1 || isOp2 || isAdmin) && (
-            <Link href="/operator/biscuit-audit" className="group">
-              <div className="h-full bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:border-purple-400 hover:shadow-sm transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
-                      <PackageCheck className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-purple-600" />
-                      Shared Sync (Op 1 ⟷ Op 2)
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-purple-600 transition-colors">
-                      Biscuit Inventory Audit
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Parle-G &amp; 4 products daily roll-over ledger. Opening balance automatically carries over with two-way operator notifications.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-medium">
-                  <span>5 Products Active</span>
-                  <span className="text-purple-600 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                    View Ledger →
-                  </span>
-                </div>
-              </div>
-            </Link>
-          )}
-
-          {/* Card: Tea Logistics (Op 3 & Admins Only) */}
-          {(isOp3 || isAdmin) && (
-            <Link href="/operator/tea-delivery" className="group">
-              <div className="h-full bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:border-amber-400 hover:shadow-sm transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                      <Coffee className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
-                      {teaSummary?.totalDeliveredLiters || 0} L Dispatched
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-amber-600 transition-colors">
-                      Tea Logistics &amp; Wastage
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Shop floor kettle distribution in Liters, returns, automated net consumption, and wastage across Shift 1, Shift 2, and offices.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-medium">
-                  <span>Waste: {teaSummary?.totalWasteLiters || 0} L</span>
-                  <span className="text-amber-600 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                    Log Dispatch →
-                  </span>
-                </div>
-              </div>
-            </Link>
-          )}
-
-          {/* Card: Overtime Log (OT Supervisor & Admins Only) */}
-          {(isOT || isAdmin) && (
-            <Link href="/operator/overtime" className="group">
-              <div className="h-full bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:border-blue-400 hover:shadow-sm transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
-                      <Clock className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">
-                      2h &amp; 3h OT Roster
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-blue-600 transition-colors">
-                      Department Overtime (OT)
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Log employee overtime attendance for {currentUser?.department?.name || "your department"}. Track headcounts and lock rosters.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 font-medium">
-                  <span>Dept Locked</span>
-                  <span className="text-blue-600 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                    Record Overtime →
-                  </span>
-                </div>
-              </div>
-            </Link>
-          )}
+              </Link>
+            );
+          })}
         </div>
       </div>
 
-      {/* 3. MAIN WORKSPACE / TASKBOARD BASED ON OPERATOR ROLE */}
-
-      {/* A. OPERATOR 1 WORKSPACE: MEAL COUNTER STATUS & QUICK SERVICE SNAPSHOT */}
+      {/* 4. ROLE-SCOPED WORKSPACE SNAPSHOT */}
       {isOp1 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900">Today's Meal Counter Service Status</h3>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Dual Photo Verification
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Monitor service readiness and recorded plate counts across Shift 1, General Shift, Shift 2, Shift 3, and VIP Dining.
-              </p>
-            </div>
-
-            <Link href="/operator/counters">
-              <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer">
-                <UtensilsCrossed className="w-4 h-4" />
-                <span>Open Counter Management</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Today&apos;s Counter Status
+            </h2>
+            <Link
+              href="/operator/counters"
+              className="text-xs font-bold text-[#0052CC] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Manage All</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* Quick Counter Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Shift 1 Breakfast */}
-            {(() => {
-              const pill = getCounterStatusPill(shift1Breakfast);
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3 md:divide-y-0 md:bg-transparent md:border-0 md:shadow-none">
+            {counterSnapshots.map((item) => {
+              const st = getCounterStatusMeta(item.log);
               return (
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Shift 1 Breakfast</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
-                      {pill.label}
-                    </span>
+                <Link
+                  key={item.key}
+                  href="/operator/counters"
+                  className="p-3.5 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] font-bold text-[#0A2540] truncate">{item.title}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${st.tone}`}>
+                        {st.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 text-[11px] text-slate-500">
+                      <span className={`inline-flex items-center gap-1 ${item.log?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
+                        <Camera className="w-3 h-3" /> Open
+                      </span>
+                      <span className={`inline-flex items-center gap-1 ${item.log?.closingPhoto ? "text-[#0052CC] font-semibold" : "text-slate-400"}`}>
+                        <Camera className="w-3 h-3" /> Close
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-600 flex justify-between">
-                    <span>Plates:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {shift1Breakfast?.consumedPlates || 0} consumed / {shift1Breakfast?.totalPlates || 0} prepared
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                    <span className={`flex items-center gap-1 ${shift1Breakfast?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Opening
-                    </span>
-                    <span>•</span>
-                    <span className={`flex items-center gap-1 ${shift1Breakfast?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Closing
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
 
-            {/* Shift 1 Lunch */}
-            {(() => {
-              const pill = getCounterStatusPill(shift1Lunch);
-              return (
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Shift 1 Lunch</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
-                      {pill.label}
-                    </span>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                      {item.log?.consumedPlates || 0} / {item.log?.totalPlates || 0}
+                    </div>
+                    <div className="text-[10px] text-slate-400">plates</div>
                   </div>
-                  <div className="text-xs text-slate-600 flex justify-between">
-                    <span>Plates:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {shift1Lunch?.consumedPlates || 0} consumed / {shift1Lunch?.totalPlates || 0} prepared
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                    <span className={`flex items-center gap-1 ${shift1Lunch?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Opening
-                    </span>
-                    <span>•</span>
-                    <span className={`flex items-center gap-1 ${shift1Lunch?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Closing
-                    </span>
-                  </div>
-                </div>
+                </Link>
               );
-            })()}
+            })}
 
-            {/* General Shift Lunch */}
-            {(() => {
-              const pill = getCounterStatusPill(genLunch);
-              return (
-                <div className="p-4 rounded-xl border border-sky-200/80 bg-sky-50/30 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-sky-950">General Shift Lunch</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${pill.color}`}>
-                      {pill.label}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-600 flex justify-between">
-                    <span>Plates:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {genLunch?.consumedPlates || 0} consumed / {genLunch?.totalPlates || 0} prepared
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-sky-100">
-                    <span className={`flex items-center gap-1 ${genLunch?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Opening
-                    </span>
-                    <span>•</span>
-                    <span className={`flex items-center gap-1 ${genLunch?.closingPhoto ? "text-indigo-700 font-semibold" : "text-slate-400"}`}>
-                      <Camera className="w-3 h-3" /> Closing
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Shift 2 Snacks & Dinner */}
+            {/* Shift 2 Summary Row */}
             {(() => {
               const s2Active = shift2Snacks?.status === "OPEN" || shift2Dinner?.status === "OPEN";
               const s2Closed = shift2Snacks?.status === "CLOSED" && shift2Dinner?.status === "CLOSED";
+              const pill = s2Closed
+                ? { label: "Closed", cls: "bg-blue-50 text-[#0052CC] border-blue-200/80" }
+                : s2Active
+                ? { label: "Live", cls: "bg-emerald-50 text-emerald-700 border-emerald-200/80" }
+                : { label: "Pending", cls: "bg-slate-100 text-slate-600 border-slate-200/80" };
               return (
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Shift 2 (Snacks &amp; Dinner)</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${s2Closed ? "bg-indigo-100 text-indigo-800" : s2Active ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
-                      {s2Closed ? "Closed" : s2Active ? "Service Active" : "Pending"}
-                    </span>
+                <Link
+                  href="/operator/counters"
+                  className="p-3.5 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] font-bold text-[#0A2540] truncate">Shift 2 Snacks &amp; Dinner</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${pill.cls}`}>
+                        {pill.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Snacks: {shift2Snacks?.status || "Pending"} &bull; Dinner: {shift2Dinner?.status || "Pending"}
+                    </p>
                   </div>
-                  <div className="text-xs text-slate-600 flex justify-between">
-                    <span>Total Plates:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      {(shift2Snacks?.consumedPlates || 0) + (shift2Dinner?.consumedPlates || 0)} consumed
-                    </span>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                      {(shift2Snacks?.consumedPlates || 0) + (shift2Dinner?.consumedPlates || 0)}
+                    </div>
+                    <div className="text-[10px] text-slate-400">consumed</div>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                    <span>Snacks: {shift2Snacks?.status || "Not Set"}</span>
-                    <span>•</span>
-                    <span>Dinner: {shift2Dinner?.status || "Not Set"}</span>
-                  </div>
-                </div>
+                </Link>
               );
             })()}
 
-            {/* Shift 3 Night Service */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Shift 3 (Night Snacks &amp; Dinner)</span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${shift3Snacks?.isReady || shift3Dinner?.isReady ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>
-                  {shift3Snacks?.isReady || shift3Dinner?.isReady ? "Active" : "Pending"}
-                </span>
+            {/* Shift 3 Night Summary Row */}
+            <Link
+              href="/operator/counters"
+              className="p-3.5 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-bold text-[#0A2540] truncate">Shift 3 Night Kitchen</span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                      shift3Snacks?.status === "OPEN" || shift3Dinner?.status === "OPEN"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                        : "bg-slate-100 text-slate-600 border-slate-200/80"
+                    }`}
+                  >
+                    {shift3Snacks?.status === "OPEN" || shift3Dinner?.status === "OPEN" ? "Live" : "Pending"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 truncate">Night snacks &amp; midnight dinner</p>
               </div>
-              <div className="text-xs text-slate-600 flex justify-between">
-                <span>Night Shift:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {(shift3Snacks?.consumedPlates || 0) + (shift3Dinner?.consumedPlates || 0)} consumed
-                </span>
+              <div className="text-right shrink-0">
+                <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                  {(shift3Snacks?.consumedPlates || 0) + (shift3Dinner?.consumedPlates || 0)}
+                </div>
+                <div className="text-[10px] text-slate-400">consumed</div>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                <span>Night Kitchen Service</span>
-              </div>
-            </div>
+            </Link>
 
-            {/* VIP Dining Suite */}
-            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/30 space-y-3 md:col-span-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                  <Crown className="w-4 h-4 text-amber-600" /> VIP Dining Suite (4 Meals)
+            {/* VIP Dining Suite Row */}
+            <Link
+              href="/operator/counters"
+              className="p-3.5 bg-amber-50/30 md:rounded-2xl md:border md:border-amber-200/80 md:shadow-xs flex items-center justify-between gap-3 hover:bg-amber-50/60 transition"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200">
-                  Executive Service
-                </span>
+                <div className="min-w-0">
+                  <div className="text-[13px] font-bold text-[#0A2540] truncate">VIP Dining Suite</div>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {vipLogs.length} / 4 executive meals logged
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-slate-600">
-                Breakfast, Lunch, Snacks, and Dinner with VIP filters, preparation readiness flags, and guest plate audit.
-              </p>
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-100">
-                <span className="text-slate-500">Recorded Sessions: {vipLogs.length}</span>
-                <Link href="/operator/counters" className="text-amber-800 font-bold hover:underline">
-                  Open VIP Suite →
-                </Link>
-              </div>
-            </div>
+              <ChevronRight className="w-4 h-4 text-amber-700 shrink-0" />
+            </Link>
           </div>
         </div>
       )}
 
-      {/* B. OPERATOR 2 WORKSPACE (OR ADMIN): CHECKSHEETS TASKBOARD WITH THE 2 CLIENT TABS */}
+      {/* B. OPERATOR 2 OR ADMIN: CHECKSHEETS TASKBOARD */}
       {(isOp2 || isAdmin) && (
-        <div className="space-y-4 pt-2">
-          {/* Checksheet Header & 2 Tabs (0-25 Main vs 26-50+ JH) */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              {/* PRIMARY 2 TABS REQUESTED BY USER */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar whitespace-nowrap shrink-0">
-                <button
-                  onClick={() => setChecksheetGroup("MAIN")}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
-                    checksheetGroup === "MAIN"
-                      ? "bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200"
-                      : "bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
-                  }`}
-                >
-                  <UtensilsCrossed className="w-4 h-4" />
-                  <span>0–25 Main Checksheets</span>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                      checksheetGroup === "MAIN"
-                        ? "bg-white/20 text-white font-bold"
-                        : "bg-indigo-200 text-indigo-900 font-semibold"
-                    }`}
-                  >
-                    {mainDone} / {countMain}
-                  </span>
-                </button>
+        <div className="space-y-3 pt-1">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-3">
+            {/* Group Segmented Control */}
+            <div className="bg-slate-200/75 p-1 rounded-2xl grid grid-cols-3 gap-1">
+              <button
+                type="button"
+                onClick={() => setChecksheetGroup("MAIN")}
+                className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  checksheetGroup === "MAIN" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                }`}
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Main ({mainDone}/{countMain})</span>
+              </button>
 
-                <button
-                  onClick={() => setChecksheetGroup("JH")}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
-                    checksheetGroup === "JH"
-                      ? "bg-purple-600 text-white shadow-sm ring-2 ring-purple-200"
-                      : "bg-purple-50/80 text-purple-700 hover:bg-purple-100 border border-purple-200"
-                  }`}
-                >
-                  <Wrench className="w-4 h-4" />
-                  <span>26–50+ JH Checksheets</span>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                      checksheetGroup === "JH"
-                        ? "bg-white/20 text-white font-bold"
-                        : "bg-purple-200 text-purple-900 font-semibold"
-                    }`}
-                  >
-                    {jhDone} / {countJH}
-                  </span>
-                </button>
+              <button
+                type="button"
+                onClick={() => setChecksheetGroup("JH")}
+                className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  checksheetGroup === "JH" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                }`}
+              >
+                <Wrench className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">JH ({jhDone}/{countJH})</span>
+              </button>
 
-                <button
-                  onClick={() => setChecksheetGroup("ALL")}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                    checksheetGroup === "ALL"
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
-                  }`}
-                >
-                  All ({checkSheets.length})
-                </button>
-              </div>
-
-              {/* Search Bar & Refresh */}
-              <div className="flex items-center gap-2 w-full md:w-auto">
-                <div className="relative flex-1 md:w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search by code or machine..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-600 shadow-2xs"
-                  />
-                </div>
-                <button
-                  onClick={fetchData}
-                  disabled={loading}
-                  className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
-                  title="Refresh Tasks"
-                >
-                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setChecksheetGroup("ALL")}
+                className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                  checksheetGroup === "ALL" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                }`}
+              >
+                <span>All ({checkSheets.length})</span>
+              </button>
             </div>
 
-            {/* Secondary Status Filter Pills (Action Required / Completed / All) */}
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-100 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
-              <button
-                onClick={() => setChecksheetTab("DUE")}
-                className={`flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  checksheetTab === "DUE"
-                    ? "bg-amber-500 text-white shadow-xs"
-                    : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
-                }`}
-              >
-                <Clock className="w-3 h-3" />
-                <span>Action Required</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${checksheetTab === "DUE" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
-                  {dueCount}
-                </span>
-              </button>
+            {/* Search & Status Filters */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  placeholder="Search checksheet code or machine..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full h-10 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                />
+              </div>
 
-              <button
-                onClick={() => setChecksheetTab("COMPLETED")}
-                className={`flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  checksheetTab === "COMPLETED"
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
-                }`}
-              >
-                <CheckCircle2 className="w-3 h-3" />
-                <span>Completed</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${checksheetTab === "COMPLETED" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
-                  {completedCount}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setChecksheetTab("ALL")}
-                className={`flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  checksheetTab === "ALL"
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
-                }`}
-              >
-                <Layers className="w-3 h-3" />
-                <span>All Status</span>
-              </button>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { key: "DUE", label: `Due (${dueCount})` },
+                  { key: "COMPLETED", label: `Done (${completedCount})` },
+                  { key: "ALL", label: "All Status" },
+                ].map((st) => (
+                  <button
+                    key={st.key}
+                    type="button"
+                    onClick={() => setChecksheetTab(st.key)}
+                    className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+                      checksheetTab === st.key
+                        ? "bg-[#0A2540] text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Check Sheet Task Cards Grid */}
           {loading ? (
-            <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-slate-200">
-              <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
-              <p className="text-xs text-slate-500">Loading scheduled check sheets...</p>
+            <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 space-y-2">
+              <RefreshCw className="w-6 h-6 text-[#0052CC] animate-spin mx-auto" />
+              <p className="text-xs text-slate-500">Loading checksheets...</p>
             </div>
           ) : filteredTasks.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-white border border-slate-200 space-y-3 shadow-xs">
-              <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto opacity-80" />
-              <h3 className="text-base font-bold text-slate-900">All Scheduled Tasks Clear</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                {checksheetTab === "DUE"
-                  ? "No pending check sheets found in this group! Good job on maintaining full compliance."
-                  : "No check sheets found matching the current criteria."}
-              </p>
+            <div className="p-8 text-center rounded-2xl bg-white border border-slate-200/80 space-y-2 shadow-xs">
+              <CheckCircle2 className="w-9 h-9 text-emerald-500 mx-auto" />
+              <h3 className="text-sm font-bold text-[#0A2540]">All Clear</h3>
+              <p className="text-xs text-slate-500">No checksheets match your selected filters.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {paginatedTasks.map((task) => (
-                <div
-                  key={task._id}
-                  className="flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-indigo-300 hover:shadow-sm transition-all group"
-                >
-                  <div className="space-y-3">
-                    {/* Category & Status */}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                        {task.group === "MAIN" ? "0–25 Main" : "26–50+ JH"}
-                      </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${task.statusColor}`}>
-                        {task.statusLabel}
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-xs font-mono font-bold text-indigo-600">{task.code}</span>
-                        <span className="text-[10px] text-slate-400">• {task.frequency || "Daily"}</span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors line-clamp-2">
-                        {task.title}
-                      </h3>
-                    </div>
-
-                    {/* Metadata */}
-                    <div className="space-y-1.5 pt-1 text-xs text-slate-500">
+            <>
+              {/* Mobile Grouped Inset Rows */}
+              <div className="md:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
+                {paginatedTasks.map((task) => (
+                  <Link
+                    key={task._id}
+                    href={`/operator/execute/${task._id}`}
+                    className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
-                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="truncate">
-                          {typeof task.department === "object" ? task.department?.name : task.department || "Canteen Main Kitchen"}
+                        <span className="text-[11px] font-mono font-bold text-[#0052CC]">{task.code}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full border ${task.statusColor}`}>
+                          {task.statusLabel}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          <span>SLA: {task.slaHours || 2}h target</span>
+                      <h3 className="text-[13px] font-bold text-slate-900 leading-snug line-clamp-1">
+                        {task.title}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {typeof task.department === "object" ? task.department?.name : task.department || "Main Kitchen"}{" "}
+                        &bull; SLA {task.slaHours || 2}h
+                      </p>
+                    </div>
+                    <span
+                      className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center shrink-0 ${
+                        task.taskStatus === "COMPLETED"
+                          ? "bg-slate-100 text-slate-700"
+                          : "bg-[#0052CC] text-white"
+                      }`}
+                    >
+                      {task.taskStatus === "COMPLETED" ? "View" : "Start"}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+
+              {/* Desktop Cards */}
+              <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {paginatedTasks.map((task) => (
+                  <div
+                    key={task._id}
+                    className="flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-[#0052CC]/50 transition-all group"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                          {task.group === "MAIN" ? "0–25 Main" : "26–50+ JH"}
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${task.statusColor}`}>
+                          {task.statusLabel}
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="text-xs font-mono font-bold text-[#0052CC]">{task.code}</span>
+                          <span className="text-[10px] text-slate-400">&bull; {task.frequency || "Daily"}</span>
                         </div>
-                        {task.photoRequirement !== "none" && (
-                          <div className="flex items-center gap-1 text-indigo-600 font-medium">
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Photo Proof</span>
-                          </div>
-                        )}
+                        <h3 className="text-sm font-bold text-[#0A2540] leading-snug line-clamp-2">{task.title}</h3>
+                      </div>
+
+                      <div className="space-y-1 text-xs text-slate-500">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span className="truncate">
+                            {typeof task.department === "object"
+                              ? task.department?.name
+                              : task.department || "Canteen Main Kitchen"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px]">
+                          <span>SLA: {task.slaHours || 2}h</span>
+                          {task.photoRequirement !== "none" && (
+                            <span className="text-[#0052CC] font-semibold inline-flex items-center gap-1">
+                              <Camera className="w-3 h-3" /> Photo
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Footer Action */}
-                  <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">
-                      {task.fields?.length || 0} checkpoints
-                    </span>
-
-                    <Link href={`/operator/execute/${task._id}`}>
-                      <button
-                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          task.taskStatus === "COMPLETED"
-                            ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                            : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-                        }`}
-                      >
-                        <span>{task.taskStatus === "COMPLETED" ? "View Sheet" : "Execute"}</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </Link>
+                    <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">{task.fields?.length || 0} checkpoints</span>
+                      <Link href={`/operator/execute/${task._id}`}>
+                        <button
+                          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            task.taskStatus === "COMPLETED"
+                              ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                              : "bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs"
+                          }`}
+                        >
+                          <span>{task.taskStatus === "COMPLETED" ? "View" : "Execute"}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </>
           )}
 
-          {/* Pagination Controls */}
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onPageSizeChange={setPageSize}
-            totalItems={filteredTasks.length}
-          />
-        </div>
-      )}
-
-      {/* C. OPERATOR 3 WORKSPACE: TEA DISTRIBUTION & WASTAGE SNAPSHOT */}
-      {isOp3 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900">Today's Shop Floor Tea Logistics</h3>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                  Liters Accounting
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Kettle distribution across Shift 1 Morning &amp; Afternoon, Shift 2, and other plant offices.
-              </p>
+          {filteredTasks.length > pageSize && (
+            <div className="p-2.5 bg-white rounded-2xl border border-slate-200/80">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                pageSize={pageSize}
+                onPageSizeChange={setPageSize}
+                totalItems={filteredTasks.length}
+              />
             </div>
-
-            <Link href="/operator/tea-delivery">
-              <button className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer">
-                <Coffee className="w-4 h-4" />
-                <span>Open Tea Delivery Console</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <div className="text-xs text-slate-500 font-medium">Delivered Liters</div>
-              <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-                {teaSummary?.totalDeliveredLiters || 0} L
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Shop floor dispatch</div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <div className="text-xs text-slate-500 font-medium">Returned Liters</div>
-              <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-                {teaSummary?.totalReturnedLiters || 0} L
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Unconsumed kettle tea</div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <div className="text-xs text-emerald-700 font-medium">Net Consumed</div>
-              <div className="text-2xl font-bold text-emerald-700 mt-1 font-mono">
-                {teaSummary?.totalConsumedLiters || 0} L
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Floor consumption</div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <div className="text-xs text-rose-700 font-medium">Wastage</div>
-              <div className="text-2xl font-bold text-rose-700 mt-1 font-mono">
-                {teaSummary?.totalWasteLiters || 0} L
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Discarded or cold</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* D. OT SUPERVISOR WORKSPACE: OVERTIME (OT) SNAPSHOT */}
-      {isOT && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900">
-                  {currentUser?.department?.name || "Department"} Overtime Log
-                </h3>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                  Locked Department
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Record shift overtime attendance for your personnel. Slots: 2-Hour and 3-Hour Overtime.
-              </p>
-            </div>
-
-            <Link href="/operator/overtime">
-              <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer">
-                <Clock className="w-4 h-4" />
-                <span>Open Overtime Register</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50">
-              <div className="text-xs text-blue-700 font-medium">2-Hour OT Count</div>
-              <div className="text-3xl font-extrabold text-blue-900 mt-1 font-mono">
-                {otSummary?.totalTwoHourCount || 0}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Workers on 2-hour slot</div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/50">
-              <div className="text-xs text-purple-700 font-medium">3-Hour OT Count</div>
-              <div className="text-3xl font-extrabold text-purple-900 mt-1 font-mono">
-                {otSummary?.totalThreeHourCount || 0}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Workers on 3-hour slot</div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <div className="text-xs text-slate-600 font-medium">Total OT Personnel</div>
-              <div className="text-3xl font-extrabold text-slate-900 mt-1 font-mono">
-                {(otSummary?.totalTwoHourCount || 0) + (otSummary?.totalThreeHourCount || 0)}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Active overtime headcount</div>
-            </div>
-          </div>
+          )}
         </div>
       )}
     </div>
