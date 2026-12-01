@@ -1,26 +1,13 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
-  Navbar,
-  Tabbar,
-  TabbarLink,
-  List,
-  ListItem,
   Toggle,
-  Stepper,
-  Segmented,
-  SegmentedButton,
   Sheet,
   Actions,
   ActionsGroup,
   ActionsLabel,
   ActionsButton,
-  Card,
-  Badge,
-  Button,
-  BlockTitle,
-  Progressbar,
   Toast,
 } from "konsta/react";
 import {
@@ -40,10 +27,17 @@ import {
   LogOut,
   FileSpreadsheet,
   FileText,
-  Sparkles,
   UserCheck,
   ChevronRight,
+  ChevronLeft,
+  ArrowLeft,
   Plus,
+  Minus,
+  Bell,
+  Search,
+  Check,
+  SlidersHorizontal,
+  Smartphone,
 } from "lucide-react";
 import {
   PREVIEW_ROLES,
@@ -53,8 +47,75 @@ import {
   INITIAL_RECIPIENTS,
 } from "../mockData";
 
+function AppAvatar({ name, role }) {
+  const initials = (name || "B")
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="w-9 h-9 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0 tracking-tight shadow-xs">
+      {initials}
+    </div>
+  );
+}
+
+function StatusPill({ status }) {
+  if (status === "DEFECT") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200/80">
+        <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+        Defect
+      </span>
+    );
+  }
+  if (status === "APPROVED") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+        Verified
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+      Pending
+    </span>
+  );
+}
+
+function TouchStepper({ value, step = 1, min = 0, max = 9999, onChange }) {
+  return (
+    <div className="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200/80 p-0.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(min, Number((value - step).toFixed(1))))}
+        className="w-8 h-8 rounded-lg bg-white text-slate-700 active:bg-slate-200 flex items-center justify-center shadow-2xs transition cursor-pointer"
+        aria-label="Decrease"
+      >
+        <Minus className="w-3.5 h-3.5" />
+      </button>
+      <span className="min-w-[44px] px-1.5 text-center text-sm font-bold text-slate-900 tabular-nums">
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(max, Number((value + step).toFixed(1))))}
+        className="w-8 h-8 rounded-lg bg-[#0052CC] text-white active:bg-[#0041A3] flex items-center justify-center shadow-2xs transition cursor-pointer"
+        aria-label="Increase"
+      >
+        <Plus className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export default function MobileScreens({
   platform,
+  onChangePlatform,
   roleCode,
   onChangeRole,
   isOffline,
@@ -66,33 +127,36 @@ export default function MobileScreens({
   const [isLocked, setIsLocked] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
 
-  // Operator 2: Checksheets state
+  // Operator 2: Checksheets + Push Detail Screen
   const [checksheets, setChecksheets] = useState(INITIAL_CHECKSHEETS);
   const [csFilter, setCsFilter] = useState("ALL");
+  const [csQuery, setCsQuery] = useState("");
   const [editingSheet, setEditingSheet] = useState(null);
-  const [photoAttached, setPhotoAttached] = useState(false);
+  const [attachedPhotoPreview, setAttachedPhotoPreview] = useState(null);
+  const fileInputRef = useRef(null);
 
-  // Operator 1: Counters state
+  // Operator 1: Counters
   const [shiftTab, setShiftTab] = useState("SHIFT_1");
   const [counters, setCounters] = useState(INITIAL_COUNTERS);
   const [confirmCountersOpen, setConfirmCountersOpen] = useState(false);
 
-  // Operator 3: Tea Kettle state
+  // Operator 3: Tea Kettles
   const [teaLogs, setTeaLogs] = useState(INITIAL_TEA_KETTLE_LOGS);
+  const [selectedShop, setSelectedShop] = useState("Engine Assembly Bay 1");
   const [newKettleDispatched, setNewKettleDispatched] = useState(25);
   const [newKettleReturned, setNewKettleReturned] = useState(1);
 
-  // OT Supervisor state
+  // OT Supervisor
   const [otShift, setOtShift] = useState("SHIFT_1");
   const [twoHourOt, setTwoHourOt] = useState(14);
   const [threeHourOt, setThreeHourOt] = useState(6);
 
-  // Admin state
+  // Admin
   const [recipients, setRecipients] = useState(INITIAL_RECIPIENTS);
   const [selectedDefect, setSelectedDefect] = useState(null);
   const [dispatchActionsOpen, setDispatchActionsOpen] = useState(false);
 
-  // Toast feedback
+  // Native Feedback Toast
   const [toastMsg, setToastMsg] = useState("");
   const triggerToast = (msg) => {
     setToastMsg(msg);
@@ -108,6 +172,7 @@ export default function MobileScreens({
     () => checksheets.filter((c) => c.status !== "PENDING").length,
     [checksheets]
   );
+  const compliancePct = Math.round((completedCount / checksheets.length) * 100);
 
   const totalPrepared = counters.reduce((acc, c) => acc + c.prepared, 0);
   const totalConsumed = counters.reduce((acc, c) => acc + c.consumed, 0);
@@ -119,34 +184,41 @@ export default function MobileScreens({
       ? ((totalReturnedL / totalDispatchedL) * 100).toFixed(1)
       : "0.0";
 
-  // Role change resets sub-tab safely
   const switchRole = (newCode) => {
     onChangeRole(newCode);
     setActiveTab("home");
+    setEditingSheet(null);
   };
 
-  // Biometric / Quick Shift Lock Screen
+  // Real device camera / file handler
+  const handlePhotoSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setAttachedPhotoPreview(url);
+      triggerToast(`Photo captured: ${file.name}`);
+    }
+  };
+
+  // Biometric Shift Lock Screen
   if (isLocked) {
     return (
-      <div className="flex flex-col h-full bg-slate-950 text-white justify-between p-6 select-none">
-        <div className="pt-8 text-center space-y-2">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 mx-auto flex items-center justify-center shadow-lg shadow-indigo-500/30 text-2xl font-black">
+      <div className="flex flex-col h-full bg-[#0A2540] text-white justify-between px-5 py-8 select-none overflow-y-auto no-scrollbar">
+        <div className="text-center space-y-2 pt-2">
+          <div className="w-14 h-14 rounded-2xl bg-white text-[#0A2540] mx-auto flex items-center justify-center text-2xl font-black shadow-md">
             B
           </div>
-          <div className="text-[11px] uppercase tracking-[0.2em] text-indigo-300 font-semibold pt-2">
-            Bajaj Operations OS 2.0
+          <div className="text-[11px] uppercase tracking-[0.2em] text-blue-200 font-semibold pt-2">
+            Bajaj Auto • Akurdi Canteen
           </div>
-          <h2 className="text-xl font-bold">Quick Shift Unlock</h2>
-          <p className="text-xs text-slate-400">
-            Akurdi Plant • Tap below to authenticate with{" "}
+          <h2 className="text-xl font-bold tracking-tight">Shift Terminal Sign-In</h2>
+          <p className="text-xs text-blue-100/75">
+            Tap your role or verify with{" "}
             {platform === "ios" ? "Face ID" : "Fingerprint"}
           </p>
         </div>
 
-        <div className="space-y-2.5 my-auto">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold px-1">
-            Select Role Terminal
-          </div>
+        <div className="space-y-2 my-6">
           {PREVIEW_ROLES.map((r) => (
             <button
               key={r.code}
@@ -154,15 +226,19 @@ export default function MobileScreens({
               onClick={() => {
                 switchRole(r.code);
                 setIsLocked(false);
-                triggerToast(`Unlocked as ${r.name}`);
+                triggerToast(`Signed in as ${r.name}`);
               }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/10 active:bg-white/20 border border-white/10 transition text-left cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/10 active:bg-white/20 border border-white/15 transition text-left cursor-pointer"
             >
-              <div>
-                <div className="text-xs font-bold text-white">{r.name}</div>
-                <div className="text-[10px] text-slate-300">{r.subtitle}</div>
+              <div className="min-w-0 pr-2">
+                <div className="text-sm font-semibold text-white truncate">
+                  {r.name}
+                </div>
+                <div className="text-[11px] text-blue-100/75 truncate">
+                  {r.subtitle}
+                </div>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+              <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white/15 text-white shrink-0">
                 {r.badge}
               </span>
             </button>
@@ -176,33 +252,35 @@ export default function MobileScreens({
             triggerToast(
               platform === "ios"
                 ? "Face ID Verified"
-                : "Biometric Fingerprint Verified"
+                : "Fingerprint Verified"
             );
           }}
-          className="w-full py-3.5 rounded-2xl bg-indigo-600 active:scale-[0.98] transition flex items-center justify-center gap-2 font-semibold text-sm shadow-lg shadow-indigo-600/30 cursor-pointer"
+          className="w-full min-h-[48px] rounded-2xl bg-white text-[#0A2540] active:scale-[0.98] transition flex items-center justify-center gap-2 font-bold text-sm shadow-lg cursor-pointer"
         >
-          <Fingerprint className="w-5 h-5" />
+          <Fingerprint className="w-5 h-5 text-[#0052CC]" />
           <span>
-            Unlock with {platform === "ios" ? "Face ID" : "Biometrics"}
+            Continue with {platform === "ios" ? "Face ID" : "Fingerprint"}
           </span>
         </button>
       </div>
     );
   }
 
-  // Open checksheet editor
+  // Open checksheet in push detail view
   const openChecksheet = (cs) => {
     setEditingSheet(JSON.parse(JSON.stringify(cs)));
-    setPhotoAttached(cs.status !== "PENDING");
+    setAttachedPhotoPreview(cs.status !== "PENDING" ? "DEMO" : null);
   };
 
   const toggleFieldOk = (fieldId) => {
     setEditingSheet((prev) => {
       if (!prev) return prev;
-      const updatedFields = prev.fields.map((f) =>
-        f.id === fieldId ? { ...f, ok: !f.ok } : f
-      );
-      return { ...prev, fields: updatedFields };
+      return {
+        ...prev,
+        fields: prev.fields.map((f) =>
+          f.id === fieldId ? { ...f, ok: !f.ok } : f
+        ),
+      };
     });
   };
 
@@ -227,279 +305,530 @@ export default function MobileScreens({
         cs.id === editingSheet.id ? { ...editingSheet, status: finalStatus } : cs
       )
     );
+    const code = editingSheet.code;
     setEditingSheet(null);
     triggerToast(
-      hasDefect
-        ? `${editingSheet.code} flagged with Defect`
-        : `${editingSheet.code} Verified & Submitted`
+      hasDefect ? `${code} saved with Defect Flag` : `${code} verified & saved`
     );
   };
 
   // Filtered checksheets
   const filteredSheets = checksheets.filter((cs) => {
-    if (csFilter === "DEFECT") return cs.status === "DEFECT";
-    if (csFilter === "PENDING") return cs.status === "PENDING";
-    if (csFilter === "0-25") return cs.group === "0-25";
-    return true;
+    const matchesFilter =
+      csFilter === "ALL" ||
+      (csFilter === "DEFECT" && cs.status === "DEFECT") ||
+      (csFilter === "PENDING" && cs.status === "PENDING") ||
+      (csFilter === "0-25" && cs.group === "0-25");
+    const matchesSearch =
+      !csQuery.trim() ||
+      cs.title.toLowerCase().includes(csQuery.toLowerCase()) ||
+      cs.code.toLowerCase().includes(csQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
   });
 
-  // Dynamic Tabbar configuration per role
+  // Dynamic Bottom Navigation Tabs
   const getTabsForRole = () => {
     if (roleCode === "ADMIN") {
       return [
-        { id: "home", label: "KPIs", icon: ShieldCheck },
-        {
-          id: "defects",
-          label: "Defects",
-          icon: AlertTriangle,
-          badge: defectSheets.length,
-        },
+        { id: "home", label: "Overview", icon: ShieldCheck },
+        { id: "defects", label: "Defects", icon: AlertTriangle, badge: defectSheets.length },
         { id: "dispatch", label: "Dispatch", icon: Send },
-        { id: "profile", label: "Account", icon: UserCheck },
+        { id: "profile", label: "Menu", icon: SlidersHorizontal },
       ];
     }
     if (roleCode === "OPERATOR_1") {
       return [
         { id: "home", label: "Counters", icon: UtensilsCrossed },
-        { id: "profile", label: "Shift / ID", icon: UserCheck },
+        { id: "profile", label: "Menu", icon: SlidersHorizontal },
       ];
     }
     if (roleCode === "OPERATOR_3") {
       return [
         { id: "home", label: "Tea Kettles", icon: Coffee },
-        { id: "profile", label: "Shift / ID", icon: UserCheck },
+        { id: "profile", label: "Menu", icon: SlidersHorizontal },
       ];
     }
     if (roleCode === "OT_SUPERVISOR") {
       return [
-        { id: "home", label: "OT Roster", icon: Clock },
-        { id: "profile", label: "Dept / ID", icon: UserCheck },
+        { id: "home", label: "Overtime", icon: Clock },
+        { id: "profile", label: "Menu", icon: SlidersHorizontal },
       ];
     }
     return [
-      { id: "home", label: "Checksheets", icon: ClipboardCheck, badge: 54 },
-      {
-        id: "defects",
-        label: "Defects",
-        icon: AlertTriangle,
-        badge: defectSheets.length,
-      },
-      { id: "profile", label: "Shift / ID", icon: UserCheck },
+      { id: "home", label: "Checksheets", icon: ClipboardCheck },
+      { id: "defects", label: "Defects", icon: AlertTriangle, badge: defectSheets.length },
+      { id: "profile", label: "Menu", icon: SlidersHorizontal },
     ];
   };
 
   const roleTabs = getTabsForRole();
 
-  return (
-    <div className="flex flex-col h-full bg-[#F2F2F7] text-slate-900 relative overflow-hidden">
-      {/* Native iOS / Android Top Navbar */}
-      <Navbar
-        title={
-          activeTab === "dispatch"
-            ? "WA & Outlook Dispatch"
-            : activeTab === "defects"
-            ? "Defect Register"
-            : activeTab === "profile"
-            ? "Terminal Profile"
-            : activeRole.shortLabel
-        }
-        subtitle={
-          platform === "ios"
-            ? `Akurdi Plant • ${activeRole.name}`
-            : `Bajaj Canteen OS • ${activeRole.badge}`
-        }
-        right={
+  // ================= SUB-SCREEN: PUSH DETAIL VIEW FOR CHECKSHEET =================
+  if (editingSheet) {
+    const hasDefect = editingSheet.fields.some((f) => !f.ok);
+    return (
+      <div className="flex flex-col h-full bg-[#F4F5F7] text-slate-900 select-none">
+        {/* Native Push Header */}
+        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 h-12 flex items-center justify-between shrink-0 pt-[env(safe-area-inset-top)]">
           <button
             type="button"
-            onClick={onOpenInstallGuide}
-            className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-600/10 text-indigo-700 active:scale-95 transition cursor-pointer"
+            onClick={() => setEditingSheet(null)}
+            className="inline-flex items-center gap-0.5 text-[#0052CC] font-semibold text-sm py-1.5 pr-2 cursor-pointer"
           >
-            PWA App
+            {platform === "ios" ? (
+              <>
+                <ChevronLeft className="w-5 h-5 -ml-1" />
+                <span>Back</span>
+              </>
+            ) : (
+              <>
+                <ArrowLeft className="w-5 h-5 mr-1.5" />
+                <span className="text-slate-900">{editingSheet.code}</span>
+              </>
+            )}
           </button>
-        }
-        className="shrink-0"
-      />
+          <span className="text-xs font-bold text-slate-800 tracking-tight">
+            {platform === "ios" ? editingSheet.code : "Inspection Form"}
+          </span>
+          <StatusPill status={hasDefect ? "DEFECT" : "APPROVED"} />
+        </header>
 
-      {/* Offline Banner Simulation */}
+        {/* Scrollable Inspection Form */}
+        <div className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4 pb-24">
+          <div>
+            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Group {editingSheet.group} • {editingSheet.shift}
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 leading-snug mt-0.5">
+              {editingSheet.title}
+            </h2>
+          </div>
+
+          {/* Checklist Parameters Card */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden shadow-2xs">
+            {editingSheet.fields.map((f) => (
+              <div key={f.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 leading-snug">
+                      {f.label}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                      {f.type === "number" ? (
+                        <span
+                          className={`font-mono font-semibold ${
+                            f.ok ? "text-emerald-700" : "text-red-600"
+                          }`}
+                        >
+                          Reading: {f.value} {f.unit}
+                        </span>
+                      ) : (
+                        <span>{f.ok ? "Parameter Verified" : "Non-Compliant"}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex items-center gap-2">
+                    <Toggle
+                      checked={f.ok}
+                      onChange={() => toggleFieldOk(f.id)}
+                    />
+                  </div>
+                </div>
+
+                {!f.ok && (
+                  <div className="bg-red-50/90 border border-red-200 rounded-xl p-2.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-red-700 mb-1">
+                      Corrective Action / Defect Remark
+                    </label>
+                    <input
+                      type="text"
+                      value={f.remark}
+                      onChange={(e) => updateFieldRemark(f.id, e.target.value)}
+                      placeholder="Describe issue observed on floor..."
+                      className="w-full text-[15px] sm:text-xs bg-white border border-red-200 rounded-lg px-2.5 py-2 text-slate-900 focus:outline-none focus:border-red-400"
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Real Native Camera Proof */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-3 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">
+                  Floor Evidence Photo
+                </div>
+                <div className="text-xs text-slate-500">
+                  {editingSheet.mandatoryPhotoCount > 0
+                    ? `Mandatory (${editingSheet.mandatoryPhotoCount} required)`
+                    : "Optional visual attachment"}
+                </div>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0052CC] text-white text-xs font-semibold active:scale-95 transition cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{attachedPhotoPreview ? "Retake" : "Capture"}</span>
+              </button>
+            </div>
+
+            {attachedPhotoPreview && (
+              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                {attachedPhotoPreview === "DEMO" ? (
+                  <div className="w-12 h-12 rounded-lg bg-[#0A2540] text-white flex items-center justify-center shrink-0">
+                    <Camera className="w-5 h-5 text-blue-200" />
+                  </div>
+                ) : (
+                  <img
+                    src={attachedPhotoPreview}
+                    alt="Captured floor proof"
+                    className="w-12 h-12 rounded-lg object-cover shrink-0 border border-slate-200"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-800 truncate">
+                    Evidence Photo Verified
+                  </div>
+                  <div className="text-[11px] text-emerald-700 font-medium">
+                    Timestamped • Akurdi Unit 04
+                  </div>
+                </div>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sticky Native Bottom Submit Bar */}
+        <div className="bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-4 py-3 shrink-0 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            onClick={saveEditedChecksheet}
+            className={`w-full min-h-[46px] rounded-xl font-bold text-sm text-white shadow-xs active:scale-[0.98] transition cursor-pointer ${
+              hasDefect ? "bg-red-600" : "bg-[#0052CC]"
+            }`}
+          >
+            {hasDefect ? "Submit & Flag Defect" : "Sign Off & Submit Checksheet"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ================= MAIN APP SHELL =================
+  return (
+    <div className="flex flex-col h-full bg-[#F4F5F7] text-slate-900 relative overflow-hidden select-none">
+      {/* Native App Top Bar */}
+      <header className="bg-white/90 backdrop-blur-xl border-b border-slate-200/70 px-4 py-2.5 flex items-center justify-between shrink-0 pt-[max(10px,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <AppAvatar name={activeRole.personName} role={activeRole} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-bold text-slate-900 truncate">
+                {activeRole.name}
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+            </div>
+            <div className="text-[11px] text-slate-500 truncate">
+              Shift 1 • Akurdi Plant
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {roleCode === "ADMIN" && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("defects")}
+              className="w-9 h-9 rounded-full bg-slate-100 active:bg-slate-200 flex items-center justify-center relative cursor-pointer"
+              aria-label="Alerts"
+            >
+              <Bell className="w-4 h-4 text-slate-700" />
+              {defectSheets.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-600" />
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab("profile")}
+            className="px-2.5 py-1.5 rounded-full bg-slate-100 active:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+          >
+            Switch
+          </button>
+        </div>
+      </header>
+
+      {/* Offline Banner */}
       {isOffline && (
-        <div className="bg-amber-500 text-slate-950 px-3 py-1.5 text-[11px] font-bold flex items-center justify-between shrink-0">
+        <div className="bg-amber-500 text-slate-950 px-4 py-1.5 text-[11px] font-semibold flex items-center justify-between shrink-0">
           <span className="flex items-center gap-1.5">
             <WifiOff className="w-3.5 h-3.5" />
-            Offline Mode — Queuing floor logs locally
-          </span>
-          <span className="text-[10px] bg-black/15 px-1.5 py-0.5 rounded">
-            Sync Ready
+            Offline Queue Active — Auto-syncs on Wi-Fi
           </span>
         </div>
       )}
 
-      {/* Scrollable Mobile App Body */}
-      <div className="flex-1 overflow-y-auto no-scrollbar pb-20">
-        {/* ================= PROFILE / ACCOUNT TAB (SHARED) ================= */}
+      {/* Main Scrollable Viewport */}
+      <div className="flex-1 overflow-y-auto no-scrollbar pb-24">
+        {/* ================= MENU / TERMINAL SETTINGS TAB ================= */}
         {activeTab === "profile" && (
-          <div className="pb-4">
-            <BlockTitle>Logged-In Floor Terminal</BlockTitle>
-            <List strong inset>
-              <ListItem
-                title={activeRole.personName}
-                subtitle={`${activeRole.empId} • ${activeRole.name}`}
-                after={
-                  <Badge colors={{ bg: "bg-emerald-500" }}>Active</Badge>
-                }
-              />
-              <ListItem
-                title="Active Shift"
-                after="Shift 1 (06:00 - 14:00)"
-              />
-              <ListItem
-                title="Plant Unit"
-                after="Akurdi Complex #04"
-              />
-            </List>
+          <div className="px-4 py-4 space-y-5">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                Terminal &amp; Roles
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Preview every plant terminal &amp; OS look
+              </p>
+            </div>
 
-            <BlockTitle>Switch Preview Role</BlockTitle>
-            <List strong inset>
-              {PREVIEW_ROLES.map((r) => (
-                <ListItem
-                  key={r.code}
-                  link
-                  title={r.name}
-                  subtitle={r.subtitle}
-                  after={
-                    r.code === roleCode ? (
-                      <CheckCircle2 className="w-4 h-4 text-indigo-600" />
-                    ) : (
-                      r.badge
-                    )
-                  }
-                  onClick={() => switchRole(r.code)}
-                />
-              ))}
-            </List>
+            {/* OS Theme Switcher inside Phone too (great on real phones!) */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#0A2540] text-white flex items-center justify-center">
+                  <Smartphone className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">
+                    App UI Style
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {platform === "ios" ? "Apple iOS" : "Android Material"}
+                  </div>
+                </div>
+              </div>
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => onChangePlatform("ios")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                    platform === "ios"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  iOS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangePlatform("material")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                    platform === "material"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Android
+                </button>
+              </div>
+            </div>
 
-            <div className="px-4 pt-2 space-y-2">
-              <Button
-                large
-                rounded
-                outline
+            {/* Role Grouped List */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-1">
+                Switch Logged-In Role
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+                {PREVIEW_ROLES.map((r) => {
+                  const selected = r.code === roleCode;
+                  return (
+                    <button
+                      key={r.code}
+                      type="button"
+                      onClick={() => switchRole(r.code)}
+                      className="w-full px-3.5 py-3 flex items-center justify-between active:bg-slate-50 text-left transition cursor-pointer"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="text-sm font-semibold text-slate-900">
+                          {r.name}
+                        </div>
+                        <div className="text-xs text-slate-500 truncate">
+                          {r.subtitle}
+                        </div>
+                      </div>
+                      {selected ? (
+                        <span className="w-6 h-6 rounded-full bg-[#0052CC] text-white flex items-center justify-center shrink-0">
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
                 onClick={onOpenInstallGuide}
+                className="w-full min-h-[46px] rounded-xl bg-white border border-slate-200 text-slate-800 font-semibold text-sm active:bg-slate-50 transition cursor-pointer"
               >
-                Preview Home Screen Install
-              </Button>
-              <Button
-                large
-                rounded
-                colors={{
-                  fillBgIos: "bg-rose-600",
-                  fillBgMaterial: "bg-rose-600",
-                }}
+                Home Screen Install Guide
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsLocked(true)}
-                className="flex items-center justify-center gap-2"
+                className="w-full min-h-[46px] rounded-xl bg-red-600 text-white font-semibold text-sm active:bg-red-700 transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Lock / Switch Operator</span>
-              </Button>
+                <span>Lock Terminal</span>
+              </button>
             </div>
           </div>
         )}
 
         {/* ================= OPERATOR 2: 54 CHECKSHEETS ================= */}
         {activeTab !== "profile" && roleCode === "OPERATOR_2" && (
-          <div>
+          <div className="px-4 py-4 space-y-4">
             {activeTab === "home" && (
               <>
-                <div className="px-4 pt-3">
-                  <Card className="!m-0 !rounded-2xl shadow-xs border border-slate-200/80">
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                          Shift 1 Checksheet Progress
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900">
-                          {completedCount} / {checksheets.length} Previewed{" "}
-                          <span className="text-xs font-medium text-slate-500">
-                            (54 Total)
+                <div className="flex items-end justify-between">
+                  <div>
+                    <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                      Checksheets
+                    </h1>
+                    <p className="text-xs text-slate-500">
+                      54 Catalog • Shift 1 Schedule
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-lg font-extrabold text-[#0052CC] tabular-nums">
+                      {compliancePct}%
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-500">
+                      Completed
+                    </div>
+                  </div>
+                </div>
+
+                {/* Native App Search Bar */}
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={csQuery}
+                    onChange={(e) => setCsQuery(e.target.value)}
+                    placeholder="Search checksheet or code..."
+                    className="w-full bg-white border border-slate-200/80 rounded-xl py-2.5 pl-9 pr-3 text-[15px] sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0052CC]"
+                  />
+                </div>
+
+                {/* Horizontal Scrollable Filter Pills */}
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {[
+                    { id: "ALL", label: "All Sheets" },
+                    { id: "0-25", label: "Group 0–25" },
+                    { id: "DEFECT", label: `Defects (${defectSheets.length})` },
+                    { id: "PENDING", label: "Pending" },
+                  ].map((pill) => {
+                    const active = csFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setCsFilter(pill.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                          active
+                            ? "bg-[#0A2540] text-white"
+                            : "bg-white text-slate-600 border border-slate-200/80"
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Grouped Mobile List Cards */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden shadow-2xs">
+                  {filteredSheets.map((cs) => (
+                    <button
+                      key={cs.id}
+                      type="button"
+                      onClick={() => openChecksheet(cs)}
+                      className="w-full p-3.5 flex items-center justify-between gap-3 active:bg-slate-50 text-left transition cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono font-bold text-slate-500">
+                            {cs.code}
                           </span>
+                          <StatusPill status={cs.status} />
+                        </div>
+                        <div className="text-sm font-semibold text-slate-900 leading-snug">
+                          {cs.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                          <span>Group {cs.group}</span>
+                          {cs.mandatoryPhotoCount > 0 && (
+                            <span className="inline-flex items-center gap-1 text-slate-600">
+                              • <Camera className="w-3 h-3" /> {cs.mandatoryPhotoCount} Photo
+                            </span>
+                          )}
                         </div>
                       </div>
-                      <Badge colors={{ bg: "bg-rose-500" }}>
-                        {defectSheets.length} Defects
-                      </Badge>
-                    </div>
-                    <Progressbar progress={completedCount / checksheets.length} />
-                  </Card>
-                </div>
-
-                <div className="px-4 pt-3">
-                  <Segmented strong rounded>
-                    {[
-                      { id: "ALL", label: "All" },
-                      { id: "0-25", label: "0-25" },
-                      { id: "DEFECT", label: `Defects (${defectSheets.length})` },
-                      { id: "PENDING", label: "Due" },
-                    ].map((seg) => (
-                      <SegmentedButton
-                        key={seg.id}
-                        active={csFilter === seg.id}
-                        onClick={() => setCsFilter(seg.id)}
-                      >
-                        {seg.label}
-                      </SegmentedButton>
-                    ))}
-                  </Segmented>
-                </div>
-
-                <BlockTitle>Tap Checksheet to Execute</BlockTitle>
-                <List strong inset>
-                  {filteredSheets.map((cs) => (
-                    <ListItem
-                      key={cs.id}
-                      link
-                      title={cs.title}
-                      header={`${cs.code} • Group ${cs.group}`}
-                      footer={
-                        cs.status === "DEFECT"
-                          ? "Defect flagged — tap to inspect & attach proof"
-                          : cs.mandatoryPhotoCount > 0
-                          ? `Requires ${cs.mandatoryPhotoCount} camera photo(s)`
-                          : "No mandatory photo"
-                      }
-                      after={
-                        cs.status === "DEFECT" ? (
-                          <Badge colors={{ bg: "bg-rose-500" }}>DEFECT</Badge>
-                        ) : cs.status === "APPROVED" ? (
-                          <Badge colors={{ bg: "bg-emerald-500" }}>OK</Badge>
-                        ) : (
-                          <Badge colors={{ bg: "bg-amber-500" }}>DUE</Badge>
-                        )
-                      }
-                      onClick={() => openChecksheet(cs)}
-                    />
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
                   ))}
-                </List>
+                </div>
               </>
             )}
 
             {activeTab === "defects" && (
-              <div>
-                <BlockTitle>Flagged Non-Conformances</BlockTitle>
-                <List strong inset>
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                    Defects Flagged
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Tap any sheet to update or attach evidence
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
                   {defectSheets.map((cs) => {
                     const badField = cs.fields.find((f) => !f.ok);
                     return (
-                      <ListItem
+                      <button
                         key={cs.id}
-                        link
-                        header={cs.code}
-                        title={cs.title}
-                        subtitle={badField ? `Failed: ${badField.label}` : "Defect"}
-                        text={badField?.remark || "Corrective action required"}
-                        after={<ChevronRight className="w-4 h-4 text-slate-400" />}
+                        type="button"
                         onClick={() => openChecksheet(cs)}
-                      />
+                        className="w-full bg-white rounded-2xl border border-red-200/80 p-4 text-left space-y-2 active:bg-red-50/40 transition cursor-pointer shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold text-red-700">
+                            {cs.code}
+                          </span>
+                          <StatusPill status="DEFECT" />
+                        </div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {cs.title}
+                        </div>
+                        {badField && (
+                          <div className="text-xs text-red-700 bg-red-50 rounded-xl px-3 py-2">
+                            <strong>{badField.label}:</strong>{" "}
+                            {badField.remark || "Corrective action required"}
+                          </div>
+                        )}
+                      </button>
                     );
                   })}
-                </List>
+                </div>
               </div>
             )}
           </div>
@@ -507,380 +836,476 @@ export default function MobileScreens({
 
         {/* ================= OPERATOR 1: MEAL COUNTERS ================= */}
         {activeTab !== "profile" && roleCode === "OPERATOR_1" && (
-          <div>
-            <div className="px-4 pt-3">
-              <Segmented strong rounded>
-                {[
-                  { id: "SHIFT_1", label: "Shift 1" },
-                  { id: "GENERAL", label: "General" },
-                  { id: "SHIFT_2", label: "Shift 2" },
-                  { id: "VIP", label: "VIP" },
-                ].map((s) => (
-                  <SegmentedButton
-                    key={s.id}
-                    active={shiftTab === s.id}
-                    onClick={() => setShiftTab(s.id)}
-                  >
-                    {s.label}
-                  </SegmentedButton>
-                ))}
-              </Segmented>
+          <div className="px-4 py-4 space-y-4">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                Meal Counters
+              </h1>
+              <p className="text-xs text-slate-500">
+                Live plate consumption &amp; biscuit stock
+              </p>
             </div>
 
-            <div className="px-4 pt-3 grid grid-cols-2 gap-2.5">
-              <Card className="!m-0 !rounded-2xl border border-slate-200/80">
-                <div className="text-[10px] font-bold uppercase text-slate-500">
-                  Plates Prepared
+            {/* Shift Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              {[
+                { id: "SHIFT_1", label: "Shift 1" },
+                { id: "GENERAL", label: "General" },
+                { id: "SHIFT_2", label: "Shift 2" },
+                { id: "SHIFT_3", label: "Shift 3" },
+                { id: "VIP", label: "VIP" },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setShiftTab(s.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                    shiftTab === s.id
+                      ? "bg-[#0A2540] text-white"
+                      : "bg-white text-slate-600 border border-slate-200/80"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Summary KPI Row */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5">
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Prepared
                 </div>
-                <div className="text-2xl font-black text-slate-900 font-mono mt-0.5">
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                   {totalPrepared}
                 </div>
-              </Card>
-              <Card className="!m-0 !rounded-2xl border border-emerald-200 bg-emerald-50/50">
-                <div className="text-[10px] font-bold uppercase text-emerald-700">
-                  Plates Served
+              </div>
+              <div className="bg-white rounded-2xl border border-emerald-200 p-3.5">
+                <div className="text-[11px] font-semibold text-emerald-700">
+                  Served
                 </div>
-                <div className="text-2xl font-black text-emerald-700 font-mono mt-0.5">
+                <div className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
                   {totalConsumed}
                 </div>
-              </Card>
+              </div>
             </div>
 
-            <BlockTitle>Live Counter Consumption (Tap +/-)</BlockTitle>
-            <List strong inset>
+            {/* Counters List */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
               {counters.map((c) => (
-                <ListItem
+                <div
                   key={c.id}
-                  title={c.name}
-                  subtitle={`Prepared: ${c.prepared} • Leftover: ${Math.max(
-                    0,
-                    c.prepared - c.consumed
-                  )}`}
-                  after={
-                    <Stepper
-                      value={c.consumed}
-                      small
-                      buttonsOnly={false}
-                      onPlus={() =>
-                        setCounters((prev) =>
-                          prev.map((item) =>
-                            item.id === c.id
-                              ? { ...item, consumed: Math.min(item.prepared, item.consumed + 5) }
-                              : item
-                          )
+                  className="p-3.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 pr-1">
+                    <div className="text-sm font-semibold text-slate-900 truncate">
+                      {c.name}
+                    </div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      Prep {c.prepared} • Left {Math.max(0, c.prepared - c.consumed)}
+                    </div>
+                  </div>
+                  <TouchStepper
+                    value={c.consumed}
+                    step={5}
+                    max={c.prepared}
+                    onChange={(val) =>
+                      setCounters((prev) =>
+                        prev.map((item) =>
+                          item.id === c.id ? { ...item, consumed: val } : item
                         )
-                      }
-                      onMinus={() =>
-                        setCounters((prev) =>
-                          prev.map((item) =>
-                            item.id === c.id
-                              ? { ...item, consumed: Math.max(0, item.consumed - 5) }
-                              : item
-                          )
-                        )
-                      }
-                    />
-                  }
-                />
+                      )
+                    }
+                  />
+                </div>
               ))}
-            </List>
-
-            <div className="px-4 pt-1 pb-4">
-              <Button
-                large
-                rounded
-                onClick={() => setConfirmCountersOpen(true)}
-              >
-                Submit {shiftTab.replace("_", " ")} Counter Log
-              </Button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setConfirmCountersOpen(true)}
+              className="w-full min-h-[48px] rounded-xl bg-[#0052CC] text-white font-bold text-sm active:scale-[0.98] transition shadow-xs cursor-pointer"
+            >
+              Submit {shiftTab.replace("_", " ")} Counter Log
+            </button>
           </div>
         )}
 
         {/* ================= OPERATOR 3: TEA KETTLE LOGISTICS ================= */}
         {activeTab !== "profile" && roleCode === "OPERATOR_3" && (
-          <div>
-            <div className="px-4 pt-3 grid grid-cols-3 gap-2">
-              <Card className="!m-0 !rounded-2xl">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">
-                  Dispatched
-                </div>
-                <div className="text-lg font-black font-mono text-indigo-700">
-                  {totalDispatchedL}L
-                </div>
-              </Card>
-              <Card className="!m-0 !rounded-2xl">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">
-                  Returned
-                </div>
-                <div className="text-lg font-black font-mono text-amber-600">
-                  {totalReturnedL.toFixed(1)}L
-                </div>
-              </Card>
-              <Card className="!m-0 !rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                <div className="text-[10px] font-bold text-emerald-700 uppercase">
-                  Wastage
-                </div>
-                <div className="text-lg font-black font-mono text-emerald-700">
-                  {wastagePct}%
-                </div>
-              </Card>
+          <div className="px-4 py-4 space-y-4">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                Tea Logistics
+              </h1>
+              <p className="text-xs text-slate-500">
+                Kettle liters dispatched &amp; floor return SLA (&lt; 5%)
+              </p>
             </div>
 
-            <BlockTitle>Quick Log Kettle Delivery</BlockTitle>
-            <List strong inset>
-              <ListItem
-                title="Kettle Dispatched (Liters)"
-                after={
-                  <Stepper
-                    value={newKettleDispatched}
-                    small
-                    onPlus={() => setNewKettleDispatched((v) => v + 1)}
-                    onMinus={() => setNewKettleDispatched((v) => Math.max(1, v - 1))}
-                  />
-                }
-              />
-              <ListItem
-                title="Kettle Returned (Liters)"
-                after={
-                  <Stepper
-                    value={newKettleReturned}
-                    small
-                    onPlus={() => setNewKettleReturned((v) => v + 0.5)}
-                    onMinus={() => setNewKettleReturned((v) => Math.max(0, v - 0.5))}
-                  />
-                }
-              />
-            </List>
-            <div className="px-4">
-              <Button
-                large
-                rounded
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-3">
+                <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                  Sent
+                </div>
+                <div className="text-lg font-extrabold text-[#0A2540] tabular-nums mt-0.5">
+                  {totalDispatchedL}L
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-3">
+                <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                  Returned
+                </div>
+                <div className="text-lg font-extrabold text-amber-600 tabular-nums mt-0.5">
+                  {totalReturnedL.toFixed(1)}L
+                </div>
+              </div>
+              <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-3">
+                <div className="text-[10px] font-semibold text-emerald-700 uppercase">
+                  Wastage
+                </div>
+                <div className="text-lg font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                  {wastagePct}%
+                </div>
+              </div>
+            </div>
+
+            {/* Entry Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Target Shop Floor
+                </label>
+                <select
+                  value={selectedShop}
+                  onChange={(e) => setSelectedShop(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#0052CC]"
+                >
+                  <option>Engine Assembly Bay 1</option>
+                  <option>Vehicle Assembly Line</option>
+                  <option>Paint Shop &amp; Press</option>
+                  <option>Machine Shop Block C</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-sm font-semibold text-slate-900">
+                  Dispatched (Liters)
+                </span>
+                <TouchStepper
+                  value={newKettleDispatched}
+                  step={1}
+                  min={1}
+                  onChange={setNewKettleDispatched}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-900">
+                  Returned (Liters)
+                </span>
+                <TouchStepper
+                  value={newKettleReturned}
+                  step={0.5}
+                  min={0}
+                  onChange={setNewKettleReturned}
+                />
+              </div>
+
+              <button
+                type="button"
                 onClick={() => {
                   setTeaLogs((prev) => [
                     {
                       id: `t-${Date.now()}`,
-                      shop: "Assembly Line Express",
+                      shop: selectedShop,
                       dispatched: newKettleDispatched,
                       returned: newKettleReturned,
                       time: "Just now",
                     },
                     ...prev,
                   ]);
-                  triggerToast(`Logged ${newKettleDispatched}L Kettle Dispatch`);
+                  triggerToast(`Logged ${newKettleDispatched}L to ${selectedShop}`);
                 }}
+                className="w-full min-h-[46px] rounded-xl bg-[#0052CC] text-white font-bold text-sm active:scale-[0.98] transition cursor-pointer"
               >
-                <span className="flex items-center justify-center gap-1.5">
-                  <Plus className="w-4 h-4" /> Log Tea Kettle Trip
-                </span>
-              </Button>
+                Log Kettle Dispatch
+              </button>
             </div>
 
-            <BlockTitle>Today&apos;s Kettle Dispatches</BlockTitle>
-            <List strong inset>
-              {teaLogs.map((t) => (
-                <ListItem
-                  key={t.id}
-                  title={t.shop}
-                  subtitle={`Logged at ${t.time}`}
-                  after={`${t.dispatched}L sent / ${t.returned}L ret`}
-                />
-              ))}
-            </List>
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-1">
+                Recent Kettle Trips
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+                {teaLogs.map((t) => (
+                  <div
+                    key={t.id}
+                    className="px-3.5 py-3 flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {t.shop}
+                      </div>
+                      <div className="text-xs text-slate-500">{t.time}</div>
+                    </div>
+                    <div className="text-xs font-bold text-slate-800 tabular-nums">
+                      {t.dispatched}L / {t.returned}L ret
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* ================= OT SUPERVISOR: OVERTIME ROSTER ================= */}
+        {/* ================= OT SUPERVISOR: OVERTIME ================= */}
         {activeTab !== "profile" && roleCode === "OT_SUPERVISOR" && (
-          <div>
-            <div className="px-4 pt-3">
-              <Card className="!m-0 !rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white">
-                <div className="text-[10px] uppercase tracking-wider text-blue-100 font-bold">
-                  Locked Department Terminal
-                </div>
-                <div className="text-lg font-extrabold mt-0.5">
-                  Engine Assembly Shop
-                </div>
-                <div className="text-xs text-blue-100 mt-1">
-                  Total Meal Allocation: <strong>{twoHourOt + threeHourOt} Workers</strong>
-                </div>
-              </Card>
+          <div className="px-4 py-4 space-y-4">
+            <div className="bg-[#0A2540] text-white rounded-2xl p-4 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+                Department Locked Terminal
+              </div>
+              <div className="text-lg font-extrabold">Engine Assembly Shop</div>
+              <div className="text-xs text-blue-100">
+                Allocated Meals:{" "}
+                <strong className="text-white tabular-nums">
+                  {twoHourOt + threeHourOt} Workers
+                </strong>
+              </div>
             </div>
 
-            <div className="px-4 pt-3">
-              <Segmented strong rounded>
-                {["SHIFT_1", "SHIFT_2", "SHIFT_3"].map((s) => (
-                  <SegmentedButton
-                    key={s}
-                    active={otShift === s}
-                    onClick={() => setOtShift(s)}
-                  >
-                    {s.replace("_", " ")}
-                  </SegmentedButton>
-                ))}
-              </Segmented>
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              {["SHIFT_1", "SHIFT_2", "SHIFT_3"].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setOtShift(s)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer ${
+                    otShift === s
+                      ? "bg-[#0052CC] text-white"
+                      : "bg-white text-slate-600 border border-slate-200/80"
+                  }`}
+                >
+                  {s.replace("_", " ")}
+                </button>
+              ))}
             </div>
 
-            <BlockTitle>Overtime Headcount Entry</BlockTitle>
-            <List strong inset>
-              <ListItem
-                title="2-Hour Overtime Staff"
-                subtitle="Standard tea & snack meal box"
-                after={
-                  <Stepper
-                    value={twoHourOt}
-                    small
-                    onPlus={() => setTwoHourOt((v) => v + 1)}
-                    onMinus={() => setTwoHourOt((v) => Math.max(0, v - 1))}
-                  />
-                }
-              />
-              <ListItem
-                title="3-Hour Overtime Staff"
-                subtitle="Full hot canteen meal plate"
-                after={
-                  <Stepper
-                    value={threeHourOt}
-                    small
-                    onPlus={() => setThreeHourOt((v) => v + 1)}
-                    onMinus={() => setThreeHourOt((v) => Math.max(0, v - 1))}
-                  />
-                }
-              />
-            </List>
-
-            <div className="px-4">
-              <Button
-                large
-                rounded
-                onClick={() =>
-                  triggerToast(
-                    `Submitted ${twoHourOt + threeHourOt} OT Meals (${otShift.replace("_", " ")})`
-                  )
-                }
-              >
-                Submit Department OT Count
-              </Button>
+            <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+              <div className="p-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-slate-900">
+                    2-Hour OT Staff
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    Tea &amp; Snack allocation
+                  </div>
+                </div>
+                <TouchStepper
+                  value={twoHourOt}
+                  step={1}
+                  onChange={setTwoHourOt}
+                />
+              </div>
+              <div className="p-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-slate-900">
+                    3-Hour OT Staff
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    Full hot dinner plate
+                  </div>
+                </div>
+                <TouchStepper
+                  value={threeHourOt}
+                  step={1}
+                  onChange={setThreeHourOt}
+                />
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                triggerToast(
+                  `Submitted ${twoHourOt + threeHourOt} OT meals (${otShift.replace("_", " ")})`
+                )
+              }
+              className="w-full min-h-[48px] rounded-xl bg-[#0052CC] text-white font-bold text-sm active:scale-[0.98] transition cursor-pointer"
+            >
+              Submit Department OT Roster
+            </button>
           </div>
         )}
 
         {/* ================= ADMIN MOBILE CONSOLE ================= */}
         {activeTab !== "profile" && roleCode === "ADMIN" && (
-          <div>
+          <div className="px-4 py-4 space-y-4">
             {activeTab === "home" && (
               <>
-                <div className="px-4 pt-3 grid grid-cols-2 gap-2.5">
-                  <Card className="!m-0 !rounded-2xl">
-                    <div className="text-[10px] font-bold uppercase text-slate-500">
-                      Checksheets Done
-                    </div>
-                    <div className="text-2xl font-black text-indigo-700 font-mono">
-                      48 / 54
-                    </div>
-                    <div className="text-[10px] text-emerald-600 font-semibold">
-                      88.9% Shift Target
-                    </div>
-                  </Card>
-                  <Card
-                    className="!m-0 !rounded-2xl border border-rose-200 bg-rose-50/70 cursor-pointer"
-                    onClick={() => setActiveTab("defects")}
-                  >
-                    <div className="text-[10px] font-bold uppercase text-rose-700">
-                      Defects Flagged
-                    </div>
-                    <div className="text-2xl font-black text-rose-600 font-mono">
-                      {defectSheets.length}
-                    </div>
-                    <div className="text-[10px] text-rose-700 font-semibold">
-                      Tap to inspect →
-                    </div>
-                  </Card>
-                  <Card className="!m-0 !rounded-2xl">
-                    <div className="text-[10px] font-bold uppercase text-slate-500">
-                      Tea Wastage
-                    </div>
-                    <div className="text-xl font-black text-emerald-700 font-mono">
-                      {wastagePct}%
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {totalDispatchedL}L Dispatched
-                    </div>
-                  </Card>
-                  <Card className="!m-0 !rounded-2xl">
-                    <div className="text-[10px] font-bold uppercase text-slate-500">
-                      Plates &amp; OT
-                    </div>
-                    <div className="text-xl font-black text-slate-900 font-mono">
-                      {totalConsumed}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      +{twoHourOt + threeHourOt} OT Meals
-                    </div>
-                  </Card>
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                    Plant Overview
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Real-time HACCP &amp; Canteen Operations
+                  </p>
                 </div>
 
-                <BlockTitle>Automated Daily Dispatch Schedule</BlockTitle>
-                <List strong inset>
-                  <ListItem
-                    title="Auto EOD Dispatch Cron"
-                    subtitle="Mon–Sat at 18:00 IST (WhatsApp + Outlook)"
-                    after={<Badge colors={{ bg: "bg-emerald-500" }}>ACTIVE</Badge>}
-                  />
-                  <ListItem
-                    link
-                    title="Open Dispatch Console"
-                    subtitle="Send PDF & Excel immediately"
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5">
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      Checksheets
+                    </div>
+                    <div className="text-2xl font-extrabold text-[#0A2540] tabular-nums mt-0.5">
+                      48/54
+                    </div>
+                    <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                      88.9% Executed
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("defects")}
+                    className="bg-red-50/90 rounded-2xl border border-red-200 p-3.5 text-left active:bg-red-100 transition cursor-pointer"
+                  >
+                    <div className="text-[11px] font-semibold text-red-700">
+                      Defects Flagged
+                    </div>
+                    <div className="text-2xl font-extrabold text-red-700 tabular-nums mt-0.5">
+                      {defectSheets.length}
+                    </div>
+                    <div className="text-[11px] text-red-600 font-semibold mt-0.5">
+                      Tap to inspect →
+                    </div>
+                  </button>
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5">
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      Tea Wastage
+                    </div>
+                    <div className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                      {wastagePct}%
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {totalDispatchedL}L Dispatched
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5">
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      Meals &amp; OT
+                    </div>
+                    <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                      {totalConsumed}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      +{twoHourOt + threeHourOt} OT Staff
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cron & Dual Dispatch Card */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+                  <div className="p-3.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        Daily EOD Cron (18:00 IST)
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Mon–Sat • Auto PDF + Excel
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Active
+                    </span>
+                  </div>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab("dispatch")}
-                  />
-                </List>
+                    className="w-full p-3.5 flex items-center justify-between active:bg-slate-50 text-left cursor-pointer"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-[#0052CC]">
+                        Open WhatsApp &amp; Outlook Dispatch
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {recipients.length} configured recipients
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
               </>
             )}
 
             {activeTab === "defects" && (
-              <div>
-                <BlockTitle>Today&apos;s Defect Alerts (Tap to Inspect)</BlockTitle>
-                <List strong inset>
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                    Defect Register
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Included automatically in WhatsApp &amp; Outlook reports
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
                   {defectSheets.map((cs) => {
                     const badField = cs.fields.find((f) => !f.ok);
                     return (
-                      <ListItem
+                      <button
                         key={cs.id}
-                        link
-                        header={`${cs.code} • ${cs.shift}`}
-                        title={cs.title}
-                        subtitle={badField ? `${badField.label}: ${badField.value || "Failed"} ${badField.unit || ""}` : ""}
-                        after={<Badge colors={{ bg: "bg-rose-500" }}>OPEN</Badge>}
+                        type="button"
                         onClick={() => setSelectedDefect({ cs, badField })}
-                      />
+                        className="w-full bg-white rounded-2xl border border-red-200/90 p-4 text-left space-y-2 active:bg-red-50/40 transition cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold text-slate-600">
+                            {cs.code} • {cs.shift}
+                          </span>
+                          <StatusPill status="DEFECT" />
+                        </div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {cs.title}
+                        </div>
+                        {badField && (
+                          <div className="text-xs text-red-700 bg-red-50 rounded-xl px-3 py-2">
+                            <strong>{badField.label}:</strong> {badField.remark}
+                          </div>
+                        )}
+                      </button>
                     );
                   })}
-                </List>
+                </div>
               </div>
             )}
 
             {activeTab === "dispatch" && (
-              <div>
-                <BlockTitle>Dual-Channel Recipients (WA + Outlook)</BlockTitle>
-                <List strong inset>
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                    Report Dispatch
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Dual channel: Meta WhatsApp &amp; Corporate Outlook
+                  </p>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
                   {recipients.map((rec) => (
-                    <ListItem
-                      key={rec.id}
-                      title={rec.name}
-                      subtitle={`${rec.email} • ${rec.whatsapp}`}
-                      footer={
-                        <div className="flex items-center gap-2 pt-1">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <MessageCircle className="w-3 h-3" />
-                            WA {rec.sendWhatsapp ? "ON" : "OFF"}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                            <Mail className="w-3 h-3" />
-                            Outlook {rec.sendOutlook ? "ON" : "OFF"}
-                          </span>
+                    <div key={rec.id} className="p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 truncate">
+                            {rec.name}
+                          </div>
+                          <div className="text-xs text-slate-500 truncate">
+                            {rec.email}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {rec.whatsapp}
+                          </div>
                         </div>
-                      }
-                      after={
                         <Toggle
                           checked={rec.sendOutlook}
                           onChange={() =>
@@ -893,30 +1318,38 @@ export default function MobileScreens({
                             )
                           }
                         />
-                      }
-                    />
-                  ))}
-                </List>
+                      </div>
 
-                <div className="px-4 space-y-2 pb-4">
-                  <Button
-                    large
-                    rounded
-                    onClick={() => setDispatchActionsOpen(true)}
-                  >
-                    <span className="flex items-center justify-center gap-2">
-                      <Send className="w-4 h-4" />
-                      Dispatch Audit Report Now
-                    </span>
-                  </Button>
-                  <div className="flex items-center justify-center gap-3 text-[11px] text-slate-500 pt-1">
-                    <span className="inline-flex items-center gap-1">
-                      <FileText className="w-3.5 h-3.5 text-rose-500" /> PDF Attached
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Excel Attached
-                    </span>
-                  </div>
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                          <MessageCircle className="w-3 h-3" />
+                          WA {rec.sendWhatsapp ? "ON" : "OFF"}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0052CC]">
+                          <Mail className="w-3 h-3" />
+                          Outlook {rec.sendOutlook ? "ON" : "OFF"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDispatchActionsOpen(true)}
+                  className="w-full min-h-[48px] rounded-xl bg-[#0052CC] text-white font-bold text-sm active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>Dispatch Daily Report Now</span>
+                </button>
+
+                <div className="flex items-center justify-center gap-4 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <FileText className="w-3.5 h-3.5 text-red-600" /> PDF
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Excel
+                  </span>
                 </div>
               </div>
             )}
@@ -924,180 +1357,100 @@ export default function MobileScreens({
         )}
       </div>
 
-      {/* Native Fixed Bottom Tabbar */}
-      <Tabbar labels icons className="left-0 bottom-0 fixed z-30">
+      {/* Native Glass Bottom Tab Bar */}
+      <nav className="bg-white/90 backdrop-blur-xl border-t border-slate-200/80 px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] flex items-center justify-around shrink-0 z-20">
         {roleTabs.map((tab) => {
           const IconComp = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <TabbarLink
+            <button
               key={tab.id}
-              active={isActive}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              icon={
-                <div className="relative">
-                  <IconComp className="w-5 h-5" />
-                  {tab.badge > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                      {tab.badge}
-                    </span>
-                  )}
-                </div>
-              }
-              label={tab.label}
-            />
+              className={`flex flex-col items-center justify-center min-w-[56px] py-1 rounded-xl transition cursor-pointer relative ${
+                isActive ? "text-[#0052CC]" : "text-slate-500"
+              }`}
+            >
+              <div
+                className={`px-3.5 py-1 rounded-full transition relative ${
+                  platform === "material" && isActive
+                    ? "bg-[#0052CC]/12"
+                    : "bg-transparent"
+                }`}
+              >
+                <IconComp className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.9} />
+                {tab.badge > 0 && (
+                  <span className="absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    {tab.badge}
+                  </span>
+                )}
+              </div>
+              <span
+                className={`text-[10px] mt-0.5 ${
+                  isActive ? "font-bold" : "font-medium"
+                }`}
+              >
+                {tab.label}
+              </span>
+            </button>
           );
         })}
-      </Tabbar>
+      </nav>
 
-      {/* ================= BOTTOM SHEET: CHECKSHEET EXECUTION ================= */}
-      <Sheet
-        opened={Boolean(editingSheet)}
-        onBackdropClick={() => setEditingSheet(null)}
-        className="pb-safe max-h-[85%] overflow-y-auto"
-      >
-        {editingSheet && (
-          <div className="p-4 space-y-3">
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-1" />
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-bold uppercase text-indigo-600">
-                  {editingSheet.code} • Mobile Execution
-                </div>
-                <h3 className="text-base font-bold text-slate-900 leading-snug">
-                  {editingSheet.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingSheet(null)}
-                className="text-xs font-semibold text-slate-500 px-2 py-1 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-
-            <List strong inset className="!mx-0">
-              {editingSheet.fields.map((f) => (
-                <ListItem
-                  key={f.id}
-                  title={f.label}
-                  subtitle={
-                    f.type === "number"
-                      ? `Measured: ${f.value} ${f.unit}`
-                      : f.ok
-                      ? "Compliant"
-                      : "Marked as Defect"
-                  }
-                  footer={
-                    !f.ok && (
-                      <input
-                        type="text"
-                        value={f.remark}
-                        onChange={(e) => updateFieldRemark(f.id, e.target.value)}
-                        placeholder="Enter defect corrective remark..."
-                        className="mt-1.5 w-full text-xs bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 text-rose-900 focus:outline-none"
-                      />
-                    )
-                  }
-                  after={
-                    <Toggle
-                      checked={f.ok}
-                      onChange={() => toggleFieldOk(f.id)}
-                    />
-                  }
-                />
-              ))}
-            </List>
-
-            {/* Camera Evidence Capture */}
-            <div className="rounded-2xl border border-dashed border-indigo-300 bg-indigo-50/50 p-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                  <Camera className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-900">
-                    {photoAttached ? "Evidence Photo Attached" : "Capture Floor Photo"}
-                  </div>
-                  <div className="text-[10px] text-slate-500">
-                    {photoAttached ? "IMG_AKURDI_CAM_01.jpg • Verified" : "Opens native rear camera"}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPhotoAttached(true);
-                  triggerToast("Camera photo attached");
-                }}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                {photoAttached ? "Retake" : "Snap"}
-              </button>
-            </div>
-
-            <Button large rounded onClick={saveEditedChecksheet}>
-              Save &amp; Submit Checksheet
-            </Button>
-          </div>
-        )}
-      </Sheet>
-
-      {/* ================= BOTTOM SHEET: ADMIN DEFECT INSPECTOR ================= */}
+      {/* Bottom Sheet: Admin Defect Detail */}
       <Sheet
         opened={Boolean(selectedDefect)}
         onBackdropClick={() => setSelectedDefect(null)}
         className="pb-safe"
       >
         {selectedDefect && (
-          <div className="p-4 space-y-3">
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-1" />
-            <div className="flex items-center gap-2">
-              <Badge colors={{ bg: "bg-rose-500" }}>DEFECT DETAIL</Badge>
-              <span className="text-xs font-mono text-slate-500">
+          <div className="p-4 space-y-3 bg-white">
+            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto" />
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-slate-500">
                 {selectedDefect.cs.code}
               </span>
+              <StatusPill status="DEFECT" />
             </div>
             <h3 className="text-base font-bold text-slate-900">
               {selectedDefect.cs.title}
             </h3>
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-1">
-              <div className="text-xs font-bold text-rose-800">
-                Failed Parameter: {selectedDefect.badField?.label || "Inspection Item"}
+            <div className="rounded-xl bg-red-50 border border-red-200 p-3 space-y-1">
+              <div className="text-xs font-bold text-red-800">
+                {selectedDefect.badField?.label || "Inspection Item"}
               </div>
-              <div className="text-xs text-rose-700">
-                Remark: {selectedDefect.badField?.remark || "Corrective maintenance requested"}
+              <div className="text-xs text-red-700">
+                {selectedDefect.badField?.remark || "Corrective action required"}
               </div>
             </div>
-            <Button
-              large
-              rounded
+            <button
+              type="button"
               onClick={() => {
                 setSelectedDefect(null);
-                triggerToast("Escalated defect to Maintenance & HACCP Lead");
+                triggerToast("Escalated to Plant Maintenance & QA");
               }}
+              className="w-full min-h-[46px] rounded-xl bg-[#0052CC] text-white font-bold text-sm cursor-pointer"
             >
-              Acknowledge &amp; Notify Supervisor
-            </Button>
+              Acknowledge &amp; Escalate
+            </button>
           </div>
         )}
       </Sheet>
 
-      {/* ================= ACTION SHEET: COUNTERS CONFIRM ================= */}
+      {/* Action Sheet: Counters Submit */}
       <Actions
         opened={confirmCountersOpen}
         onBackdropClick={() => setConfirmCountersOpen(false)}
       >
         <ActionsGroup>
           <ActionsLabel>
-            Submit {totalConsumed} plates across 6 counters for {shiftTab.replace("_", " ")}?
+            Submit {totalConsumed} plates for {shiftTab.replace("_", " ")}?
           </ActionsLabel>
           <ActionsButton
             bold
             onClick={() => {
               setConfirmCountersOpen(false);
-              triggerToast("Counter log synced to Akurdi Ledger");
+              triggerToast("Counter log saved");
             }}
           >
             Confirm &amp; Lock Shift Entry
@@ -1110,36 +1463,36 @@ export default function MobileScreens({
         </ActionsGroup>
       </Actions>
 
-      {/* ================= ACTION SHEET: DUAL DISPATCH (WA + OUTLOOK) ================= */}
+      {/* Action Sheet: Dual Dispatch */}
       <Actions
         opened={dispatchActionsOpen}
         onBackdropClick={() => setDispatchActionsOpen(false)}
       >
         <ActionsGroup>
           <ActionsLabel>
-            Choose Dispatch Channel (Includes PDF + Excel + Defect Highlights)
+            Dispatch Daily Report (PDF + Excel + Defect Register)
           </ActionsLabel>
           <ActionsButton
             bold
             onClick={() => {
               setDispatchActionsOpen(false);
-              triggerToast("Sent via WhatsApp + Outlook Email to 3 recipients");
+              triggerToast("Dispatched to WhatsApp + Outlook Email");
             }}
           >
-            Send Both (WhatsApp + Outlook Email)
+            Send Both (WhatsApp + Outlook)
           </ActionsButton>
           <ActionsButton
             onClick={() => {
               setDispatchActionsOpen(false);
-              triggerToast("Dispatched via Microsoft Outlook (Graph API)");
+              triggerToast("Sent via Microsoft Outlook");
             }}
           >
-            Send via Outlook Email Only
+            Send via Outlook Only
           </ActionsButton>
           <ActionsButton
             onClick={() => {
               setDispatchActionsOpen(false);
-              triggerToast("Dispatched via Meta WhatsApp Cloud API");
+              triggerToast("Sent via WhatsApp Cloud API");
             }}
           >
             Send via WhatsApp Only
@@ -1152,10 +1505,10 @@ export default function MobileScreens({
         </ActionsGroup>
       </Actions>
 
-      {/* ================= NATIVE TOAST NOTIFICATION ================= */}
+      {/* Native Toast */}
       <Toast position="center" opened={Boolean(toastMsg)}>
         <div className="flex items-center gap-2 text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       </Toast>
