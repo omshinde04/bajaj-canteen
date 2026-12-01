@@ -384,7 +384,7 @@ export default function CheckSheetExecutionWizard({ params }) {
             {checkSheet.title}
           </h1>
           <p className="text-xs text-slate-500">
-            Akurdi Canteen Plant Facility &bull; Shift A Morning Run &bull; Record all operational telemetry before handover.
+            Bajaj Auto Plant II Canteen Facility &bull; Shift A Morning Run &bull; Record all operational telemetry before handover.
           </p>
         </div>
 

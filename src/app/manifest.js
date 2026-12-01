@@ -3,7 +3,7 @@ export default function manifest() {
     name: "Bajaj Canteen Operations OS 2.0",
     short_name: "Bajaj Ops",
     description:
-      "Bajaj Auto Akurdi Industrial Complex — Daily Checksheets, Meal Counters, Kettle Tea Logistics, Overtime & Automated Reports",
+      "Bajaj Auto Plant II — Daily Checksheets, Meal Counters, Kettle Tea Logistics, Overtime & Automated Reports",
     start_url: "/",
     scope: "/",
     display: "standalone",

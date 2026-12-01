@@ -142,7 +142,7 @@ export const INITIAL_RECIPIENTS = [
   {
     id: "r1",
     name: "Plant Operations Head",
-    dept: "Akurdi Plant Governance",
+    dept: "Bajaj Auto Plant II Governance",
     email: "ops.head@bajajauto.co.in",
     whatsapp: "+91 93735 45169",
     sendWhatsapp: true,

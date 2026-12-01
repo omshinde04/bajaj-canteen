@@ -274,7 +274,7 @@ export default function ReportsAndDownloadsPage() {
     if (!data) return;
 
     const csvRows = [];
-    csvRows.push(["BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX"]);
+    csvRows.push(["BAJAJ AUTO PLANT II - CANTEEN OPERATIONS"]);
     csvRows.push(["CANTEEN OPERATIONS OS 2.0 - OFFICIAL AUDIT REPORT"]);
     csvRows.push([`Report Frequency: ${reportType.toUpperCase()}`]);
     csvRows.push([`Report Period: ${data.period}`]);
@@ -716,7 +716,7 @@ export default function ReportsAndDownloadsPage() {
         <div className="sm:hidden print:hidden flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#0A2540] text-white shadow-xs">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
-              Bajaj Auto • Akurdi
+              Bajaj Auto Plant II
             </div>
             <div className="text-xs font-bold truncate">
               {reportType.toUpperCase()} Audit • {data?.period || "Today"}
@@ -743,7 +743,7 @@ export default function ReportsAndDownloadsPage() {
                 </span>
               </div>
               <p className="text-xs font-semibold text-slate-600 print:text-black truncate">
-                Akurdi Industrial Complex &bull; Factory Canteen &amp; Shop Floor Services
+                Bajaj Auto Plant II &bull; Factory Canteen &amp; Shop Floor Services
               </p>
               <p className="text-[10px] text-slate-500 font-mono print:text-black truncate">
                 ISO 22000 Food Safety &amp; HACCP Compliant Operations Audit Trail
@@ -1593,7 +1593,7 @@ export default function ReportsAndDownloadsPage() {
             </div>
           </div>
           <p className="text-[10px] text-slate-400 text-center pt-0.5">
-            Bajaj Auto Akurdi • Use <b className="text-slate-600">Save PDF</b> for full A4 signature sheet
+            Bajaj Auto Plant II • Use <b className="text-slate-600">Save PDF</b> for full A4 signature sheet
           </p>
         </div>
 
@@ -1637,7 +1637,7 @@ export default function ReportsAndDownloadsPage() {
               <div className="font-bold text-slate-900 print:text-black">3. Authorized &amp; Dispatched By</div>
               <p className="text-[10px] text-slate-500 print:text-black">Head of Plant Administration &amp; Operations</p>
               <div className="h-10 border-b border-dashed border-slate-300 print:border-black flex items-end justify-center pb-1 font-mono text-[11px] text-slate-700 font-semibold">
-                Super Administrator (Akurdi Unit 04)
+                Super Administrator (Plant II)
               </div>
               <div className="flex items-center justify-between text-[10px] text-slate-400 print:text-black pt-1">
                 <span>Auth Seal: APPROVED</span>
@@ -1647,7 +1647,7 @@ export default function ReportsAndDownloadsPage() {
           </div>
 
           <div className="text-center text-[10px] text-slate-400 print:text-slate-600 pt-4">
-            &copy; {currentYear} Bajaj Auto Limited &bull; Akurdi Plant Facility &bull; Generated digitally via Bajaj Canteen Operations OS 2.0
+            &copy; {currentYear} Bajaj Auto Limited &bull; Bajaj Auto Plant II &bull; Generated digitally via Bajaj Canteen Operations OS 2.0
           </div>
         </div>
       </div>

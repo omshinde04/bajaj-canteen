@@ -47,7 +47,7 @@ export default function DepartmentsPage() {
   const [formData, setFormData] = useState({
     name: "",
     code: "",
-    plantLocation: "Bajaj Auto Akurdi Facility",
+    plantLocation: "Bajaj Auto Plant II",
     description: "",
   });
 
@@ -75,7 +75,7 @@ export default function DepartmentsPage() {
     setFormData({
       name: "",
       code: "",
-      plantLocation: "Bajaj Auto Akurdi Facility",
+      plantLocation: "Bajaj Auto Plant II",
       description: "",
     });
     setError("");
@@ -87,7 +87,7 @@ export default function DepartmentsPage() {
     setFormData({
       name: dept.name,
       code: dept.code,
-      plantLocation: dept.plantLocation || "Bajaj Auto Akurdi Facility",
+      plantLocation: dept.plantLocation || "Bajaj Auto Plant II",
       description: dept.description || "",
     });
     setError("");

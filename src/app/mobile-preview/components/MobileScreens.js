@@ -209,7 +209,7 @@ export default function MobileScreens({
             B
           </div>
           <div className="text-[11px] uppercase tracking-[0.2em] text-blue-200 font-semibold pt-2">
-            Bajaj Auto • Akurdi Canteen
+            Bajaj Auto Plant II • Canteen
           </div>
           <h2 className="text-xl font-bold tracking-tight">Shift Terminal Sign-In</h2>
           <p className="text-xs text-blue-100/75">
@@ -502,7 +502,7 @@ export default function MobileScreens({
                     Evidence Photo Verified
                   </div>
                   <div className="text-[11px] text-emerald-700 font-medium">
-                    Timestamped • Akurdi Unit 04
+                    Timestamped • Bajaj Auto Plant II
                   </div>
                 </div>
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -542,7 +542,7 @@ export default function MobileScreens({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
             </div>
             <div className="text-[11px] text-slate-500 truncate">
-              Shift 1 • Akurdi Plant
+              Shift 1 • Bajaj Auto Plant II
             </div>
           </div>
         </div>

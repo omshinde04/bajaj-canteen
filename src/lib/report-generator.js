@@ -199,7 +199,7 @@ export function generateExcelBuffer(reportData) {
   const { date, summary, checksheets, submissions, defectRecords, teaLogs, counterLogs, overtimeLogs } = reportData;
 
   const rows = [];
-  rows.push(["BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX"]);
+  rows.push(["BAJAJ AUTO LIMITED - BAJAJ AUTO PLANT II"]);
   rows.push(["CANTEEN OPERATIONS OS 2.0 - OFFICIAL AUDIT DOSSIER"]);
   rows.push([`Audit Date: ${date}`]);
   rows.push([`Generated On: ${new Date().toLocaleString("en-IN")} IST`]);
@@ -729,11 +729,11 @@ export async function generatePdfBuffer(reportData) {
     <div class="title-block">
       <span class="badge">Official Operations Record</span>
       <h1>Bajaj Auto Limited</h1>
-      <h2>Akurdi Industrial Complex &bull; Canteen Operations OS 2.0</h2>
+      <h2>Bajaj Auto Plant II &bull; Canteen Operations OS 2.0</h2>
     </div>
     <div class="meta-block">
-      <div><strong>Audit Date:</strong> ${date}</div>
-      <div><strong>Facility:</strong> Plant Operations Hub</div>
+      <div><strong>Audit Period:</strong> ${date}</div>
+      <div><strong>Facility:</strong> Bajaj Auto Plant II</div>
       <div><strong>Generated:</strong> ${new Date().toLocaleTimeString("en-IN")} IST</div>
     </div>
   </div>
@@ -972,7 +972,7 @@ export async function generatePdfBuffer(reportData) {
   </div>
 
   <div class="footer">
-    Bajaj Canteen Operations Management System OS 2.0 &bull; Akurdi Plant Operations &bull; Confidential Internal Record
+    Bajaj Canteen Operations Management System OS 2.0 &bull; Bajaj Auto Plant II &bull; Confidential Internal Record
   </div>
 </body>
 </html>`;

@@ -356,7 +356,7 @@ export default function OperatorSidebar() {
         <div className="rounded-xl bg-indigo-50/50 border border-indigo-100/80 p-3 space-y-1">
           <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-900 uppercase tracking-wider">
             <Building2 className="w-3 h-3 text-indigo-600" />
-            <span>Akurdi Complex</span>
+            <span>Bajaj Auto Plant II</span>
           </div>
           <p className="text-[11px] text-indigo-950 font-semibold leading-tight">
             Canteen Main Kitchen • Bay 04

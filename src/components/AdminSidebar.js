@@ -210,7 +210,7 @@ export default function AdminSidebar() {
         <div className="rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-1.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Akurdi Complex Hub</span>
+            <span>Bajaj Auto Plant II</span>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
             Standardized factory operations: 54 checksheets, meal counters, kettle logistics, and automatic report dispatch.

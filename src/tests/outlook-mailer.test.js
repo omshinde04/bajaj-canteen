@@ -72,7 +72,7 @@ describe("Outlook / Brevo SMTP Mailer Service", () => {
     expect(res.success).toBe(true);
     expect(res.simulated).toBe(true);
     expect(res.attachments).toHaveLength(2);
-    expect(res.attachments[0].filename).toBe("Bajaj_Canteen_Monthly_Audit_2026-11.pdf");
-    expect(res.attachments[1].filename).toBe("Bajaj_Canteen_Monthly_Ledger_2026-11.xlsx");
+    expect(res.attachments[0].filename).toBe("Bajaj_Plant_II_Monthly_Audit_2026-11.pdf");
+    expect(res.attachments[1].filename).toBe("Bajaj_Plant_II_Monthly_Ledger_2026-11.xlsx");
   });
 });

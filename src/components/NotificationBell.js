@@ -309,7 +309,7 @@ export default function NotificationBell({ role = "ADMIN" }) {
             ) : (
               <span className="text-[11px] text-slate-500 font-medium flex items-center justify-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Akurdi Operations Channel Active
+                Bajaj Auto Plant II Channel Active
               </span>
             )}
           </div>

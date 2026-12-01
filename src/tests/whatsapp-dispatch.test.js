@@ -119,7 +119,7 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     // Check UTF-8 BOM
     expect(content.charCodeAt(0)).toBe(0xFEFF);
     // Check Header and Sections
-    expect(content).toContain("BAJAJ AUTO LIMITED - AKURDI INDUSTRIAL COMPLEX");
+    expect(content).toContain("BAJAJ AUTO LIMITED - BAJAJ AUTO PLANT II");
     expect(content).toContain("1. EXECUTIVE AUDIT & TELEMETRY SUMMARY");
     expect(content).toContain("2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE LOG");
     expect(content).toContain("3. CANTEEN MEAL COUNTER READINESS");

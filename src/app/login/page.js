@@ -447,7 +447,7 @@ export default function LoginPage() {
                     OPERATIONS OS
                   </Badge>
                 </div>
-                <p className="text-[11px] text-slate-500">Akurdi Industrial Facility • Unit 04</p>
+                <p className="text-[11px] text-slate-500">Bajaj Auto Plant II • Operations Facility</p>
               </div>
             </div>
 
@@ -519,7 +519,7 @@ export default function LoginPage() {
                   </div>
                   <div>
                     <div className="font-semibold text-slate-800 text-[11px]">Factory Canteen Operations 2.0</div>
-                    <div className="text-[10px] text-slate-500">Tamper-Proof Audit Trail • Akurdi Unit</div>
+                    <div className="text-[10px] text-slate-500">Tamper-Proof Audit Trail • Bajaj Auto Plant II</div>
                   </div>
                 </div>
                 <Badge variant="success">
@@ -555,7 +555,7 @@ export default function LoginPage() {
                   BAJAJ CANTEEN
                 </span>
                 <p className="text-[10px] text-slate-500 font-medium">
-                  Akurdi Plant • Operations OS
+                  Bajaj Auto Plant II • Operations OS
                 </p>
               </div>
             </div>

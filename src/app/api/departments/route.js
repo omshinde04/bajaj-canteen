@@ -9,7 +9,7 @@ import cache from "@/lib/cache";
 const departmentSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   code: z.string().min(2, "Code must be at least 2 characters").toUpperCase(),
-  plantLocation: z.string().optional().default("Bajaj Auto Akurdi Facility"),
+  plantLocation: z.string().optional().default("Bajaj Auto Plant II"),
   description: z.string().optional().default(""),
 });
 

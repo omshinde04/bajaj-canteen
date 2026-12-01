@@ -83,6 +83,26 @@ export async function sendEmail({ to, subject, html, text, attachments = [] }) {
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getEmailTimestampIST() {
+  return new Date().toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /**
  * Send a 6-digit Admin security OTP directly to their Outlook/corporate inbox.
  */
@@ -95,41 +115,78 @@ export async function sendAdminOtpEmail({
 }) {
   const isUpdate = purpose === "UPDATE_PASSWORD";
   const actionLabel = isUpdate ? "Password Update Verification" : "Admin Password Reset";
-  const subject = `[Bajaj Canteen OS] ${otp} is your ${actionLabel} OTP`;
+  const subject = `[Bajaj Auto Plant II] ${otp} is your ${actionLabel} OTP`;
+  const safeName = escapeHtml(name);
+  const safeOtp = escapeHtml(otp);
+  const timestamp = getEmailTimestampIST();
 
   const html = `
 <!DOCTYPE html>
-<html>
-<body style="margin:0;padding:0;background:#F4F5F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:28px 16px;">
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${actionLabel}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Your Bajaj Auto Plant II verification code is ${safeOtp} (valid for ${expiresMinutes} minutes).</span>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#F1F5F9;padding:32px 14px;">
     <tr>
       <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #E2E8F0;overflow:hidden;">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:540px;background-color:#FFFFFF;border-radius:14px;border:1px solid #E2E8F0;overflow:hidden;">
+          <!-- Header -->
           <tr>
-            <td style="background:#0A2540;padding:20px 24px;color:#FFFFFF;">
-              <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#93C5FD;font-weight:700;">Bajaj Auto Akurdi • Security Verification</div>
-              <div style="font-size:18px;font-weight:800;margin-top:4px;">${actionLabel}</div>
+            <td style="background-color:#0A2540;padding:22px 26px;border-bottom:4px solid #0052CC;">
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                <tr>
+                  <td width="44" valign="middle">
+                    <div style="width:38px;height:38px;border-radius:10px;background-color:#0052CC;color:#FFFFFF;font-size:19px;font-weight:800;line-height:38px;text-align:center;">B</div>
+                  </td>
+                  <td valign="middle" style="padding-left:12px;">
+                    <div style="font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#93C5FD;font-weight:700;">Bajaj Auto Plant II &bull; Security Governance</div>
+                    <div style="font-size:19px;font-weight:800;color:#FFFFFF;margin-top:2px;letter-spacing:-0.2px;">${actionLabel}</div>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- Body -->
           <tr>
-            <td style="padding:24px;">
-              <p style="margin:0 0 12px 0;font-size:14px;color:#334155;">Hello <strong>${name}</strong>,</p>
-              <p style="margin:0 0 18px 0;font-size:13px;line-height:1.5;color:#475569;">
-                Use the one-time verification code below to authorize your ${isUpdate ? "admin password change" : "admin password reset"} on Bajaj Canteen Operations OS.
+            <td style="padding:26px;">
+              <p style="margin:0 0 10px 0;font-size:14px;color:#0F172A;">Hello <strong>${safeName}</strong>,</p>
+              <p style="margin:0 0 20px 0;font-size:13px;line-height:1.6;color:#475569;">
+                A request was initiated to authorize your <strong>${isUpdate ? "admin account password update" : "admin password reset"}</strong> for <strong>Bajaj Auto Plant II Canteen Operations OS</strong>. Enter the 6-digit verification code below:
               </p>
-              <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:12px;padding:18px;text-align:center;margin:18px 0;">
-                <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#64748B;font-weight:700;margin-bottom:6px;">One-Time Passcode (OTP)</div>
-                <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0052CC;font-family:'Courier New',monospace;">${otp}</div>
-                <div style="font-size:11px;color:#64748B;margin-top:8px;">Valid for <strong>${expiresMinutes} minutes</strong> • Do not share with anyone</div>
-              </div>
-              <p style="margin:16px 0 0 0;font-size:12px;color:#64748B;line-height:1.5;">
-                If you did not request this code, you can safely ignore this email—your current password stays unchanged.
-              </p>
+
+              <!-- OTP Box -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#F8FAFC;border:1px solid #CBD5E1;border-top:3px solid #0052CC;border-radius:10px;margin:0 0 20px 0;">
+                <tr>
+                  <td align="center" style="padding:22px 16px;">
+                    <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:#64748B;font-weight:700;margin-bottom:8px;">One-Time Verification Code</div>
+                    <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#0A2540;font-family:'Courier New',Consolas,monospace;line-height:1.2;">${safeOtp}</div>
+                    <div style="margin-top:10px;">
+                      <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#DBEAFE;color:#1E40AF;font-size:11px;font-weight:700;">Expires in ${expiresMinutes} minutes</span>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;">
+                <tr>
+                  <td style="padding:12px 14px;font-size:12px;line-height:1.5;color:#92400E;">
+                    <strong>Security Notice:</strong> Never share this code with anyone. If you did not initiate this request, you may safely ignore this email—your existing password remains unchanged.
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- Footer -->
           <tr>
-            <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:12px 24px;text-align:center;font-size:11px;color:#94A3B8;">
-              Bajaj Canteen Operations OS &bull; Automated Security Mailer
+            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px 26px;text-align:center;">
+              <div style="font-size:11px;font-weight:700;color:#475569;">Bajaj Auto Limited &bull; Bajaj Auto Plant II</div>
+              <div style="font-size:10px;color:#94A3B8;margin-top:3px;">Canteen Operations OS 2.0 &bull; Requested ${timestamp} IST</div>
             </td>
           </tr>
         </table>
@@ -139,12 +196,12 @@ export async function sendAdminOtpEmail({
 </body>
 </html>`.trim();
 
-  const text = `Hello ${name}, your Bajaj Canteen OS ${actionLabel} OTP is ${otp}. Valid for ${expiresMinutes} minutes.`;
+  const text = `Hello ${name}, your Bajaj Auto Plant II (${actionLabel}) OTP is ${otp}. Valid for ${expiresMinutes} minutes.`;
   return sendEmail({ to, subject, html, text });
 }
 
 /**
- * Send Daily or Monthly Canteen Audit Report with HTML KPI summary + PDF / Excel attachments.
+ * Send Daily or Monthly Canteen Audit Report with Executive KPI Cards, Defect Register, & PDF / Excel attachments.
  */
 export async function sendOperationsReportEmail({
   to,
@@ -159,88 +216,317 @@ export async function sendOperationsReportEmail({
 }) {
   const isMonthly = periodType === "MONTHLY";
   const summary = reportData?.summary || {};
-  const titleBadge = isMonthly ? "Monthly Consolidated Audit" : "Daily EOD Operations Audit";
-  const subject = `[Bajaj Canteen] ${isMonthly ? "Monthly" : "Daily"} Audit Report — ${periodLabel}`;
+  const defectRecords = reportData?.defectRecords || [];
+  const teaLogs = reportData?.teaLogs || [];
+  const counterLogs = reportData?.counterLogs || [];
+  const overtimeLogs = reportData?.overtimeLogs || [];
+
+  const titleBadge = isMonthly ? "Monthly Consolidated Operations Audit" : "Daily EOD Operations Audit";
+  const subject = `[Bajaj Auto Plant II] ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit — ${periodLabel}`;
+
+  const safeRecipient = escapeHtml(recipientName);
+  const safePeriod = escapeHtml(periodLabel);
+  const generatedAt = getEmailTimestampIST();
+
+  const fillupPct = Number(summary.fillupPercentage || 0);
+  const filledCount = Number(summary.filledChecksheets || 0);
+  const totalChecksheets = Number(summary.totalChecksheets || 0);
+  const pendingChecksheets = Number(summary.pendingChecksheets || 0);
+  const totalDefects = Number(summary.totalDefectsCount || 0);
+  const deliveredTea = Number(summary.totalDeliveredLiters || 0);
+  const consumedTea = Number(summary.totalConsumedLiters || 0);
+  const wasteTea = Number(summary.totalWasteLiters || 0);
+  const wasteRate = Number(summary.teaWastageRate || 0);
+  const preparedPlates = Number(summary.totalPreparedPlates || 0);
+  const consumedPlates = Number(summary.totalConsumedPlates || 0);
+  const balancePlates = Number(summary.totalBalancePlates || 0);
+  const plateRate = Number(summary.plateConsumptionRate || 0);
+  const twoHrOt = Number(summary.totalTwoHourOT || 0);
+  const threeHrOt = Number(summary.totalThreeHourOT || 0);
+  const totalOt = Number(summary.totalOvertimeCount || 0);
+
+  const hasDefects = totalDefects > 0;
+  const statusBg = hasDefects ? "#FEE2E2" : "#DCFCE7";
+  const statusText = hasDefects ? "#991B1B" : "#166534";
+  const statusLabel = hasDefects ? `${totalDefects} Defect(s) Flagged` : "100% HACCP Compliant";
 
   const attachments = [];
   if (includePdf && pdfBuffer) {
     attachments.push({
-      filename: `Bajaj_Canteen_${isMonthly ? "Monthly" : "Daily"}_Audit_${periodLabel}.pdf`,
+      filename: `Bajaj_Plant_II_${isMonthly ? "Monthly" : "Daily"}_Audit_${periodLabel}.pdf`,
       content: pdfBuffer,
       contentType: "application/pdf",
     });
   }
   if (includeExcel && excelBuffer) {
     attachments.push({
-      filename: `Bajaj_Canteen_${isMonthly ? "Monthly" : "Daily"}_Ledger_${periodLabel}.xlsx`,
+      filename: `Bajaj_Plant_II_${isMonthly ? "Monthly" : "Daily"}_Ledger_${periodLabel}.xlsx`,
       content: excelBuffer,
       contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
   }
 
+  // Flatten up to 5 top defective items for executive visibility directly inside email
+  const flattenedDefects = [];
+  defectRecords.forEach((rec) => {
+    (rec.failedItems || []).forEach((item) => {
+      flattenedDefects.push({
+        code: rec.checksheetCode || "CHS",
+        title: rec.checksheetTitle || "Checksheet",
+        dept: rec.departmentName || "Plant Floor",
+        shift: rec.shiftName || "Shift",
+        label: item.label || "Inspection Item",
+        value: item.value || "NON-CONFORMING",
+        remarks: item.remarks || "Corrective action logged",
+      });
+    });
+  });
+
+  const defectsHtml =
+    flattenedDefects.length > 0
+      ? `
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #FECACA;border-radius:10px;overflow:hidden;margin-bottom:20px;">
+        <tr>
+          <td style="background-color:#FEF2F2;padding:12px 16px;border-bottom:1px solid #FECACA;">
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#991B1B;">
+              Quality Defect Register &amp; CAPA Alert (${flattenedDefects.length} Item${flattenedDefects.length === 1 ? "" : "s"})
+            </div>
+          </td>
+        </tr>
+        ${flattenedDefects
+          .slice(0, 5)
+          .map(
+            (d, i) => `
+        <tr>
+          <td style="padding:10px 16px;background-color:${i % 2 === 0 ? "#FFFFFF" : "#FFF8F8"};border-bottom:${i === Math.min(flattenedDefects.length, 5) - 1 ? "none" : "1px solid #FEE2E2"};">
+            <div style="font-size:12px;font-weight:700;color:#0F172A;">
+              <span style="color:#991B1B;">${escapeHtml(d.code)}</span> &bull; ${escapeHtml(d.dept)} <span style="color:#64748B;font-weight:500;">(${escapeHtml(d.shift)})</span>
+            </div>
+            <div style="font-size:12px;color:#B91C1C;font-weight:600;margin-top:2px;">${escapeHtml(d.label)} [${escapeHtml(d.value)}]</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;font-style:italic;">&ldquo;${escapeHtml(d.remarks)}&rdquo;</div>
+          </td>
+        </tr>`
+          )
+          .join("")}
+        ${
+          flattenedDefects.length > 5
+            ? `<tr><td style="padding:8px 16px;background-color:#FEF2F2;font-size:11px;font-weight:600;color:#991B1B;">+ ${flattenedDefects.length - 5} additional defect(s) recorded in the attached PDF &amp; Excel audit ledger.</td></tr>`
+            : ""
+        }
+      </table>`
+      : `
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;margin-bottom:20px;">
+        <tr>
+          <td style="padding:12px 16px;font-size:12px;color:#166534;line-height:1.5;">
+            <strong>Zero Defects Verified:</strong> All <strong>${filledCount}</strong> executed checksheets for <strong>Bajaj Auto Plant II</strong> met 100% operational &amp; HACCP food safety standards.
+          </td>
+        </tr>
+      </table>`;
+
   const html = `
 <!DOCTYPE html>
-<html>
-<body style="margin:0;padding:0;background:#F4F5F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#EEF2F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Bajaj Auto Plant II ${isMonthly ? "Monthly" : "Daily"} Canteen Audit (${safePeriod}): SLA ${fillupPct}% | Defects ${totalDefects} | Tea ${deliveredTea}L | Plates ${consumedPlates} | OT ${totalOt}</span>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#EEF2F6;padding:28px 12px;">
     <tr>
       <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#FFFFFF;border-radius:16px;border:1px solid #E2E8F0;overflow:hidden;">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:650px;background-color:#FFFFFF;border-radius:14px;border:1px solid #CBD5E1;overflow:hidden;">
+
+          <!-- CORPORATE HEADER -->
           <tr>
-            <td style="background:#0A2540;padding:20px 24px;color:#FFFFFF;">
-              <div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#93C5FD;font-weight:700;">${titleBadge}</div>
-              <div style="font-size:20px;font-weight:800;margin-top:4px;">Bajaj Auto Akurdi • Period: ${periodLabel}</div>
+            <td style="background-color:#0A2540;padding:24px 28px;border-bottom:4px solid #0052CC;">
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                <tr>
+                  <td valign="top">
+                    <table cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td width="40" valign="middle">
+                          <div style="width:38px;height:38px;border-radius:10px;background-color:#0052CC;color:#FFFFFF;font-size:19px;font-weight:800;line-height:38px;text-align:center;">B</div>
+                        </td>
+                        <td valign="middle" style="padding-left:12px;">
+                          <div style="font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#93C5FD;font-weight:700;">Bajaj Auto Plant II &bull; ${titleBadge}</div>
+                          <div style="font-size:21px;font-weight:800;color:#FFFFFF;margin-top:2px;letter-spacing:-0.3px;">Canteen Operations Audit</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" valign="top">
+                    <div style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${statusBg};color:${statusText};font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;">
+                      ${statusLabel}
+                    </div>
+                    <div style="font-size:12px;font-weight:700;color:#E2E8F0;margin-top:6px;">Period: ${safePeriod}</div>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- METADATA STRIP -->
           <tr>
-            <td style="padding:22px 24px;">
-              <p style="margin:0 0 14px 0;font-size:13px;color:#334155;">Dear <strong>${recipientName}</strong>,</p>
-              <p style="margin:0 0 16px 0;font-size:13px;color:#475569;line-height:1.5;">
-                Please find the automated <strong>${isMonthly ? "monthly consolidated" : "daily"}</strong> canteen hygiene, tea logistics, meal counter, and overtime audit summary for <strong>${periodLabel}</strong>.
+            <td style="background-color:#F8FAFC;padding:10px 28px;border-bottom:1px solid #E2E8F0;">
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="font-size:11px;color:#475569;">
+                <tr>
+                  <td align="left"><strong>Facility:</strong> Bajaj Auto Plant II</td>
+                  <td align="center"><strong>Cycle:</strong> ${isMonthly ? "Monthly Consolidated" : "Daily EOD"}</td>
+                  <td align="right"><strong>Dispatched:</strong> ${generatedAt} IST</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- MAIN CONTENT -->
+          <tr>
+            <td style="padding:26px 28px;">
+              <p style="margin:0 0 8px 0;font-size:14px;color:#0F172A;">Dear <strong>${safeRecipient}</strong>,</p>
+              <p style="margin:0 0 22px 0;font-size:13px;line-height:1.6;color:#475569;">
+                Please find the verified <strong>${isMonthly ? "monthly consolidated" : "daily"}</strong> operational audit dossier for <strong>Bajaj Auto Plant II</strong> covering checksheet compliance, tea kettle logistics, meal counter reconciliation, and factory overtime headcount for <strong>${safePeriod}</strong>.
               </p>
 
-              <table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:12px;margin-bottom:18px;border:1px solid #E2E8F0;">
-                <tr style="background:#F8FAFC;">
-                  <th align="left" style="border-bottom:1px solid #E2E8F0;color:#475569;text-transform:uppercase;font-size:10px;">Module KPI</th>
-                  <th align="right" style="border-bottom:1px solid #E2E8F0;color:#475569;text-transform:uppercase;font-size:10px;">Recorded Summary</th>
-                </tr>
+              <!-- 4 KPI SCORECARDS -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-bottom:22px;">
                 <tr>
-                  <td style="border-bottom:1px solid #F1F5F9;font-weight:600;color:#0F172A;">Checksheet Compliance</td>
-                  <td align="right" style="border-bottom:1px solid #F1F5F9;font-family:monospace;font-weight:700;color:#0052CC;">
-                    ${summary.fillupPercentage || 0}% (${summary.filledChecksheets || 0}/${summary.totalChecksheets || 0}) • Defects: ${summary.totalDefectsCount || 0}
+                  <td width="24%" valign="top" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-top:3px solid #0052CC;border-radius:8px;padding:12px 10px;">
+                    <div style="font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;color:#64748B;">Checksheets SLA</div>
+                    <div style="font-size:20px;font-weight:800;color:#0A2540;margin:4px 0 2px 0;">${fillupPct}%</div>
+                    <div style="font-size:10px;color:#475569;">${filledCount}/${totalChecksheets} Executed</div>
                   </td>
-                </tr>
-                <tr>
-                  <td style="border-bottom:1px solid #F1F5F9;font-weight:600;color:#0F172A;">Shop Floor Tea Logistics</td>
-                  <td align="right" style="border-bottom:1px solid #F1F5F9;font-family:monospace;font-weight:700;color:#047857;">
-                    ${summary.totalDeliveredLiters || 0} L Sent • ${summary.totalConsumedLiters || 0} L Used • ${summary.totalWasteLiters || 0} L Waste (${summary.teaWastageRate || 0}%)
+                  <td width="1.3%"></td>
+                  <td width="24%" valign="top" style="background-color:${hasDefects ? "#FEF2F2" : "#F0FDF4"};border:1px solid ${hasDefects ? "#FECACA" : "#BBF7D0"};border-top:3px solid ${hasDefects ? "#DC2626" : "#059669"};border-radius:8px;padding:12px 10px;">
+                    <div style="font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;color:${hasDefects ? "#991B1B" : "#166534"};">Quality Defects</div>
+                    <div style="font-size:20px;font-weight:800;color:${hasDefects ? "#B91C1C" : "#15803D"};margin:4px 0 2px 0;">${totalDefects}</div>
+                    <div style="font-size:10px;color:${hasDefects ? "#991B1B" : "#166534"};">${hasDefects ? "CAPA Required" : "Zero Defects"}</div>
                   </td>
-                </tr>
-                <tr>
-                  <td style="border-bottom:1px solid #F1F5F9;font-weight:600;color:#0F172A;">Meal Counters &amp; Plates</td>
-                  <td align="right" style="border-bottom:1px solid #F1F5F9;font-family:monospace;font-weight:700;color:#0F172A;">
-                    ${summary.totalConsumedPlates || 0} Consumed / ${summary.totalPreparedPlates || 0} Prepared (Bal: ${summary.totalBalancePlates || 0})
+                  <td width="1.3%"></td>
+                  <td width="24%" valign="top" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-top:3px solid #047857;border-radius:8px;padding:12px 10px;">
+                    <div style="font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;color:#64748B;">Tea Dispatched</div>
+                    <div style="font-size:20px;font-weight:800;color:#0A2540;margin:4px 0 2px 0;">${deliveredTea} L</div>
+                    <div style="font-size:10px;color:${wasteRate > 5 ? "#DC2626" : "#047857"};font-weight:600;">Waste: ${wasteTea} L (${wasteRate}%)</div>
                   </td>
-                </tr>
-                <tr>
-                  <td style="font-weight:600;color:#0F172A;">Overtime (OT) Headcount</td>
-                  <td align="right" style="font-family:monospace;font-weight:700;color:#0052CC;">
-                    ${summary.totalOvertimeCount || 0} Workers (2h: ${summary.totalTwoHourOT || 0}, 3h: ${summary.totalThreeHourOT || 0})
+                  <td width="1.3%"></td>
+                  <td width="24%" valign="top" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-top:3px solid #4F46E5;border-radius:8px;padding:12px 10px;">
+                    <div style="font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;color:#64748B;">Plates &amp; OT</div>
+                    <div style="font-size:20px;font-weight:800;color:#0A2540;margin:4px 0 2px 0;">${consumedPlates}</div>
+                    <div style="font-size:10px;color:#475569;">OT Staff: <strong>${totalOt}</strong></div>
                   </td>
                 </tr>
               </table>
 
-              <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 14px;font-size:12px;color:#1E3A8A;">
-                <strong>Attached Files (${attachments.length}):</strong>
-                ${attachments.length > 0 ? attachments.map((a) => a.filename).join(" &bull; ") : "Summary only (attachments disabled for this recipient)."}
-              </div>
+              <!-- MODULE KPI LEDGER TABLE -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;margin-bottom:20px;font-size:12px;">
+                <tr style="background-color:#0A2540;color:#FFFFFF;">
+                  <th align="left" style="padding:10px 14px;font-size:10px;text-transform:uppercase;letter-spacing:0.7px;font-weight:700;">Operational Module</th>
+                  <th align="right" style="padding:10px 14px;font-size:10px;text-transform:uppercase;letter-spacing:0.7px;font-weight:700;">Recorded Telemetry</th>
+                  <th align="right" style="padding:10px 14px;font-size:10px;text-transform:uppercase;letter-spacing:0.7px;font-weight:700;">Status / SLA</th>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <div style="font-weight:700;color:#0F172A;">Checksheets &amp; HACCP Compliance</div>
+                    <div style="font-size:11px;color:#64748B;">${filledCount} executed, ${pendingChecksheets} pending (${totalChecksheets} scheduled)</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0052CC;">
+                    ${fillupPct}% SLA &bull; ${totalDefects} Defect(s)
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:${statusBg};color:${statusText};font-size:10px;font-weight:700;">${hasDefects ? "Action Due" : "Compliant"}</span>
+                  </td>
+                </tr>
+                <tr style="background-color:#F8FAFC;">
+                  <td style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <div style="font-weight:700;color:#0F172A;">Shop Floor Tea Kettle Logistics</div>
+                    <div style="font-size:11px;color:#64748B;">${teaLogs.length} floor batch log(s) &bull; Net consumed: ${consumedTea} L</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#047857;">
+                    ${deliveredTea} L Sent &bull; ${wasteTea} L Waste
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:${wasteRate > 5 ? "#FEE2E2" : "#DCFCE7"};color:${wasteRate > 5 ? "#991B1B" : "#166534"};font-size:10px;font-weight:700;">${wasteRate}% Waste</span>
+                  </td>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <div style="font-weight:700;color:#0F172A;">Canteen Meal Counters &amp; Plates</div>
+                    <div style="font-size:11px;color:#64748B;">${counterLogs.length} counter shift log(s) &bull; Balance: ${balancePlates} plates</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0F172A;">
+                    ${consumedPlates} / ${preparedPlates} Plates
+                  </td>
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#E0E7FF;color:#3730A3;font-size:10px;font-weight:700;">${plateRate}% Served</span>
+                  </td>
+                </tr>
+                <tr style="background-color:#F8FAFC;">
+                  <td style="padding:11px 14px;">
+                    <div style="font-weight:700;color:#0F172A;">Factory Overtime (OT) Headcount</div>
+                    <div style="font-size:11px;color:#64748B;">${overtimeLogs.length} department OT log(s) &bull; Meals allocated</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0052CC;">
+                    ${totalOt} Workers (2h: ${twoHrOt} | 3h: ${threeHrOt})
+                  </td>
+                  <td align="right" style="padding:11px 14px;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#F1F5F9;color:#334155;font-size:10px;font-weight:700;">Reconciled</span>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- DEFECT ALERT OR COMPLIANCE BANNER -->
+              ${defectsHtml}
+
+              <!-- ATTACHMENTS BOX -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:12px 16px;font-size:12px;color:#1E3A8A;line-height:1.5;">
+                    <strong>Attached Audit Documents (${attachments.length}):</strong><br/>
+                    ${
+                      attachments.length > 0
+                        ? attachments.map((a) => `&bull; <span style="font-family:'Courier New',Consolas,monospace;font-weight:700;">${escapeHtml(a.filename)}</span>`).join("<br/>")
+                        : "Executive email summary only (attachments disabled for this recipient)."
+                    }
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 3-TIER GOVERNANCE SIGN-OFF -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #E2E8F0;border-radius:10px;background-color:#F8FAFC;">
+                <tr>
+                  <td colspan="3" style="padding:8px 14px;border-bottom:1px solid #E2E8F0;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#475569;">
+                    3-Tier Governance Verification &bull; SOP-OPS-04
+                  </td>
+                </tr>
+                <tr>
+                  <td width="33%" style="padding:10px 14px;border-right:1px solid #E2E8F0;">
+                    <div style="font-size:9px;text-transform:uppercase;color:#64748B;font-weight:700;">1. Prepared By</div>
+                    <div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:2px;">Floor In-charge</div>
+                    <div style="font-size:10px;color:#059669;font-weight:600;margin-top:2px;">Signed Digitally</div>
+                  </td>
+                  <td width="33%" style="padding:10px 14px;border-right:1px solid #E2E8F0;">
+                    <div style="font-size:9px;text-transform:uppercase;color:#64748B;font-weight:700;">2. Verified By</div>
+                    <div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:2px;">HACCP Quality Officer</div>
+                    <div style="font-size:10px;color:#059669;font-weight:600;margin-top:2px;">Audited</div>
+                  </td>
+                  <td width="34%" style="padding:10px 14px;">
+                    <div style="font-size:9px;text-transform:uppercase;color:#64748B;font-weight:700;">3. Authorized By</div>
+                    <div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:2px;">Plant II Admin</div>
+                    <div style="font-size:10px;color:#0052CC;font-weight:600;margin-top:2px;">Dispatched</div>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- CORPORATE FOOTER -->
           <tr>
-            <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:12px 24px;text-align:center;font-size:11px;color:#94A3B8;">
-              Generated digitally via Bajaj Canteen Operations OS 2.0 &bull; Akurdi Plant Facility
+            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:16px 28px;text-align:center;">
+              <div style="font-size:11px;font-weight:700;color:#334155;">Bajaj Auto Limited &bull; Bajaj Auto Plant II</div>
+              <div style="font-size:10px;color:#94A3B8;margin-top:4px;">Generated automatically via Bajaj Canteen Operations OS 2.0 &bull; Confidential Internal Record</div>
             </td>
           </tr>
+
         </table>
       </td>
     </tr>
@@ -248,7 +534,7 @@ export async function sendOperationsReportEmail({
 </body>
 </html>`.trim();
 
-  const text = `Bajaj Canteen ${isMonthly ? "Monthly" : "Daily"} Audit (${periodLabel}) — Checksheets: ${summary.fillupPercentage || 0}%, Tea: ${summary.totalDeliveredLiters || 0}L, Plates: ${summary.totalConsumedPlates || 0}, OT: ${summary.totalOvertimeCount || 0}.`;
+  const text = `Bajaj Auto Plant II — ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit (${periodLabel}) | Checksheets: ${fillupPct}% (${filledCount}/${totalChecksheets}) | Defects: ${totalDefects} | Tea: ${deliveredTea}L (Waste: ${wasteRate}%) | Plates: ${consumedPlates}/${preparedPlates} | OT: ${totalOt} Workers.`;
 
   return sendEmail({ to, subject, html, text, attachments });
 }

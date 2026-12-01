@@ -400,7 +400,7 @@ export async function sendWhatsAppReportMessage({
 
   const fullReportLines = [
     `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
-    `📅 *Date:* ${date} | *Facility:* Akurdi Industrial Complex`,
+    `📅 *Date:* ${date} | *Facility:* Bajaj Auto Plant II`,
     ``,
     `Hello *${recipientName}*, here is today's verified operational ledger:`,
     ``,

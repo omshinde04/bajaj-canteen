@@ -109,7 +109,7 @@ export default function OperatorHeader() {
         {/* Plant Online Pill (Desktop only) */}
         <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Akurdi Plant • Floor Active</span>
+          <span>Bajaj Auto Plant II • Floor Active</span>
         </div>
 
         {/* Notifications Dropdown with Live Badge */}
