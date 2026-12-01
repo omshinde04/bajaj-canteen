@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
+import SavoraSplash from "@/components/SavoraSplash";
 
 const DEMO_PRESETS = [
   {
@@ -427,6 +428,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[100dvh] w-full bg-[#F4F5F7] sm:bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
+      <SavoraSplash />
       <div className="flex-1 flex">
         {/* LEFT COLUMN: Industrial Operations Showcase (Desktop Only) */}
         <div className="hidden lg:flex lg:w-[50%] xl:w-[54%] relative flex-col justify-between p-12 border-r border-slate-200 bg-linear-to-b from-indigo-50/70 via-slate-50 to-white overflow-hidden">
@@ -437,17 +439,26 @@ export default function LoginPage() {
           {/* Top Header on Left Panel */}
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-600 flex items-center justify-center font-bold text-white text-lg tracking-wider shadow-sm">
-                B
-              </div>
+              <img
+                src="/logos/savora-logo.svg"
+                alt="Savora Canteen"
+                className="w-10 h-10 rounded-xl shadow-sm shrink-0"
+              />
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-sm tracking-tight text-slate-900">BAJAJ AUTO</span>
+                  <span className="font-extrabold text-sm tracking-tight text-slate-900">SAVORA CANTEEN</span>
                   <Badge variant="indigo" className="text-[10px]">
                     OPERATIONS OS
                   </Badge>
                 </div>
-                <p className="text-[11px] text-slate-500">Bajaj Auto Plant II • Operations Facility</p>
+                <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                  <img
+                    src="/logos/bajaj-logo.png"
+                    alt="Bajaj Auto"
+                    className="w-3.5 h-3.5 rounded-[3px] object-cover shrink-0"
+                  />
+                  <span>Bajaj Auto Plant II &bull; Operations Facility</span>
+                </p>
               </div>
             </div>
 
@@ -547,15 +558,22 @@ export default function LoginPage() {
           {/* Mobile Top Header (Hidden on Desktop) */}
           <div className="flex items-center justify-between lg:hidden mb-5 pb-3 border-b border-slate-100 relative z-10">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#0A2540] flex items-center justify-center font-black text-white text-sm shadow-xs">
-                B
-              </div>
+              <img
+                src="/logos/savora-logo.svg"
+                alt="Savora Canteen"
+                className="w-9 h-9 rounded-xl shadow-xs shrink-0"
+              />
               <div>
                 <span className="font-extrabold text-sm tracking-tight text-slate-900 block leading-tight">
-                  BAJAJ CANTEEN
+                  SAVORA CANTEEN
                 </span>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  Bajaj Auto Plant II • Operations OS
+                <p className="text-[10px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                  <img
+                    src="/logos/bajaj-logo.png"
+                    alt="Bajaj Auto"
+                    className="w-3 h-3 rounded-[2px] object-cover shrink-0"
+                  />
+                  <span>Bajaj Auto Plant II &bull; Operations OS</span>
                 </p>
               </div>
             </div>
@@ -585,7 +603,7 @@ export default function LoginPage() {
 
           {/* Footer */}
           <div className="text-center text-xs text-slate-500 pt-6 relative z-10 flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-slate-100">
-            <p>© 2026 Bajaj Auto Limited • Operations OS 2.0</p>
+            <p>© 2026 Savora Canteen &bull; Bajaj Auto Plant II</p>
             <p className="text-slate-400 text-[11px]">Factory Canteen &amp; Shop Floor Operations</p>
           </div>
         </div>
