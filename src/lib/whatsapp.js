@@ -401,6 +401,7 @@ export async function sendWhatsAppReportMessage({
     auditData?.stockProductSummary?.length > 0
       ? auditData.stockProductSummary
       : auditData?.stockAuditLogs || [];
+  const photoEvidence = auditData?.photoEvidence || [];
 
   const fullReportLines = [
     `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
@@ -417,6 +418,7 @@ export async function sendWhatsAppReportMessage({
     `• 🍽️ *Meal Service Plates:* ${effectiveSummary.totalConsumedPlates || 0} Consumed (Balance: ${effectiveSummary.totalBalancePlates || 0})`,
     `• 🍪 *Biscuit Pantry:* ${effectiveSummary.totalStockConsumed || 0} Pkts Used (Open: ${effectiveSummary.totalStockOpening || 0} | Added: +${effectiveSummary.totalStockAdded || 0} | Close: ${effectiveSummary.totalStockClosing || 0})`,
     `• ⏱️ *Factory Overtime:* ${effectiveSummary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
+    `• 📸 *Live Photo Evidence:* ${photoEvidence.length} Photo(s) Captured`,
     ``,
   ];
 
@@ -446,6 +448,17 @@ export async function sendWhatsAppReportMessage({
     fullReportLines.push(``);
   } else {
     fullReportLines.push(`✅ *QUALITY STATUS:* Zero Defects (100% Compliant across all executed checksheets)`);
+    fullReportLines.push(``);
+  }
+
+  if (photoEvidence.length > 0) {
+    fullReportLines.push(`📸 *OPERATOR PHOTO PROOFS (${photoEvidence.length}):*`);
+    photoEvidence.slice(0, 8).forEach((p) => {
+      fullReportLines.push(`• *[${p.module} - ${p.stage}]* ${p.reference}: ${p.url}`);
+    });
+    if (photoEvidence.length > 8) {
+      fullReportLines.push(`• _+ ${photoEvidence.length - 8} more photo(s) inside attached PDF & Excel._`);
+    }
     fullReportLines.push(``);
   }
 

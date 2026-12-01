@@ -106,10 +106,10 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
         totalStockClosing: 550,
       },
       teaLogs: [
-        { departmentName: "Machine Shop", shift: "Shift A", deliveredLiters: 40, returnedLiters: 2, consumedLiters: 38, wasteLiters: 2 },
+        { departmentName: "Machine Shop", shift: "Shift A", deliveredLiters: 40, returnedLiters: 2, consumedLiters: 38, wasteLiters: 2, deliveryPhoto: "https://res.cloudinary.com/demo/image/upload/v1/tea_delivery.jpg" },
       ],
       counterLogs: [
-        { counterName: "Main Line Counter", shift: "Shift A", status: "Ready", totalPlates: 300, consumedPlates: 290, balancePlates: 10 },
+        { counterName: "Main Line Counter", shift: "SHIFT_1", mealType: "LUNCH", status: "CLOSED", totalPlates: 300, consumedPlates: 290, balancePlates: 10, openingPhoto: "https://res.cloudinary.com/demo/image/upload/v1/counter_open.jpg", closingPhoto: "https://res.cloudinary.com/demo/image/upload/v1/counter_close.jpg" },
       ],
       overtimeLogs: [
         { departmentName: "Paint Shop Bay", date: "2026-11-30", shift: "General", twoHourCount: 10, threeHourCount: 5, totalCount: 15, submittedByName: "Ramesh Kulkarni" },
@@ -133,12 +133,15 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(content).toContain("4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER");
     expect(content).toContain("5. CHECKSHEET QUALITY DEFECT REGISTER & CORRECTIVE ACTION");
     expect(content).toContain("5B. BISCUIT & PANTRY STOCK AUDIT LEDGER");
+    expect(content).toContain("5C. OPERATOR PHOTO EVIDENCE & TIMESTAMPS");
     expect(content).toContain("OFFICIAL 3-TIER GOVERNANCE SIGN-OFF");
     // Check Values
     expect(content).toContain("Machine Shop");
     expect(content).toContain("Main Line Counter");
     expect(content).toContain("Paint Shop Bay");
     expect(content).toContain("Parle-G");
+    expect(content).toContain("https://res.cloudinary.com/demo/image/upload/v1/tea_delivery.jpg");
+    expect(content).toContain("https://res.cloudinary.com/demo/image/upload/v1/counter_open.jpg");
   });
 
   it("generates genuine binary Excel (.xlsx) workbook with multi-tab structure", async () => {

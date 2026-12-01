@@ -69,6 +69,18 @@ describe("Outlook / Brevo SMTP Mailer Service", () => {
           closingStock: 1180,
         },
       ],
+      photoEvidence: [
+        {
+          module: "Tea Logistics",
+          reference: "Engine Assembly (Shift A)",
+          stage: "Kettle Delivery",
+          caption: "40L Dispatched • MORNING",
+          capturedBy: "Tea Operator",
+          capturedAt: "01 Dec, 08:30 AM",
+          url: "https://res.cloudinary.com/demo/image/upload/v1/tea_delivery.jpg",
+          thumbUrl: "https://res.cloudinary.com/demo/image/upload/w_360,h_240,c_fill,q_auto,f_auto/v1/tea_delivery.jpg",
+        },
+      ],
     };
 
     const res = await sendOperationsReportEmail({

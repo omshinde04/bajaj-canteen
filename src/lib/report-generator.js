@@ -11,6 +11,153 @@ import StockAudit from "@/models/StockAudit";
 import puppeteer from "puppeteer-core";
 import ExcelJS from "exceljs";
 
+function normalizePhotoUrl(rawUrl) {
+  const val = String(rawUrl || "").trim();
+  if (!val) return "";
+  if (/^https?:\/\//i.test(val) || /^data:image\//i.test(val)) return val;
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXTAUTH_URL ||
+    process.env.APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "")
+  ).replace(/\/+$/, "");
+  if (val.startsWith("/") && baseUrl) {
+    return `${baseUrl}${val}`;
+  }
+  return val;
+}
+
+function toThumbnailUrl(url) {
+  if (!url) return "";
+  if (url.includes("res.cloudinary.com/") && url.includes("/image/upload/") && !url.includes("/image/upload/w_")) {
+    return url.replace("/image/upload/", "/image/upload/w_360,h_240,c_fill,q_auto,f_auto/");
+  }
+  return url;
+}
+
+function formatPhotoTimeIST(value, fallbackDate = "") {
+  if (!value) return fallbackDate || "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return fallbackDate || "-";
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function escapePdfHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Extract deduplicated photo evidence across Checksheet submissions, Meal Counters, and Tea Logistics.
+ */
+function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = [], periodLabel = "" }) {
+  const items = [];
+  const seen = new Set();
+
+  const pushPhoto = (entry) => {
+    const url = normalizePhotoUrl(entry.url);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    items.push({
+      module: entry.module,
+      reference: entry.reference,
+      stage: entry.stage,
+      caption: entry.caption || entry.stage,
+      capturedBy: entry.capturedBy || "Operator",
+      capturedAt: entry.capturedAt || periodLabel || "-",
+      url,
+      thumbUrl: toThumbnailUrl(url),
+    });
+  };
+
+  // 1. Checksheet Execution Photos (Submission.photos)
+  (submissions || []).forEach((s) => {
+    const code = s.checkSheet?.code || "CHS";
+    const dept = s.department?.name || "Canteen Facility";
+    const shift = s.shift?.name || "Shift";
+    const ref = `${code} • ${dept} (${shift})`;
+    const op = s.submittedBy?.name || "Floor Operator";
+
+    (s.photos || []).forEach((p, idx) => {
+      pushPhoto({
+        module: "Checksheet",
+        reference: ref,
+        stage: `Inspection Photo #${idx + 1}`,
+        caption: p.caption || s.checkSheet?.title || "Checksheet Evidence",
+        capturedBy: op,
+        capturedAt: formatPhotoTimeIST(p.uploadedAt || s.createdAt, periodLabel),
+        url: p.url,
+      });
+    });
+  });
+
+  // 2. Canteen Meal Counter Photos (openingPhoto, closingPhoto, photos[])
+  (counterLogs || []).forEach((c) => {
+    const ref = `${c.shift || "SHIFT"} • ${c.mealType || "MEAL"}`;
+    const op = c.loggedBy || "Operator 1";
+
+    if (c.openingPhoto) {
+      pushPhoto({
+        module: "Meal Counter",
+        reference: ref,
+        stage: "Counter Opening",
+        caption: `${c.shift || ""} ${c.mealType || ""} Opening Proof (${c.totalPlates || 0} plates)`.trim(),
+        capturedBy: op,
+        capturedAt: formatPhotoTimeIST(c.openedAt || c.createdAt, c.date || periodLabel),
+        url: c.openingPhoto,
+      });
+    }
+    if (c.closingPhoto) {
+      pushPhoto({
+        module: "Meal Counter",
+        reference: ref,
+        stage: "Counter Closing",
+        caption: `${c.shift || ""} ${c.mealType || ""} Closing Proof (${c.consumedPlates || 0} served)`.trim(),
+        capturedBy: op,
+        capturedAt: formatPhotoTimeIST(c.closedAt || c.updatedAt || c.createdAt, c.date || periodLabel),
+        url: c.closingPhoto,
+      });
+    }
+    (c.photos || []).forEach((p, idx) => {
+      pushPhoto({
+        module: "Meal Counter",
+        reference: ref,
+        stage: p.subShift ? `Counter (${p.subShift})` : `Counter Photo #${idx + 1}`,
+        caption: p.caption || `${ref} Live Proof`,
+        capturedBy: op,
+        capturedAt: formatPhotoTimeIST(p.capturedAt || c.createdAt, c.date || periodLabel),
+        url: p.url,
+      });
+    });
+  });
+
+  // 3. Shop Floor Tea Kettle Delivery Photos (TeaDeliveryLog.deliveryPhoto)
+  (teaLogs || []).forEach((t) => {
+    if (t.deliveryPhoto) {
+      pushPhoto({
+        module: "Tea Logistics",
+        reference: `${t.departmentName || "General Bay"} (${t.shift || "Shift"})`,
+        stage: "Kettle Delivery",
+        caption: `${t.deliveredLiters || 0}L Dispatched • ${t.session || "Session"}`,
+        capturedBy: t.loggedBy || "Tea Operator",
+        capturedAt: formatPhotoTimeIST(t.deliveredAt || t.createdAt, t.date || periodLabel),
+        url: t.deliveryPhoto,
+      });
+    }
+  });
+
+  return items;
+}
+
 /**
  * Fetch and aggregate operational audit data for a specific date or month range.
  */
@@ -150,6 +297,13 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
   const totalStockConsumed = stockProductSummary.reduce((acc, s) => acc + (s.totalConsumption || 0), 0);
   const totalStockClosing = stockProductSummary.reduce((acc, s) => acc + (s.closingStock || 0), 0);
 
+  const photoEvidence = collectPhotoEvidence({
+    submissions,
+    counterLogs,
+    teaLogs,
+    periodLabel,
+  });
+
   const summary = {
     date: periodLabel,
     periodType,
@@ -179,6 +333,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     totalStockConsumed,
     totalStockClosing,
     stockEntriesCount: stockAuditLogs.length,
+    totalPhotosCount: photoEvidence.length,
   };
 
   return {
@@ -193,6 +348,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     overtimeLogs,
     stockAuditLogs,
     stockProductSummary,
+    photoEvidence,
   };
 }
 
@@ -293,6 +449,13 @@ export function generateExcelBuffer(reportData) {
   rows.push(["Biscuit Pantry Opening / Added (Pkts)", `${summary.totalStockOpening || 0} Open / +${summary.totalStockAdded || 0} Added`, "-", "Roll-Over Inventory"]);
   rows.push(["Biscuits Consumed (Pkts)", summary.totalStockConsumed || 0, "-", `Shift 1: ${summary.totalStockShift1 || 0} | Shift 2: ${summary.totalStockShift2 || 0}`]);
   rows.push(["Biscuit Closing Balance (Pkts)", summary.totalStockClosing || 0, "-", "Carried Forward"]);
+
+  const csvPhotos =
+    Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
+      ? reportData.photoEvidence
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
+
+  rows.push(["Operator Photo Evidence", `${csvPhotos.length} Photo(s)`, "-", "Checksheets / Counters / Tea"]);
   rows.push([]);
 
   // SECTION 2: SHOP FLOOR TEA DISTRIBUTION
@@ -423,6 +586,20 @@ export function generateExcelBuffer(reportData) {
   }
   rows.push([]);
 
+  // SECTION 5C: OPERATOR VISUAL PHOTO EVIDENCE
+  rows.push(["================================================================="]);
+  rows.push(["5C. OPERATOR PHOTO EVIDENCE & TIMESTAMPS"]);
+  rows.push(["================================================================="]);
+  rows.push(["Module", "Reference", "Stage", "Caption", "Captured By", "Captured At", "Photo URL"]);
+  if (csvPhotos.length > 0) {
+    csvPhotos.forEach((p) => {
+      rows.push([p.module, p.reference, p.stage, p.caption, p.capturedBy, p.capturedAt, p.url]);
+    });
+  } else {
+    rows.push(["No operator photos uploaded for this period.", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
   // SECTION 6: 3-TIER SIGN-OFF
   rows.push(["================================================================="]);
   rows.push(["6. OFFICIAL 3-TIER GOVERNANCE SIGN-OFF"]);
@@ -468,6 +645,21 @@ export async function generateExcelWorkbookBuffer(reportData) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Bajaj Auto Operations";
   wb.created = new Date();
+
+  const xlsxPhotos =
+    Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
+      ? reportData.photoEvidence
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
+
+  const setHyperlinkCell = (cell, rawUrl, label = "View Photo") => {
+    const url = normalizePhotoUrl(rawUrl);
+    if (!url || /^data:image\//i.test(url)) {
+      cell.value = url ? "Embedded Image" : "-";
+      return;
+    }
+    cell.value = { text: label, hyperlink: url };
+    cell.font = { color: { argb: "FF0052CC" }, underline: true, bold: true };
+  };
 
   const headerFill = {
     type: "pattern",
@@ -524,6 +716,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { metric: "Biscuit Opening / Added (Pkts)", val: `${summary.totalStockOpening || 0} / +${summary.totalStockAdded || 0}`, target: "-", status: "Pantry Roll-Over" },
     { metric: "Biscuits Consumed (Pkts)", val: `${summary.totalStockConsumed || 0} Pkts`, target: "-", status: `Shift 1: ${summary.totalStockShift1 || 0} | Shift 2: ${summary.totalStockShift2 || 0}` },
     { metric: "Biscuit Closing Balance (Pkts)", val: `${summary.totalStockClosing || 0} Pkts`, target: "-", status: "Closing Stock" },
+    { metric: "Operator Photo Proofs Captured", val: `${xlsxPhotos.length} Photo(s)`, target: "-", status: "See Photo Evidence Tab" },
   ];
 
   summaryMetrics.forEach((m) => wsSummary.addRow(m));
@@ -626,6 +819,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
       { header: "Defects", key: "defects", width: 14 },
       { header: "Defects Summary", key: "summary", width: 45 },
       { header: "Quality Status", key: "status", width: 18 },
+      { header: "Photo Proof", key: "photo", width: 18 },
     ];
 
     wsExecuted.getRow(1).eachCell((cell) => {
@@ -642,6 +836,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
           ? failed.map((f) => `${f.label}: ${f.remarks || "Defective"}`).join("; ")
           : s.notes || "Operational Non-Conformity"
         : "None (All Conforming)";
+      const firstPhotoUrl = s.photos?.[0]?.url || "";
 
       const row = wsExecuted.addRow({
         code: s.checkSheet?.code || "CHS-INSP",
@@ -654,7 +849,11 @@ export async function generateExcelWorkbookBuffer(reportData) {
         defects: isDef ? (failed.length || 1) : 0,
         summary: defSummary,
         status: isDef ? "DEFECTIVE" : "COMPLIANT",
+        photo: firstPhotoUrl ? `${s.photos.length} Photo(s)` : "-",
       });
+      if (firstPhotoUrl) {
+        setHyperlinkCell(row.getCell("photo"), firstPhotoUrl, `View Photo (${s.photos.length})`);
+      }
 
       if (isDef) {
         row.getCell("status").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
@@ -677,6 +876,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { header: "Consumed (L)", key: "con", width: 16 },
     { header: "Wastage (L)", key: "wst", width: 16 },
     { header: "Status", key: "status", width: 18 },
+    { header: "Delivery Photo", key: "photo", width: 20 },
   ];
   wsTea.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -684,7 +884,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
   });
   if (teaLogs && teaLogs.length > 0) {
     teaLogs.forEach((t) => {
-      wsTea.addRow({
+      const row = wsTea.addRow({
         dept: t.departmentName || "General Bay",
         shift: t.shift || "Shift A",
         del: t.deliveredLiters || 0,
@@ -692,19 +892,25 @@ export async function generateExcelWorkbookBuffer(reportData) {
         con: t.consumedLiters || 0,
         wst: t.wasteLiters || 0,
         status: (t.wasteLiters || 0) > 5 ? "High Wastage" : "Optimal",
+        photo: "-",
       });
+      if (t.deliveryPhoto) {
+        setHyperlinkCell(row.getCell("photo"), t.deliveryPhoto, "View Delivery Photo");
+      }
     });
   }
 
   // 5. MEAL COUNTERS SHEET
   const wsCounters = wb.addWorksheet("Meal Counters");
   wsCounters.columns = [
-    { header: "Counter Name", key: "name", width: 26 },
+    { header: "Counter / Meal", key: "name", width: 26 },
     { header: "Shift", key: "shift", width: 15 },
     { header: "Service Status", key: "status", width: 16 },
     { header: "Prepared Plates", key: "prep", width: 16 },
     { header: "Consumed Plates", key: "cons", width: 16 },
     { header: "Balance Plates", key: "bal", width: 16 },
+    { header: "Opening Photo", key: "openPhoto", width: 20 },
+    { header: "Closing Photo", key: "closePhoto", width: 20 },
   ];
   wsCounters.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -712,14 +918,20 @@ export async function generateExcelWorkbookBuffer(reportData) {
   });
   if (counterLogs && counterLogs.length > 0) {
     counterLogs.forEach((c) => {
-      wsCounters.addRow({
-        name: c.counterName || "Main Counter",
+      const openUrl = c.openingPhoto || c.photos?.[0]?.url || "";
+      const closeUrl = c.closingPhoto || c.photos?.[1]?.url || "";
+      const row = wsCounters.addRow({
+        name: c.counterName || c.mealType || "Main Counter",
         shift: c.shift || "Shift A",
         status: c.status || "Ready",
         prep: c.totalPlates || 0,
         cons: c.consumedPlates || 0,
         bal: c.balancePlates || 0,
+        openPhoto: "-",
+        closePhoto: "-",
       });
+      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, "View Opening");
+      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, "View Closing");
     });
   }
 
@@ -803,7 +1015,48 @@ export async function generateExcelWorkbookBuffer(reportData) {
     });
   }
 
-  // 7. CHECKSHEETS MASTER SHEET
+  // 7. PHOTO EVIDENCE TAB
+  const wsPhotos = wb.addWorksheet("Photo Evidence");
+  wsPhotos.columns = [
+    { header: "Module", key: "module", width: 18 },
+    { header: "Reference", key: "ref", width: 32 },
+    { header: "Stage / Proof Type", key: "stage", width: 22 },
+    { header: "Caption", key: "caption", width: 34 },
+    { header: "Captured By", key: "by", width: 22 },
+    { header: "Captured At", key: "at", width: 20 },
+    { header: "Photo Link (Click to Open)", key: "url", width: 42 },
+  ];
+  wsPhotos.getRow(1).eachCell((cell) => {
+    cell.fill = headerFill;
+    cell.font = headerFont;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  if (xlsxPhotos.length > 0) {
+    xlsxPhotos.forEach((p) => {
+      const row = wsPhotos.addRow({
+        module: p.module,
+        ref: p.reference,
+        stage: p.stage,
+        caption: p.caption,
+        by: p.capturedBy,
+        at: p.capturedAt,
+        url: p.url,
+      });
+      setHyperlinkCell(row.getCell("url"), p.url, "Open Full Photo");
+    });
+  } else {
+    wsPhotos.addRow({
+      module: "-",
+      ref: "No operator photos uploaded for this period.",
+      stage: "-",
+      caption: "-",
+      by: "-",
+      at: "-",
+      url: "-",
+    });
+  }
+
+  // 8. CHECKSHEETS MASTER SHEET
   if (checksheets && checksheets.length > 0) {
     const wsChecksheets = wb.addWorksheet("Checksheets Master");
     wsChecksheets.columns = [
@@ -848,6 +1101,11 @@ export async function generatePdfBuffer(reportData) {
     stockProductSummary = [],
   } = reportData;
 
+  const pdfPhotos =
+    Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
+      ? reportData.photoEvidence
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -885,6 +1143,11 @@ export async function generatePdfBuffer(reportData) {
     .sign-box .dept { font-size: 9px; color: #64748b; margin-bottom: 16px; }
     .sign-line { border-bottom: 1px dashed #94a3b8; height: 16px; margin-bottom: 4px; display: flex; align-items: flex-end; font-family: monospace; font-size: 10px; font-weight: 600; color: #334155; }
     .sign-meta { display: flex; justify-content: space-between; font-size: 8px; color: #64748b; }
+    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .photo-card { border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #ffffff; page-break-inside: avoid; }
+    .photo-card img { width: 100%; height: 115px; object-fit: cover; display: block; background: #f1f5f9; }
+    .photo-card-body { padding: 6px 8px; font-size: 9px; }
+    .photo-badge { display: inline-block; font-size: 8px; font-weight: 700; text-transform: uppercase; color: #0052cc; background: #eff6ff; padding: 1px 5px; border-radius: 3px; margin-bottom: 3px; }
     
     .footer { text-align: center; font-size: 8px; color: #94a3b8; margin-top: 12px; }
   </style>
@@ -1142,7 +1405,33 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
-  <!-- SECTION 6: 3-TIER GOVERNANCE SIGN-OFF -->
+  <!-- SECTION 6: OPERATOR VISUAL PHOTO EVIDENCE -->
+  <div class="section-title">6. Operator Visual Photo Evidence (${pdfPhotos.length} Photo${pdfPhotos.length === 1 ? "" : "s"})</div>
+  ${
+    pdfPhotos.length > 0
+      ? `<div class="photo-grid">
+          ${pdfPhotos
+            .slice(0, 18)
+            .map(
+              (p) => `
+          <div class="photo-card">
+            <a href="${escapePdfHtml(p.url)}" target="_blank" style="text-decoration:none; color:inherit;">
+              <img src="${escapePdfHtml(p.thumbUrl || p.url)}" alt="${escapePdfHtml(p.caption)}" />
+            </a>
+            <div class="photo-card-body">
+              <div class="photo-badge">${escapePdfHtml(p.module)} &bull; ${escapePdfHtml(p.stage)}</div>
+              <div style="font-weight:700; color:#0f172a;">${escapePdfHtml(p.reference)}</div>
+              <div style="color:#475569; margin-top:2px;">${escapePdfHtml(p.caption)}</div>
+              <div style="color:#64748b; margin-top:3px;">${escapePdfHtml(p.capturedBy)} &bull; ${escapePdfHtml(p.capturedAt)}</div>
+            </div>
+          </div>`
+            )
+            .join("")}
+        </div>`
+      : `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 12px; margin-bottom:14px; font-size:10px; color:#64748b;">No operator evidence photos captured for this period.</div>`
+  }
+
+  <!-- SECTION 7: 3-TIER GOVERNANCE SIGN-OFF -->
   <div class="sign-section">
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
       Official 3-Tier Governance Sign-Off &bull; Standard Operating Procedure SOP-OPS-04
@@ -1196,7 +1485,7 @@ export async function generatePdfBuffer(reportData) {
     });
 
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.setContent(html, { waitUntil: "networkidle0", timeout: 12000 });
     const pdfBuffer = await page.pdf({
       format: "A4",
       printBackground: true,
