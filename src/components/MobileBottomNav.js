@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Sheet, List, ListItem, BlockTitle, Badge } from "konsta/react";
 import {
   LayoutDashboard,
@@ -28,6 +28,7 @@ import { usePwa } from "@/components/PwaPlatformProvider";
 
 export default function MobileBottomNav({ mode = "operator" }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { platform, setPlatform, isStandalone, promptInstall } = usePwa();
 
   const [user, setUser] = useState(null);
@@ -246,25 +247,22 @@ export default function MobileBottomNav({ mode = "operator" }) {
                   {moreLinks.map((item) => {
                     const ItemIcon = item.icon;
                     return (
-                      <Link
+                      <ListItem
                         key={item.href}
-                        href={item.href}
-                        onClick={() => setMoreOpen(false)}
-                        className="block"
-                      >
-                        <ListItem
-                          component="div"
-                          link
-                          title={item.label}
-                          subtitle={item.subtitle}
-                          media={<ItemIcon className="w-5 h-5 text-[#0052CC]" />}
-                          after={
-                            item.badge ? (
-                              <Badge colors={{ bg: "bg-rose-600" }}>{item.badge}</Badge>
-                            ) : null
-                          }
-                        />
-                      </Link>
+                        link
+                        title={item.label}
+                        subtitle={item.subtitle}
+                        media={<ItemIcon className="w-5 h-5 text-[#0052CC]" />}
+                        after={
+                          item.badge ? (
+                            <Badge colors={{ bg: "bg-rose-600" }}>{item.badge}</Badge>
+                          ) : null
+                        }
+                        onClick={() => {
+                          setMoreOpen(false);
+                          router.push(item.href);
+                        }}
+                      />
                     );
                   })}
                 </List>
