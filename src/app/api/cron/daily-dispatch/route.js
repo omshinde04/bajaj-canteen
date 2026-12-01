@@ -43,11 +43,7 @@ async function executeDailyDispatch(req) {
     const schedule = await getOrCreateDispatchSchedule();
 
     if (!isForced) {
-      const istCheckDate =
-        new Date().getTimezoneOffset() === 0
-          ? new Date(Date.now() + 330 * 60 * 1000)
-          : new Date();
-      const dueCheck = isCronDueNow(schedule, istCheckDate);
+      const dueCheck = isCronDueNow(schedule, new Date());
       if (!dueCheck.isDue) {
         return NextResponse.json({
           success: true,

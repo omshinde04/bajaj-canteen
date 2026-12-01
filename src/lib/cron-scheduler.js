@@ -33,7 +33,7 @@ export function getPreviousMonthStr(now = new Date()) {
 }
 
 /**
- * Calculate the next execution Date based on configured dispatchTime (HH:mm) and activeDays.
+ * Calculate the next execution Date in IST (+05:30) based on configured dispatchTime (HH:mm) and activeDays.
  */
 export function calculateNextRunTime(
   dispatchTime = "18:00",
@@ -46,24 +46,24 @@ export function calculateNextRunTime(
   const targetHour = Number.isNaN(parsedH) ? 18 : parsedH;
   const targetMinute = Number.isNaN(parsedM) ? 0 : parsedM;
 
-  // Search forward up to 8 days to find the next active matching slot
+  // Step forward day-by-day in IST (+05:30) so UTC serverless hosts calculate exact IST slots
   for (let offset = 0; offset <= 8; offset++) {
-    const candidate = new Date(fromDate.getTime());
-    candidate.setDate(candidate.getDate() + offset);
-    candidate.setHours(targetHour, targetMinute, 0, 0);
+    const shifted = new Date(fromDate.getTime() + offset * 24 * 60 * 60 * 1000);
+    const ist = getISTParts(shifted);
+    const candidate = new Date(
+      `${ist.dateStr}T${String(targetHour).padStart(2, "0")}:${String(targetMinute).padStart(2, "0")}:00+05:30`
+    );
 
-    const dayCode = DAY_CODES[candidate.getDay()];
-    const isDayActive = Array.isArray(activeDays) && activeDays.includes(dayCode);
-
+    const isDayActive = Array.isArray(activeDays) && activeDays.includes(ist.dayCode);
     if (isDayActive && candidate.getTime() > fromDate.getTime()) {
       return candidate;
     }
   }
 
-  const fallback = new Date(fromDate.getTime());
-  fallback.setDate(fallback.getDate() + 1);
-  fallback.setHours(targetHour, targetMinute, 0, 0);
-  return fallback;
+  const nextDayIst = getISTParts(new Date(fromDate.getTime() + 24 * 60 * 60 * 1000));
+  return new Date(
+    `${nextDayIst.dateStr}T${String(targetHour).padStart(2, "0")}:${String(targetMinute).padStart(2, "0")}:00+05:30`
+  );
 }
 
 /**
@@ -93,7 +93,7 @@ export function calculateNextMonthlyRunTime(
 }
 
 /**
- * Checks if the automated daily cron dispatch is due for execution right now.
+ * Checks if the automated daily cron dispatch is due for execution right now (evaluated in IST +05:30).
  */
 export function isCronDueNow(schedule, now = new Date()) {
   if (!schedule) {
@@ -104,8 +104,9 @@ export function isCronDueNow(schedule, now = new Date()) {
     return { isDue: false, reason: "Automated schedule is currently PAUSED by Administrator." };
   }
 
-  const todayStr = now.toISOString().split("T")[0];
-  const dayCode = DAY_CODES[now.getDay()];
+  const ist = getISTParts(now);
+  const todayStr = ist.dateStr;
+  const dayCode = ist.dayCode;
 
   if (!schedule.activeDays || !schedule.activeDays.includes(dayCode)) {
     return { isDue: false, reason: `Today (${dayCode}) is not an active scheduled dispatch day.` };
@@ -121,17 +122,17 @@ export function isCronDueNow(schedule, now = new Date()) {
   const targetHour = Number.isNaN(parsedH) ? 18 : parsedH;
   const targetMinute = Number.isNaN(parsedM) ? 0 : parsedM;
 
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const currentMinutes = ist.hours * 60 + ist.minutes;
   const targetMinutes = targetHour * 60 + targetMinute;
 
   if (currentMinutes >= targetMinutes) {
-    return { isDue: true, reason: `Schedule trigger time ${schedule.dispatchTime} reached.` };
+    return { isDue: true, reason: `Schedule trigger time ${schedule.dispatchTime} IST reached.` };
   }
 
   const diffMinutes = targetMinutes - currentMinutes;
   return {
     isDue: false,
-    reason: `Target dispatch time is ${schedule.dispatchTime} (due in ${diffMinutes} minutes).`,
+    reason: `Target dispatch time is ${schedule.dispatchTime} IST (due in ${diffMinutes} minutes).`,
   };
 }
 
