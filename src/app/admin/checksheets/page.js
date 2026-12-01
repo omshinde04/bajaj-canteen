@@ -43,6 +43,8 @@ import {
   Sparkles,
   Layers,
   Check,
+  ChevronDown,
+  ClipboardCheck,
 } from "lucide-react";
 
 const DEFAULT_STARTER_POINTS = [
@@ -471,89 +473,107 @@ function CheckSheetsContent() {
     }
   };
 
+  const filledChecksheetCount = checkSheets.filter((cs) =>
+    submissions.some(
+      (s) =>
+        s.checkSheet?._id === cs._id ||
+        s.checkSheet === cs._id ||
+        s.checkSheet?.code === cs.code
+    )
+  ).length;
+  const pendingChecksheetCount = Math.max(0, checkSheets.length - filledChecksheetCount);
+
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <FileSpreadsheet className="w-5 h-5" />
-            </span>
-            <span>Checksheets</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage 54 inspection templates, points, tolerances &amp; live fill-up status.
-          </p>
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-5">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <ClipboardCheck className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 truncate">
+                Checksheets
+              </h1>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 tabular-nums shrink-0">
+                {pagination.total || checkSheets.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
+              Manage 54 inspection templates, points, tolerances &amp; live fill-up status.
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="default"
-            size="default"
+            size="sm"
             onClick={handleOpenCreateModal}
-            className="cursor-pointer bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs flex-1 sm:flex-none"
+            className="cursor-pointer bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs h-9 px-3 sm:px-4 rounded-xl"
           >
             <Plus className="w-4 h-4 text-white shrink-0" />
-            <span>Add Checksheet</span>
+            <span className="sm:hidden">New</span>
+            <span className="hidden sm:inline">Add Checksheet</span>
           </Button>
 
           <Button
             variant="outline"
-            size="default"
+            size="icon"
             onClick={() => fetchData(currentPage, pageSize, debouncedSearch)}
             disabled={loading}
-            className="cursor-pointer"
+            title="Refresh"
+            className="cursor-pointer h-9 w-9 rounded-xl border-slate-200 bg-white shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
-            <span>Refresh</span>
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : "text-slate-600"}`} />
           </Button>
         </div>
       </div>
 
-      {/* TABS SWITCHER */}
-      <div className="grid grid-cols-2 sm:flex items-center gap-2 border-b border-slate-200 pb-3">
+      {/* NATIVE IOS / ANDROID SEGMENTED CONTROL */}
+      <div className="bg-slate-200/75 p-1 rounded-xl grid grid-cols-2 sm:inline-grid sm:w-auto gap-1">
         <button
           onClick={() => setActiveTab("master")}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
             activeTab === "master"
-              ? "bg-[#0A2540] text-white shadow-xs"
-              : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
+              ? "bg-white text-slate-900 font-bold shadow-xs"
+              : "text-slate-600 hover:text-slate-900 font-medium"
           }`}
         >
-          <FileSpreadsheet className="w-4 h-4 shrink-0" />
+          <FileSpreadsheet className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
           <span>Templates ({pagination.total || checkSheets.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab("status")}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
             activeTab === "status"
-              ? "bg-[#0A2540] text-white shadow-xs"
-              : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200"
+              ? "bg-white text-slate-900 font-bold shadow-xs"
+              : "text-slate-600 hover:text-slate-900 font-medium"
           }`}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>Daily Fill-up Status</span>
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span>Daily Status</span>
         </button>
       </div>
 
-      {/* FILTERS BAR (SHARED ACROSS BOTH VIEWS) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <form onSubmit={handleSearchSubmit} className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <Input
+      {/* COMPACT MOBILE-NATIVE SEARCH & 2-COL FILTER STRIP */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-0 sm:grid sm:grid-cols-12 sm:gap-3">
+        <form onSubmit={handleSearchSubmit} className="relative sm:col-span-6">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by equipment title or code..."
-            className="pl-9 pr-8"
+            placeholder="Search equipment or code..."
+            className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition"
           />
           {search && (
             <button
               type="button"
               onClick={handleClearSearch}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full hover:bg-slate-100"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-slate-200/70 cursor-pointer"
               title="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -561,125 +581,175 @@ function CheckSheetsContent() {
           )}
         </form>
 
-        <div>
-          <select
-            value={selectedDept}
-            onChange={(e) => setSelectedDept(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 shadow-xs"
-          >
-            <option value="">All Departments</option>
-            {departments.map((d) => (
-              <option key={d._id} value={d._id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="grid grid-cols-2 gap-2 sm:col-span-6">
+          <div className="relative min-w-0">
+            <select
+              value={selectedDept}
+              onChange={(e) => setSelectedDept(e.target.value)}
+              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition truncate cursor-pointer"
+            >
+              <option value="">All Depts</option>
+              {departments.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
-        <div>
-          <select
-            value={selectedFrequency}
-            onChange={(e) => setSelectedFrequency(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 shadow-xs"
-          >
-            <option value="">All Frequencies</option>
-            <option value="daily">Daily</option>
-            <option value="per_shift">Per Shift</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
+          <div className="relative min-w-0">
+            <select
+              value={selectedFrequency}
+              onChange={(e) => setSelectedFrequency(e.target.value)}
+              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition cursor-pointer"
+            >
+              <option value="">All Freq.</option>
+              <option value="daily">Daily</option>
+              <option value="per_shift">Per Shift</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
         </div>
       </div>
 
       {/* ACTIVE SEARCH PILL */}
       {debouncedSearch && (
-        <div className="flex items-center justify-between bg-indigo-50/60 border border-indigo-100 px-4 py-2 rounded-xl text-xs text-indigo-900">
-          <div className="flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-indigo-600" />
-            <span>
-              Searching for: <strong className="font-semibold">&quot;{debouncedSearch}&quot;</strong>
+        <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200/70 px-3.5 py-2 rounded-xl text-xs text-slate-800">
+          <div className="flex items-center gap-2 min-w-0">
+            <Search className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+            <span className="truncate">
+              Results for <strong>&quot;{debouncedSearch}&quot;</strong> ({pagination.total})
             </span>
-            <Badge variant="secondary" className="bg-indigo-100 text-indigo-700 font-mono text-[11px]">
-              {pagination.total} {pagination.total === 1 ? "result" : "results"}
-            </Badge>
           </div>
           <button
             onClick={handleClearSearch}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer flex items-center gap-1"
+            className="text-xs font-semibold text-[#0052CC] hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Clear Filter</span>
+            <span>Clear</span>
           </button>
         </div>
       )}
 
-      {/* VIEW 1: POINT 2 - TOTAL CHECKSHEETS CRUD MASTER */}
+      {/* VIEW 1: CHECKSHEETS TEMPLATES */}
       {activeTab === "master" ? (
-        <div className="space-y-4">
-          {/* Mobile Native Cards (< lg) */}
-          <div className="lg:hidden space-y-2.5">
+        <div className="space-y-3.5">
+          {/* Mobile Grouped Native App List (< lg ONLY) */}
+          <div className="lg:hidden">
             {loading ? (
-              <LoaderBlock text="Loading check sheet records..." />
+              <div className="rounded-2xl bg-white border border-slate-200/90 p-6">
+                <LoaderBlock text="Loading checksheets..." />
+              </div>
             ) : checkSheets.length === 0 ? (
-              <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-500">
-                No Check Sheets Found
+              <div className="rounded-2xl bg-white border border-slate-200/90 p-8 text-center space-y-2">
+                <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" />
+                <div className="text-xs font-semibold text-slate-700">No Checksheets Found</div>
+                {debouncedSearch && (
+                  <Button variant="outline" size="sm" onClick={handleClearSearch}>
+                    Clear Search
+                  </Button>
+                )}
               </div>
             ) : (
-              checkSheets.map((cs) => (
-                <div
-                  key={cs._id}
-                  className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-2xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-bold text-[#0052CC]">{cs.code}</div>
-                      <div className="text-sm font-bold text-slate-900 leading-snug">{cs.title}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {cs.department?.name || "General Kitchen"} • {cs.fields?.length || 0} pts • {cs.slaHours}h SLA
+              <div className="bg-white rounded-2xl border border-slate-200/90 divide-y divide-slate-100 overflow-hidden shadow-2xs">
+                {checkSheets.map((cs) => {
+                  const needsPhoto = cs.mandatoryPhotoCount > 0;
+                  return (
+                    <div
+                      key={cs._id}
+                      className="p-3.5 flex items-center gap-3 active:bg-slate-50/80 transition"
+                    >
+                      {/* Semantic Icon Badge */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(cs)}
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
+                          needsPhoto
+                            ? "bg-blue-50 text-[#0052CC] border border-blue-100"
+                            : "bg-slate-100 text-slate-600 border border-slate-200/60"
+                        }`}
+                        aria-label={`Open ${cs.title}`}
+                      >
+                        {needsPhoto ? (
+                          <Camera className="w-4 h-4" />
+                        ) : (
+                          <ListChecks className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      {/* Core Info */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(cs)}
+                        className="min-w-0 flex-1 text-left space-y-1 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono font-bold text-[#0052CC] truncate">
+                            {cs.code}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
+                            {cs.frequency?.replace("_", " ")}
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                          {cs.title}
+                        </div>
+                        <div className="flex items-center gap-2.5 text-[11px] text-slate-500 flex-wrap">
+                          <span className="truncate max-w-[140px]">
+                            {cs.department?.name || "Canteen Kitchen"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <ListChecks className="w-3 h-3 text-slate-400" />
+                            {cs.fields?.length || 0} pts
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            {cs.slaHours}h
+                          </span>
+                        </div>
+                      </button>
+
+                      {/* Clean Compact Touch Actions */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(cs)}
+                          title="Edit Checksheet"
+                          className="w-9 h-9 rounded-xl bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-[#0052CC] active:scale-95 flex items-center justify-center transition cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCheckSheet(cs._id, cs.title)}
+                          title="Delete Checksheet"
+                          className="w-9 h-9 rounded-xl bg-rose-50/80 hover:bg-rose-100 text-rose-600 active:scale-95 flex items-center justify-center transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                    <Badge variant="secondary" className="font-mono uppercase text-[10px] shrink-0">
-                      {cs.frequency}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[11px] text-slate-600 inline-flex items-center gap-1">
-                      <Camera className="w-3.5 h-3.5 text-slate-400" />
-                      {cs.mandatoryPhotoCount > 0 ? `${cs.mandatoryPhotoCount} photo req.` : "Photo optional"}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenEditModal(cs)} className="h-8 px-2.5">
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteCheckSheet(cs._id, cs.title)}
-                        className="h-8 w-8 text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
+          {/* Desktop Table (>= lg ONLY) */}
+          <div className="hidden lg:block rounded-2xl bg-white border border-slate-200 overflow-x-auto shadow-xs">
             {loading ? (
-              <div className="hidden lg:block">
-                <LoaderBlock text="Loading check sheet records..." />
-              </div>
+              <LoaderBlock text="Loading check sheet records..." />
             ) : checkSheets.length === 0 ? (
-              <div className="hidden lg:block p-12 text-center text-xs text-slate-500 space-y-3">
+              <div className="p-12 text-center text-xs text-slate-500 space-y-3">
                 <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" />
                 <div className="font-semibold text-slate-700">No Check Sheets Found</div>
                 <p className="max-w-xs mx-auto text-[11px] text-slate-500">
                   {debouncedSearch
                     ? `No checksheets matched "${debouncedSearch}". Try another search or clear the filter.`
-                    : 'Click "+ Add Checksheet" above to configure a new operational sheet.'}
+                    : 'Click "Add Checksheet" above to configure a new operational sheet.'}
                 </p>
                 {debouncedSearch && (
                   <Button variant="outline" size="sm" onClick={handleClearSearch} className="mt-2">
@@ -703,14 +773,14 @@ function CheckSheetsContent() {
                 <TableBody>
                   {checkSheets.map((cs) => (
                     <TableRow key={cs._id} className="hover:bg-slate-50/80 transition-colors">
-                      <TableCell className="font-mono text-xs text-indigo-700 font-bold">
+                      <TableCell className="font-mono text-xs text-[#0052CC] font-bold">
                         {cs.code}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900">{cs.title}</span>
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            <ListChecks className="w-3 h-3 text-indigo-600" />
+                            <ListChecks className="w-3 h-3 text-[#0052CC]" />
                             {cs.fields?.length || 0} pts
                           </span>
                         </div>
@@ -726,7 +796,7 @@ function CheckSheetsContent() {
                       </TableCell>
                       <TableCell>
                         {cs.mandatoryPhotoCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-indigo-600 font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#0052CC] font-semibold">
                             <Camera className="w-3.5 h-3.5" />
                             <span>{cs.mandatoryPhotoCount} required</span>
                           </span>
@@ -747,7 +817,7 @@ function CheckSheetsContent() {
                             size="icon"
                             onClick={() => handleOpenEditModal(cs)}
                             title="Edit Check Sheet & Points"
-                            className="h-8 w-8 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                            className="h-8 w-8 text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </Button>
@@ -767,31 +837,67 @@ function CheckSheetsContent() {
                 </TableBody>
               </Table>
             )}
-
-            {/* Pagination Controls */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50">
-              <Pagination
-                currentPage={currentPage}
-                totalPages={pagination.totalPages || 1}
-                totalItems={pagination.total || checkSheets.length}
-                pageSize={pageSize}
-                onPageChange={handlePageChange}
-                onPageSizeChange={handlePageSizeChange}
-              />
-            </div>
           </div>
+
+          {/* Unified Clean Pagination */}
+          {!loading && checkSheets.length > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={pagination.totalPages || 1}
+              totalItems={pagination.total || checkSheets.length}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          )}
         </div>
       ) : (
-        /* VIEW 2: POINT 3 - CHECK STATUS FOR CHECK SHEETS */
+        /* VIEW 2: DAILY FILL-UP STATUS */
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          {/* 2-Column Status KPI Strip */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs space-y-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Filled Today
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 font-mono tabular-nums">
+                {filledChecksheetCount}
+                <span className="text-xs font-normal text-slate-500 ml-1">
+                  / {checkSheets.length}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500">On current page</div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs space-y-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                  Pending
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-amber-700 font-mono tabular-nums">
+                {pendingChecksheetCount}
+              </div>
+              <div className="text-[11px] text-slate-500">Awaiting operator sign-off</div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 space-y-3 shadow-2xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Today&apos;s Real-Time Check Status</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Today&apos;s Real-Time Status</h3>
               </div>
-              <span className="text-xs text-slate-500 font-mono">
-                {checkSheets.length} Total Checksheets
+              <span className="text-[11px] text-slate-500 font-mono">
+                {checkSheets.length} shown
               </span>
             </div>
 
@@ -806,7 +912,7 @@ function CheckSheetsContent() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="divide-y divide-slate-100 md:divide-y-0 md:grid md:grid-cols-2 md:gap-3">
                 {checkSheets.map((cs) => {
                   const isFilled = submissions.some(
                     (s) =>
@@ -817,25 +923,40 @@ function CheckSheetsContent() {
                   return (
                     <div
                       key={cs._id}
-                      className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4 text-xs"
+                      className="py-3 md:p-3.5 md:rounded-xl md:bg-slate-50/70 md:border md:border-slate-200 flex items-center justify-between gap-3 text-xs"
                     >
-                      <div className="space-y-1">
-                        <div className="font-bold text-slate-900 text-sm">{cs.title}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {cs.code} • {cs.department?.name || "Canteen Kitchen"} • {cs.frequency} •{" "}
-                          <span className="font-mono text-indigo-600 font-medium">
-                            {cs.fields?.length || 0} pts
-                          </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                            isFilled
+                              ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
+                              : "bg-amber-50 text-amber-600 border border-amber-100"
+                          }`}
+                        >
+                          {isFilled ? (
+                            <CheckCircle2 className="w-4 h-4" />
+                          ) : (
+                            <Clock className="w-4 h-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 text-xs sm:text-sm truncate">
+                            {cs.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            <span className="font-mono font-semibold text-[#0052CC]">{cs.code}</span> •{" "}
+                            {cs.department?.name || "Canteen Kitchen"} • {cs.fields?.length || 0} pts
+                          </div>
                         </div>
                       </div>
                       {isFilled ? (
-                        <Badge variant="success" className="px-3 py-1 text-xs shrink-0 gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Filled Up</span>
+                        <Badge variant="success" className="px-2.5 py-1 text-[11px] shrink-0 gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Filled</span>
                         </Badge>
                       ) : (
-                        <Badge variant="warning" className="px-3 py-1 text-xs shrink-0 gap-1.5">
-                          <Clock className="w-3.5 h-3.5" />
+                        <Badge variant="warning" className="px-2.5 py-1 text-[11px] shrink-0 gap-1">
+                          <Clock className="w-3 h-3" />
                           <span>Pending</span>
                         </Badge>
                       )}
@@ -852,7 +973,7 @@ function CheckSheetsContent() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent
           onClose={() => setIsModalOpen(false)}
-          className="max-w-4xl w-[95vw] max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white rounded-3xl shadow-2xl border border-slate-200"
+          className="max-w-4xl w-full sm:w-[95vw] max-h-[92dvh] flex flex-col p-0 overflow-hidden bg-white shadow-2xl border border-slate-200"
         >
           {/* DIALOG HEADER */}
           <DialogHeader className="px-6 pt-5 pb-4 border-b border-slate-100 flex-shrink-0">

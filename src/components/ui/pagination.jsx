@@ -47,7 +47,7 @@ const PaginationLink = ({
         size,
       }),
       isActive
-        ? "bg-indigo-600 text-white font-bold border-indigo-600 shadow-xs"
+        ? "bg-[#0052CC] text-white font-bold border-[#0052CC] shadow-xs"
         : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-slate-200",
       "h-8 w-8 text-xs font-mono",
       className
@@ -166,29 +166,29 @@ export function ShadcnPaginationBar({
   return (
     <div
       className={cn(
-        "flex flex-col sm:flex-row items-center justify-between gap-4 py-3 px-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs",
+        "flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4 py-3 px-3.5 sm:px-4 bg-white sm:bg-slate-50 border border-slate-200 rounded-2xl text-xs",
         className
       )}
     >
-      <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-        <div className="text-slate-600">
+      <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-start">
+        <div className="text-slate-600 text-[11px] sm:text-xs">
           Showing{" "}
-          <span className="font-mono font-bold text-slate-900">{startItem}</span> to{" "}
+          <span className="font-mono font-bold text-slate-900">{startItem}</span>–
           <span className="font-mono font-bold text-slate-900">{endItem}</span> of{" "}
-          <span className="font-mono font-bold text-indigo-600">{totalItems}</span> records
+          <span className="font-mono font-bold text-[#0052CC]">{totalItems}</span>
         </div>
 
         {onPageSizeChange && pageSizeOptions?.length > 0 && (
-          <div className="flex items-center gap-1.5 pl-3 border-l border-slate-200 text-slate-500">
+          <div className="flex items-center gap-1.5 pl-2.5 border-l border-slate-200 text-slate-500 shrink-0">
             <span className="text-[11px] hidden md:inline">Show:</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-indigo-600 cursor-pointer shadow-xs"
+              className="bg-slate-50 sm:bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] sm:text-xs text-slate-800 focus:outline-none focus:border-[#0052CC] cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt} / page
+                  {opt} / pg
                 </option>
               ))}
             </select>

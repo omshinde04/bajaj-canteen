@@ -92,10 +92,10 @@ export default function AdminHeader() {
         </form>
 
         {/* Live Shift Pill (Responsive) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-[11px] sm:text-xs text-indigo-700 shrink-0">
-          <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-          <span className="font-semibold text-indigo-900">Shift A</span>
-          <span className="text-[10px] text-indigo-500 font-mono hidden sm:inline">(06:00 – 14:00)</span>
+        <div className="hidden xs:flex sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] sm:text-xs text-slate-700 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          <span className="font-semibold text-slate-900">Shift A</span>
+          <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">(06:00 – 14:00)</span>
         </div>
       </div>
 
@@ -106,19 +106,19 @@ export default function AdminHeader() {
 
         {/* User Badge */}
         <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
+          <div className="w-8 h-8 rounded-full sm:rounded-xl bg-[#0A2540] flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
             {user.name?.[0] || "A"}
           </div>
           <div className="hidden md:block text-left">
             <div className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">{user.name}</div>
-            <div className="text-[10px] text-indigo-600 font-medium">{user.role?.name || "Admin"}</div>
+            <div className="text-[10px] text-[#0052CC] font-medium">{user.role?.name || "Admin"}</div>
           </div>
 
-          {/* Logout Button */}
+          {/* Logout Button (Desktop & Tablet; mobile uses Bottom Menu Sheet) */}
           <button
             onClick={handleLogout}
             disabled={loggingOut}
-            className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+            className="hidden sm:flex p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
             title="Sign Out"
             aria-label="Sign Out"
           >
