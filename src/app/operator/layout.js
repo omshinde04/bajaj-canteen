@@ -23,7 +23,7 @@ export default function OperatorLayout({ children }) {
           <Suspense fallback={<div className="h-14 lg:h-16 bg-white border-b border-slate-200 shrink-0" />}>
             <OperatorHeader />
           </Suspense>
-          <main className="flex-1 w-full max-w-full min-w-0 p-3 sm:p-5 md:p-6 pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden">
+          <main className="flex-1 w-full max-w-full min-w-0 p-3 sm:p-5 md:p-6 pb-[calc(70px+env(safe-area-inset-bottom))] lg:pb-6 overflow-y-auto overflow-x-hidden">
             <Suspense fallback={<div className="py-20 text-center text-xs text-slate-500">Loading Floor Terminal...</div>}>
               {children}
             </Suspense>

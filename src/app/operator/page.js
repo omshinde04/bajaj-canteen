@@ -331,7 +331,7 @@ export default function OperatorTaskboard() {
   };
 
   return (
-    <div className="space-y-5 w-full min-w-0 pb-12 font-sans max-w-7xl mx-auto">
+    <div className="space-y-5 w-full min-w-0 pb-2 font-sans max-w-7xl mx-auto">
       {/* 1. HERO BANNER - SCOPED BY USER ROLE */}
       <div className="rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-6 shadow-2xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">

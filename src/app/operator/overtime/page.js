@@ -180,7 +180,7 @@ export default function OvertimeOperatorPage() {
   }
 
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
       {/* HEADER BANNER */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">

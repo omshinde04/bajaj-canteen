@@ -428,183 +428,153 @@ export default function ReportsAndDownloadsPage() {
   };
 
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-20 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans print:bg-white print:text-black print:pb-0 print:space-y-4 print:max-w-none print:w-full print:m-0 print:p-0">
       {/* ========================================================================= */}
       {/* TOP HEADER & ACTION CONTROLS (HIDDEN DURING PDF PRINT)                    */}
       {/* ========================================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5 print:hidden">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+      <div className="space-y-3 border-b border-slate-200/80 pb-3.5 sm:pb-5 print:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
               <FileDown className="w-5 h-5" />
             </span>
-            <span className="truncate">Reports &amp; Downloads</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1 line-clamp-2 sm:line-clamp-none">
-            Audit dossiers across checksheets, tea liters, meal counters, biscuits, and overtime.
-          </p>
-        </div>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 truncate">
+                Reports &amp; Exports
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
+                Audit dossiers across checksheets, tea liters, meal counters, biscuits, and overtime.
+              </p>
+            </div>
+          </div>
 
-        {/* Export CTA Buttons */}
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full md:w-auto">
-          {/* 1. Download Excel / CSV */}
-          <Button
-            variant="default"
-            size="default"
-            onClick={handleDownloadExcel}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-1.5 w-full sm:w-auto"
-            title="Download detailed multi-table Excel / CSV spreadsheet"
-          >
-            <FileSpreadsheet className="w-4 h-4 shrink-0" />
-            <span>Export Excel</span>
-          </Button>
-
-          {/* 2. Print / PDF */}
-          <Button
-            variant="default"
-            size="default"
-            onClick={handlePrintPDF}
-            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-1.5 w-full sm:w-auto"
-            title="Open print dialog to save as official high-resolution PDF"
-          >
-            <Printer className="w-4 h-4 shrink-0" />
-            <span>Save PDF</span>
-          </Button>
-
-          {/* Mobile Native Share PDF */}
-          <Button
-            variant="outline"
-            size="default"
-            onClick={handleSharePdf}
-            className="lg:hidden border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5 w-full"
-            title="Share or download PDF report"
-          >
-            <Share2 className="w-3.5 h-3.5 text-[#0052CC]" />
-            <span>Share PDF</span>
-          </Button>
-
-          <div className="flex items-center gap-2">
-            {/* 3. JSON Export */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <Button
               variant="outline"
-              size="default"
+              size="sm"
               onClick={handleDownloadJSON}
-              className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer gap-1.5 flex-1 sm:flex-none"
+              className="h-9 px-2.5 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer gap-1"
               title="Export raw structured audit JSON"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>JSON</span>
+              <span className="text-[11px] font-bold">JSON</span>
             </Button>
 
-            {/* Refresh */}
             <Button
               variant="outline"
               size="icon"
               onClick={fetchReports}
               disabled={loading}
               title="Refresh Data"
-              className="h-9 w-9 border-slate-200 cursor-pointer shrink-0"
+              className="h-9 w-9 rounded-xl border-slate-200 bg-white cursor-pointer shrink-0"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : "text-slate-600"}`} />
             </Button>
           </div>
+        </div>
+
+        {/* Clean Single-Row Action Bar */}
+        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2">
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleDownloadExcel}
+            className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-1.5"
+            title="Download detailed multi-table Excel / CSV spreadsheet"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+            <span>Excel</span>
+          </Button>
+
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handlePrintPDF}
+            className="h-9 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-1.5"
+            title="Open print dialog to save as official high-resolution PDF"
+          >
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span>Save PDF</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSharePdf}
+            className="lg:hidden h-9 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5 font-semibold"
+            title="Share or download PDF report"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+            <span>Share</span>
+          </Button>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* FILTER COCKPIT CARD (HIDDEN DURING PDF PRINT)                             */}
+      {/* NATIVE MOBILE / DESKTOP FILTER COCKPIT (HIDDEN DURING PDF PRINT)          */}
       {/* ========================================================================= */}
-      <Card className="p-3.5 sm:p-5 bg-white border-slate-200 shadow-xs space-y-3.5 min-w-0 overflow-hidden print:hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
-          {/* Period Selector: Day-wise, Month-wise, Year-wise, Custom Range */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs w-full lg:w-auto">
-            <button
-              onClick={() => setReportType("daily")}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                reportType === "daily"
-                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span>Daily</span>
-            </button>
-
-            <button
-              onClick={() => setReportType("monthly")}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                reportType === "monthly"
-                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span>Monthly</span>
-            </button>
-
-            <button
-              onClick={() => setReportType("yearly")}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                reportType === "yearly"
-                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-              <span>Yearly</span>
-            </button>
-
-            <button
-              onClick={() => setReportType("custom")}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                reportType === "custom"
-                  ? "bg-white text-[#0052CC] font-bold shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span>Custom</span>
-            </button>
+      <Card className="p-3 sm:p-4 bg-white border-slate-200/90 shadow-2xs space-y-2.5 min-w-0 overflow-hidden print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
+          {/* iOS / Android Native Segmented Control */}
+          <div className="bg-slate-200/75 p-1 rounded-xl grid grid-cols-4 sm:inline-grid sm:w-auto gap-1 w-full">
+            {[
+              { id: "daily", label: "Daily" },
+              { id: "monthly", label: "Monthly" },
+              { id: "yearly", label: "Yearly" },
+              { id: "custom", label: "Custom" },
+            ].map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setReportType(p.id)}
+                className={`py-1.5 px-2 sm:px-3.5 rounded-lg text-xs transition cursor-pointer ${
+                  reportType === p.id
+                    ? "bg-white text-slate-900 font-bold shadow-xs"
+                    : "text-slate-600 hover:text-slate-900 font-medium"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
 
           {/* Date Picker Inputs according to frequency */}
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
             {reportType === "daily" && (
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-xs text-slate-500 font-medium shrink-0">Date:</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto bg-slate-100/80 border border-slate-200/80 rounded-xl px-3 h-10">
+                <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
+                  className="flex-1 sm:flex-none min-w-0 bg-transparent text-slate-900 font-mono text-xs font-semibold focus:outline-none"
                 />
               </div>
             )}
 
             {reportType === "monthly" && (
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-xs text-slate-500 font-medium shrink-0">Month:</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto bg-slate-100/80 border border-slate-200/80 rounded-xl px-3 h-10">
+                <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
                 <input
                   type="month"
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
-                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
+                  className="flex-1 sm:flex-none min-w-0 bg-transparent text-slate-900 font-mono text-xs font-semibold focus:outline-none"
                 />
               </div>
             )}
 
             {reportType === "yearly" && (
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-xs text-slate-500 font-medium shrink-0">Year:</span>
+              <div className="relative w-full sm:w-auto min-w-0">
                 <select
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="flex-1 sm:flex-none min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
+                  className="w-full sm:w-44 h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-[#0052CC]"
                 >
                   <option value="2026">2026 (Current Year)</option>
                   <option value="2025">2025 (Previous Year)</option>
                   <option value="2024">2024 (Archive)</option>
                 </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             )}
 
@@ -614,110 +584,123 @@ export default function ReportsAndDownloadsPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
+                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC]"
                 />
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
+                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC]"
                 />
               </div>
             )}
           </div>
         </div>
 
-        {/* Secondary Filter Row: Department, Shift, Module Selection, Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-slate-100 min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:flex-wrap min-w-0 w-full">
-            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto min-w-0">
-              {/* Department Filter */}
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
-                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <select
-                  value={selectedDepartment}
-                  onChange={(e) => setSelectedDepartment(e.target.value)}
-                  className="w-full sm:w-auto min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 sm:py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#0052CC] shadow-2xs truncate"
-                >
-                  <option value="ALL">All Departments (Factory-wide)</option>
-                  {(data?.allDepartments || []).map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.name} ({d.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Shift Filter */}
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
-                <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <select
-                  value={selectedShift}
-                  onChange={(e) => setSelectedShift(e.target.value)}
-                  className="w-full sm:w-auto min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 sm:py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#0052CC] shadow-2xs"
-                >
-                  <option value="ALL">All Shifts (Complete Day)</option>
-                  <option value="SHIFT_1">Shift 1 (Morning)</option>
-                  <option value="GENERAL">General Shift</option>
-                  <option value="SHIFT_2">Shift 2 (Afternoon)</option>
-                  <option value="SHIFT_3">Shift 3 (Night)</option>
-                  <option value="VIP">VIP Dining Suite</option>
-                </select>
-              </div>
+        {/* 2-Column Styled Selects + Scrollable Module Pills + Search */}
+        <div className="pt-2.5 border-t border-slate-100 space-y-2.5 min-w-0">
+          <div className="grid grid-cols-2 lg:flex lg:items-center gap-2 min-w-0">
+            {/* Department Filter */}
+            <div className="relative min-w-0 lg:w-56">
+              <select
+                value={selectedDepartment}
+                onChange={(e) => setSelectedDepartment(e.target.value)}
+                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-[#0052CC] truncate cursor-pointer"
+              >
+                <option value="ALL">All Depts</option>
+                {(data?.allDepartments || []).map((d) => (
+                  <option key={d._id} value={d._id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
-            {/* Module Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap w-full sm:w-auto min-w-0 pb-0.5">
-              {[
-                { id: "ALL", label: "All Modules" },
-                { id: "TEA", label: "Tea (Liters)" },
-                { id: "COUNTERS", label: "Counters & Plates" },
-                { id: "OVERTIME", label: "Overtime (OT)" },
-                { id: "BISCUITS", label: "Biscuit Ledger" },
-                { id: "CHECKSHEETS", label: "Checksheets" },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSelectedModule(m.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0 ${
-                    selectedModule === m.id
-                      ? "bg-[#0A2540] text-white font-semibold shadow-xs"
-                      : "bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
+            {/* Shift Filter */}
+            <div className="relative min-w-0 lg:w-44">
+              <select
+                value={selectedShift}
+                onChange={(e) => setSelectedShift(e.target.value)}
+                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-[#0052CC] cursor-pointer"
+              >
+                <option value="ALL">All Shifts</option>
+                <option value="SHIFT_1">Shift 1</option>
+                <option value="GENERAL">General</option>
+                <option value="SHIFT_2">Shift 2</option>
+                <option value="SHIFT_3">Shift 3</option>
+                <option value="VIP">VIP Suite</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            {/* Search Input */}
+            <div className="relative col-span-2 lg:flex-1 lg:max-w-xs lg:ml-auto">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Filter report entries..."
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC]"
+              />
             </div>
           </div>
 
-          {/* Quick Search across tables */}
-          <div className="relative w-full lg:w-56 shrink-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search in report tables..."
-              value={tableSearch}
-              onChange={(e) => setTableSearch(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 sm:py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] shadow-2xs"
-            />
+          {/* Scrollable Module Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap w-full min-w-0 pb-0.5">
+            {[
+              { id: "ALL", label: "All Modules" },
+              { id: "TEA", label: "Tea (Liters)" },
+              { id: "COUNTERS", label: "Plates & Counters" },
+              { id: "OVERTIME", label: "Overtime (OT)" },
+              { id: "BISCUITS", label: "Biscuit Stock" },
+              { id: "CHECKSHEETS", label: "Checksheets" },
+            ].map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setSelectedModule(m.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 ${
+                  selectedModule === m.id
+                    ? "bg-[#0A2540] text-white shadow-2xs"
+                    : "bg-slate-100 text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
         </div>
       </Card>
 
       {/* ========================================================================= */}
-      {/* PRODUCTION-LEVEL PRINTABLE DOSSIER (OPTIMIZED FOR PDF & SCREEN)          */}
+      {/* PRODUCTION DOSSIER CONTAINER                                              */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-6 md:p-8 space-y-5 sm:space-y-6 shadow-xs min-w-0 overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print:space-y-4">
-        {/* OFFICIAL CORPORATE LETTERHEAD (VISIBLE BOTH ON SCREEN AND PDF) */}
-        <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
+      <div className="space-y-4 lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200 lg:p-8 lg:space-y-6 lg:shadow-xs min-w-0 overflow-hidden print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:space-y-4">
+        {/* Compact Mobile Dossier Strip (< sm) */}
+        <div className="sm:hidden print:hidden flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#0A2540] text-white shadow-xs">
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+              Bajaj Auto • Akurdi
+            </div>
+            <div className="text-xs font-bold truncate">
+              {reportType.toUpperCase()} Audit • {data?.period || "Today"}
+            </div>
+          </div>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-emerald-300 shrink-0">
+            HACCP Verified
+          </span>
+        </div>
+
+        {/* FULL CORPORATE LETTERHEAD (SM+ AND PDF PRINT) */}
+        <div className="hidden sm:flex print:flex border-b-2 border-slate-900 pb-4 flex-row items-center justify-between gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#0A2540] flex items-center justify-center font-extrabold text-white text-lg sm:text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#0A2540] flex items-center justify-center font-extrabold text-white text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
               B
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight print:text-black">
+                <span className="text-lg font-extrabold text-slate-900 tracking-tight print:text-black">
                   BAJAJ AUTO LIMITED
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#0052CC] border border-blue-200 print:border-black print:text-black">
@@ -725,23 +708,25 @@ export default function ReportsAndDownloadsPage() {
                 </span>
               </div>
               <p className="text-xs font-semibold text-slate-600 print:text-black truncate">
-                Akurdi Industrial Complex &bull; Factory Canteen
+                Akurdi Industrial Complex &bull; Factory Canteen &amp; Shop Floor Services
               </p>
               <p className="text-[10px] text-slate-500 font-mono print:text-black truncate">
-                ISO 22000 &amp; HACCP Audit Trail
+                ISO 22000 Food Safety &amp; HACCP Compliant Operations Audit Trail
               </p>
             </div>
           </div>
 
-          {/* Audit Metadata Box */}
-          <div className="text-left sm:text-right border-t sm:border-t-0 sm:border-l border-slate-200 pt-2.5 sm:pt-0 sm:pl-4 space-y-0.5 min-w-0">
+          <div className="text-right border-l border-slate-200 pl-4 space-y-0.5 shrink-0">
             <div className="text-xs font-bold text-slate-900 print:text-black uppercase tracking-wider">
               {reportType.toUpperCase()} Audit Dossier
             </div>
             <div className="text-xs font-mono font-semibold text-[#0052CC] print:text-black">
               Period: {data?.period || "Today"}
             </div>
-            <div className="text-[10px] text-slate-500 font-mono print:text-black truncate">
+            <div className="text-[10px] text-slate-500 font-mono print:text-black">
+              Generated: {generatedTimestamp || "Live System Run"}
+            </div>
+            <div className="text-[10px] text-slate-500 font-mono print:text-black">
               Ref: BAJ-CAN-{(data?.period || "").replace(/[\s/:]+/g, "-")}
             </div>
           </div>
@@ -857,7 +842,41 @@ export default function ReportsAndDownloadsPage() {
               </span>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+            {/* Mobile Periodic Cards */}
+            <div className="lg:hidden print:hidden space-y-2.5">
+              {data.periodicBreakdown.map((row) => (
+                <div key={row.periodKey} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="font-bold text-slate-900 text-xs">{row.label}</span>
+                    <span className="text-[11px] font-mono text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full font-semibold">
+                      {row.deliveredLiters} L Del.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                      <p className="text-[9px] uppercase font-semibold text-slate-400">Tea Used / Waste</p>
+                      <p className="text-xs font-bold text-emerald-700 font-mono">
+                        {row.consumedLiters}L <span className="text-rose-500 font-medium">/ {row.wasteLiters}L</span>
+                      </p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                      <p className="text-[9px] uppercase font-semibold text-slate-400">Plates Taken</p>
+                      <p className="text-xs font-bold text-slate-800 font-mono">
+                        {row.consumedPlates}<span className="text-slate-400 font-normal">/{row.preparedPlates}</span>
+                      </p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                      <p className="text-[9px] uppercase font-semibold text-slate-400">OT / Biscuits</p>
+                      <p className="text-xs font-bold text-blue-700 font-mono">
+                        {row.overtimeHeadcount} <span className="text-purple-600">/ {row.biscuitConsumed}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
               <Table>
                 <TableHeader className="bg-slate-50 print:bg-slate-100">
                   <TableRow>
@@ -912,49 +931,92 @@ export default function ReportsAndDownloadsPage() {
                 No tea distribution records logged for this period and filter.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
-                <Table>
-                  <TableHeader className="bg-slate-50 print:bg-slate-100">
-                    <TableRow>
-                      <TableHead className="font-bold text-slate-700">Department</TableHead>
-                      <TableHead className="font-bold text-slate-700">Date</TableHead>
-                      <TableHead className="font-bold text-slate-700">Shift</TableHead>
-                      <TableHead className="font-bold text-slate-700">Delivered (L)</TableHead>
-                      <TableHead className="font-bold text-slate-700">Returned (L)</TableHead>
-                      <TableHead className="font-bold text-slate-700">Net Consumed (L)</TableHead>
-                      <TableHead className="font-bold text-slate-700">Wastage (L)</TableHead>
-                      <TableHead className="text-right font-bold text-slate-700">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredTeaLogs.map((t, idx) => {
-                      const isPageMatch = idx >= (teaPage - 1) * teaPageSize && idx < teaPage * teaPageSize;
-                      return (
-                        <TableRow key={t._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
-                          <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
-                          <TableCell className="font-mono text-xs text-slate-600">{t.date}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {t.shift}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="font-mono font-bold text-indigo-700">{t.deliveredLiters} L</TableCell>
-                          <TableCell className="font-mono text-slate-600">{t.returnedLiters || 0} L</TableCell>
-                          <TableCell className="font-mono font-bold text-emerald-700">{t.consumedLiters || 0} L</TableCell>
-                          <TableCell className="font-mono font-bold text-rose-600">{t.wasteLiters || 0} L</TableCell>
-                          <TableCell className="text-right">
-                            <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px]">
-                              {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              <>
+                {/* Mobile Tea Logistics Cards */}
+                <div className="lg:hidden print:hidden space-y-2.5">
+                  {filteredTeaLogs.map((t, idx) => {
+                    const isPageMatch = idx >= (teaPage - 1) * teaPageSize && idx < teaPage * teaPageSize;
+                    if (!isPageMatch) return null;
+                    return (
+                      <div key={t._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 text-sm truncate">{t.departmentName}</h4>
+                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                              {t.date} • {t.shift}
+                            </p>
+                          </div>
+                          <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px] shrink-0">
+                            {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
+                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-1">
+                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Deliv.</p>
+                            <p className="text-xs font-bold text-indigo-700 font-mono">{t.deliveredLiters}L</p>
+                          </div>
+                          <div className="bg-slate-50 rounded-xl py-1.5 px-1">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400">Ret.</p>
+                            <p className="text-xs font-bold text-slate-700 font-mono">{t.returnedLiters || 0}L</p>
+                          </div>
+                          <div className="bg-emerald-50/70 rounded-xl py-1.5 px-1">
+                            <p className="text-[9px] font-semibold uppercase text-emerald-600">Used</p>
+                            <p className="text-xs font-bold text-emerald-700 font-mono">{t.consumedLiters || 0}L</p>
+                          </div>
+                          <div className="bg-rose-50/70 rounded-xl py-1.5 px-1">
+                            <p className="text-[9px] font-semibold uppercase text-rose-500">Waste</p>
+                            <p className="text-xs font-bold text-rose-600 font-mono">{t.wasteLiters || 0}L</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+                  <Table>
+                    <TableHeader className="bg-slate-50 print:bg-slate-100">
+                      <TableRow>
+                        <TableHead className="font-bold text-slate-700">Department</TableHead>
+                        <TableHead className="font-bold text-slate-700">Date</TableHead>
+                        <TableHead className="font-bold text-slate-700">Shift</TableHead>
+                        <TableHead className="font-bold text-slate-700">Delivered (L)</TableHead>
+                        <TableHead className="font-bold text-slate-700">Returned (L)</TableHead>
+                        <TableHead className="font-bold text-slate-700">Net Consumed (L)</TableHead>
+                        <TableHead className="font-bold text-slate-700">Wastage (L)</TableHead>
+                        <TableHead className="text-right font-bold text-slate-700">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredTeaLogs.map((t, idx) => {
+                        const isPageMatch = idx >= (teaPage - 1) * teaPageSize && idx < teaPage * teaPageSize;
+                        return (
+                          <TableRow key={t._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                            <TableCell className="font-semibold text-slate-900">{t.departmentName}</TableCell>
+                            <TableCell className="font-mono text-xs text-slate-600">{t.date}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {t.shift}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono font-bold text-indigo-700">{t.deliveredLiters} L</TableCell>
+                            <TableCell className="font-mono text-slate-600">{t.returnedLiters || 0} L</TableCell>
+                            <TableCell className="font-mono font-bold text-emerald-700">{t.consumedLiters || 0} L</TableCell>
+                            <TableCell className="font-mono font-bold text-rose-600">{t.wasteLiters || 0} L</TableCell>
+                            <TableCell className="text-right">
+                              <Badge variant={t.status === "COMPLETED" ? "success" : "warning"} className="text-[10px]">
+                                {t.status === "COMPLETED" ? "Reconciled" : "Delivered"}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
 
                 {filteredTeaLogs.length > 5 && (
-                  <div className="p-3 border-t border-slate-100 bg-slate-50/70 print:hidden">
+                  <div className="p-3 border border-slate-200/80 rounded-2xl lg:rounded-xl bg-white lg:bg-slate-50/70 print:hidden">
                     <Pagination
                       currentPage={teaPage}
                       totalPages={Math.ceil(filteredTeaLogs.length / teaPageSize) || 1}
@@ -969,7 +1031,7 @@ export default function ReportsAndDownloadsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         )}
@@ -996,50 +1058,92 @@ export default function ReportsAndDownloadsPage() {
                 No meal counter records logged for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
-                <Table>
-                  <TableHeader className="bg-slate-50 print:bg-slate-100">
-                    <TableRow>
-                      <TableHead className="font-bold text-slate-700">Counter Name</TableHead>
-                      <TableHead className="font-bold text-slate-700">Date</TableHead>
-                      <TableHead className="font-bold text-slate-700">Shift</TableHead>
-                      <TableHead className="font-bold text-slate-700">Status</TableHead>
-                      <TableHead className="font-bold text-slate-700">Prepared Plates</TableHead>
-                      <TableHead className="font-bold text-slate-700">Consumed Plates</TableHead>
-                      <TableHead className="text-right font-bold text-slate-700">Leftover Balance</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredCounterLogs.map((c, idx) => {
-                      const isPageMatch = idx >= (counterPage - 1) * counterPageSize && idx < counterPage * counterPageSize;
-                      return (
-                        <TableRow key={c._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
-                          <TableCell className="font-semibold text-slate-900">{getCounterTitle(c)}</TableCell>
-                          <TableCell className="font-mono text-xs text-slate-600">{c.date}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {getShiftLabel(c.shift)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={c.status === "CLOSED" ? "indigo" : c.status === "OPEN" ? "success" : "outline"}
-                              className="text-[10px]"
-                            >
-                              {c.status === "CLOSED" ? "Closed & Verified" : c.status === "OPEN" ? "Active" : "Awaiting"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="font-mono text-slate-800">{c.totalPlates || 0}</TableCell>
-                          <TableCell className="font-mono font-bold text-emerald-700">{c.consumedPlates || 0}</TableCell>
-                          <TableCell className="font-mono font-bold text-right text-indigo-700">{c.balancePlates || 0}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              <>
+                {/* Mobile Counter Cards */}
+                <div className="lg:hidden print:hidden space-y-2.5">
+                  {filteredCounterLogs.map((c, idx) => {
+                    const isPageMatch = idx >= (counterPage - 1) * counterPageSize && idx < counterPage * counterPageSize;
+                    if (!isPageMatch) return null;
+                    return (
+                      <div key={c._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 text-sm truncate">{getCounterTitle(c)}</h4>
+                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                              {c.date} • {getShiftLabel(c.shift)}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={c.status === "CLOSED" ? "indigo" : c.status === "OPEN" ? "success" : "outline"}
+                            className="text-[10px] shrink-0"
+                          >
+                            {c.status === "CLOSED" ? "Closed" : c.status === "OPEN" ? "Active" : "Awaiting"}
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                          <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400">Prepared</p>
+                            <p className="text-xs font-bold text-slate-800 font-mono">{c.totalPlates || 0}</p>
+                          </div>
+                          <div className="bg-emerald-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-emerald-600">Consumed</p>
+                            <p className="text-xs font-bold text-emerald-700 font-mono">{c.consumedPlates || 0}</p>
+                          </div>
+                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Balance</p>
+                            <p className="text-xs font-bold text-indigo-700 font-mono">{c.balancePlates || 0}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+                  <Table>
+                    <TableHeader className="bg-slate-50 print:bg-slate-100">
+                      <TableRow>
+                        <TableHead className="font-bold text-slate-700">Counter Name</TableHead>
+                        <TableHead className="font-bold text-slate-700">Date</TableHead>
+                        <TableHead className="font-bold text-slate-700">Shift</TableHead>
+                        <TableHead className="font-bold text-slate-700">Status</TableHead>
+                        <TableHead className="font-bold text-slate-700">Prepared Plates</TableHead>
+                        <TableHead className="font-bold text-slate-700">Consumed Plates</TableHead>
+                        <TableHead className="text-right font-bold text-slate-700">Leftover Balance</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCounterLogs.map((c, idx) => {
+                        const isPageMatch = idx >= (counterPage - 1) * counterPageSize && idx < counterPage * counterPageSize;
+                        return (
+                          <TableRow key={c._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                            <TableCell className="font-semibold text-slate-900">{getCounterTitle(c)}</TableCell>
+                            <TableCell className="font-mono text-xs text-slate-600">{c.date}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {getShiftLabel(c.shift)}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={c.status === "CLOSED" ? "indigo" : c.status === "OPEN" ? "success" : "outline"}
+                                className="text-[10px]"
+                              >
+                                {c.status === "CLOSED" ? "Closed & Verified" : c.status === "OPEN" ? "Active" : "Awaiting"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono text-slate-800">{c.totalPlates || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-emerald-700">{c.consumedPlates || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-right text-indigo-700">{c.balancePlates || 0}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
 
                 {filteredCounterLogs.length > 5 && (
-                  <div className="p-3 border-t border-slate-100 bg-slate-50/70 print:hidden">
+                  <div className="p-3 border border-slate-200/80 rounded-2xl lg:rounded-xl bg-white lg:bg-slate-50/70 print:hidden">
                     <Pagination
                       currentPage={counterPage}
                       totalPages={Math.ceil(filteredCounterLogs.length / counterPageSize) || 1}
@@ -1054,7 +1158,7 @@ export default function ReportsAndDownloadsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         )}
@@ -1077,43 +1181,78 @@ export default function ReportsAndDownloadsPage() {
                 No overtime rosters recorded for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
-                <Table>
-                  <TableHeader className="bg-slate-50 print:bg-slate-100">
-                    <TableRow>
-                      <TableHead className="font-bold text-slate-700">Department Bay</TableHead>
-                      <TableHead className="font-bold text-slate-700">Date</TableHead>
-                      <TableHead className="font-bold text-slate-700">Shift</TableHead>
-                      <TableHead className="font-bold text-slate-700">2-Hour OT</TableHead>
-                      <TableHead className="font-bold text-slate-700">3-Hour OT</TableHead>
-                      <TableHead className="font-bold text-slate-700">Total OT Headcount</TableHead>
-                      <TableHead className="text-right font-bold text-slate-700">Supervisor Sign-off</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredOvertimeLogs.map((o, idx) => {
-                      const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
-                      return (
-                        <TableRow key={o._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
-                          <TableCell className="font-semibold text-slate-900">{o.departmentName}</TableCell>
-                          <TableCell className="font-mono text-xs text-slate-600">{o.date}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {o.shift}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="font-mono font-bold text-blue-700">{o.twoHourCount || 0}</TableCell>
-                          <TableCell className="font-mono font-bold text-indigo-700">{o.threeHourCount || 0}</TableCell>
-                          <TableCell className="font-mono font-extrabold text-emerald-700">{o.totalCount || 0}</TableCell>
-                          <TableCell className="text-right text-slate-600 text-xs font-medium">{o.loggedBy || "Supervisor"}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              <>
+                {/* Mobile Overtime Cards */}
+                <div className="lg:hidden print:hidden space-y-2.5">
+                  {filteredOvertimeLogs.map((o, idx) => {
+                    const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
+                    if (!isPageMatch) return null;
+                    return (
+                      <div key={o._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 text-sm truncate">{o.departmentName}</h4>
+                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                              {o.date} • {o.shift} • By {o.loggedBy || "Supervisor"}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
+                            {o.totalCount || 0} Total
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-center pt-0.5">
+                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-blue-600">2-Hour OT</p>
+                            <p className="text-xs font-bold text-blue-700 font-mono">{o.twoHourCount || 0} Workers</p>
+                          </div>
+                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-indigo-600">3-Hour OT</p>
+                            <p className="text-xs font-bold text-indigo-700 font-mono">{o.threeHourCount || 0} Workers</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+                  <Table>
+                    <TableHeader className="bg-slate-50 print:bg-slate-100">
+                      <TableRow>
+                        <TableHead className="font-bold text-slate-700">Department Bay</TableHead>
+                        <TableHead className="font-bold text-slate-700">Date</TableHead>
+                        <TableHead className="font-bold text-slate-700">Shift</TableHead>
+                        <TableHead className="font-bold text-slate-700">2-Hour OT</TableHead>
+                        <TableHead className="font-bold text-slate-700">3-Hour OT</TableHead>
+                        <TableHead className="font-bold text-slate-700">Total OT Headcount</TableHead>
+                        <TableHead className="text-right font-bold text-slate-700">Supervisor Sign-off</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredOvertimeLogs.map((o, idx) => {
+                        const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
+                        return (
+                          <TableRow key={o._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                            <TableCell className="font-semibold text-slate-900">{o.departmentName}</TableCell>
+                            <TableCell className="font-mono text-xs text-slate-600">{o.date}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {o.shift}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono font-bold text-blue-700">{o.twoHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-indigo-700">{o.threeHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-extrabold text-emerald-700">{o.totalCount || 0}</TableCell>
+                            <TableCell className="text-right text-slate-600 text-xs font-medium">{o.loggedBy || "Supervisor"}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
 
                 {filteredOvertimeLogs.length > 5 && (
-                  <div className="p-3 border-t border-slate-100 bg-slate-50/70 print:hidden">
+                  <div className="p-3 border border-slate-200/80 rounded-2xl lg:rounded-xl bg-white lg:bg-slate-50/70 print:hidden">
                     <Pagination
                       currentPage={otPage}
                       totalPages={Math.ceil(filteredOvertimeLogs.length / otPageSize) || 1}
@@ -1128,7 +1267,7 @@ export default function ReportsAndDownloadsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         )}
@@ -1155,41 +1294,80 @@ export default function ReportsAndDownloadsPage() {
                 No biscuit pantry audits logged for this period.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
-                <Table>
-                  <TableHeader className="bg-slate-50 print:bg-slate-100">
-                    <TableRow>
-                      <TableHead className="font-bold text-slate-700">Product</TableHead>
-                      <TableHead className="font-bold text-slate-700">Date</TableHead>
-                      <TableHead className="font-bold text-slate-700">Opening Stock</TableHead>
-                      <TableHead className="font-bold text-slate-700">Fresh Deliveries</TableHead>
-                      <TableHead className="font-bold text-slate-700">Shift 1 Used</TableHead>
-                      <TableHead className="font-bold text-slate-700">Shift 2 Used</TableHead>
-                      <TableHead className="font-bold text-slate-700">Total Consumed</TableHead>
-                      <TableHead className="text-right font-bold text-slate-700">Closing Balance</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredStockLogs.map((s, idx) => {
-                      const isPageMatch = idx >= (biscuitPage - 1) * biscuitPageSize && idx < biscuitPage * biscuitPageSize;
-                      return (
-                        <TableRow key={s._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
-                          <TableCell className="font-semibold text-slate-900">{s.productName}</TableCell>
-                          <TableCell className="font-mono text-xs text-slate-600">{s.date}</TableCell>
-                          <TableCell className="font-mono">{s.openingStock}</TableCell>
-                          <TableCell className="font-mono text-indigo-700 font-bold">+{s.newAddedStock}</TableCell>
-                          <TableCell className="font-mono text-slate-700">{s.shift1Consumption}</TableCell>
-                          <TableCell className="font-mono text-slate-700">{s.shift2Consumption}</TableCell>
-                          <TableCell className="font-mono font-bold text-amber-700">{s.totalConsumption}</TableCell>
-                          <TableCell className="font-mono font-bold text-right text-emerald-700">{s.closingStock} pkts</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              <>
+                {/* Mobile Biscuit Ledger Cards */}
+                <div className="lg:hidden print:hidden space-y-2.5">
+                  {filteredStockLogs.map((s, idx) => {
+                    const isPageMatch = idx >= (biscuitPage - 1) * biscuitPageSize && idx < biscuitPage * biscuitPageSize;
+                    if (!isPageMatch) return null;
+                    return (
+                      <div key={s._id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 text-sm truncate">{s.productName}</h4>
+                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                              {s.date} • S1: {s.shift1Consumption} • S2: {s.shift2Consumption}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
+                            {s.closingStock} pkts left
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center pt-0.5">
+                          <div className="bg-slate-50 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400">Opening</p>
+                            <p className="text-xs font-bold text-slate-800 font-mono">{s.openingStock}</p>
+                          </div>
+                          <div className="bg-indigo-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-indigo-500">Added</p>
+                            <p className="text-xs font-bold text-indigo-700 font-mono">+{s.newAddedStock}</p>
+                          </div>
+                          <div className="bg-amber-50/70 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-semibold uppercase text-amber-600">Consumed</p>
+                            <p className="text-xs font-bold text-amber-700 font-mono">{s.totalConsumption}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+                  <Table>
+                    <TableHeader className="bg-slate-50 print:bg-slate-100">
+                      <TableRow>
+                        <TableHead className="font-bold text-slate-700">Product</TableHead>
+                        <TableHead className="font-bold text-slate-700">Date</TableHead>
+                        <TableHead className="font-bold text-slate-700">Opening Stock</TableHead>
+                        <TableHead className="font-bold text-slate-700">Fresh Deliveries</TableHead>
+                        <TableHead className="font-bold text-slate-700">Shift 1 Used</TableHead>
+                        <TableHead className="font-bold text-slate-700">Shift 2 Used</TableHead>
+                        <TableHead className="font-bold text-slate-700">Total Consumed</TableHead>
+                        <TableHead className="text-right font-bold text-slate-700">Closing Balance</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredStockLogs.map((s, idx) => {
+                        const isPageMatch = idx >= (biscuitPage - 1) * biscuitPageSize && idx < biscuitPage * biscuitPageSize;
+                        return (
+                          <TableRow key={s._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                            <TableCell className="font-semibold text-slate-900">{s.productName}</TableCell>
+                            <TableCell className="font-mono text-xs text-slate-600">{s.date}</TableCell>
+                            <TableCell className="font-mono">{s.openingStock}</TableCell>
+                            <TableCell className="font-mono text-indigo-700 font-bold">+{s.newAddedStock}</TableCell>
+                            <TableCell className="font-mono text-slate-700">{s.shift1Consumption}</TableCell>
+                            <TableCell className="font-mono text-slate-700">{s.shift2Consumption}</TableCell>
+                            <TableCell className="font-mono font-bold text-amber-700">{s.totalConsumption}</TableCell>
+                            <TableCell className="font-mono font-bold text-right text-emerald-700">{s.closingStock} pkts</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
 
                 {filteredStockLogs.length > 5 && (
-                  <div className="p-3 border-t border-slate-100 bg-slate-50/70 print:hidden">
+                  <div className="p-3 border border-slate-200/80 rounded-2xl lg:rounded-xl bg-white lg:bg-slate-50/70 print:hidden">
                     <Pagination
                       currentPage={biscuitPage}
                       totalPages={Math.ceil(filteredStockLogs.length / biscuitPageSize) || 1}
@@ -1204,7 +1382,7 @@ export default function ReportsAndDownloadsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         )}
@@ -1212,90 +1390,170 @@ export default function ReportsAndDownloadsPage() {
         {/* 7. MODULE E: CHECKSHEET COMPLIANCE STATUS BREAKDOWN */}
         {(selectedModule === "ALL" || selectedModule === "CHECKSHEETS") && (
           <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-indigo-600" />
-                <span>Operational Checksheets Compliance Status (0-25 Main &amp; 26-50+ JH)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-slate-900 text-[13px] sm:text-sm flex items-center gap-2">
+                <span className="w-6 h-6 rounded-lg bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
+                <span>Checksheets SLA Status (Main &amp; JH)</span>
               </h3>
-              <div className="flex items-center gap-2 text-xs font-mono font-semibold text-slate-600">
-                <span>{data?.summary?.filledChecksheets || 0} Filled</span>
-                <span>•</span>
-                <span className="text-amber-700">{data?.summary?.pendingChecksheets || 0} Pending</span>
-                <span>•</span>
-                <span className="text-indigo-700 font-bold">{data?.summary?.fillupPercentage || 0}% Compliance SLA</span>
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-mono tabular-nums font-semibold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
+                <span>{data?.summary?.filledChecksheets || 0} Done</span>
+                <span className="text-slate-300">•</span>
+                <span className="text-amber-700">{data?.summary?.pendingChecksheets || 0} Due</span>
+                <span className="text-slate-300">•</span>
+                <span className="text-[#0052CC] font-bold">{data?.summary?.fillupPercentage || 0}% SLA</span>
               </div>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
-              <Table>
-                <TableHeader className="bg-slate-50 print:bg-slate-100">
-                  <TableRow>
-                    <TableHead className="font-bold text-slate-700">Code</TableHead>
-                    <TableHead className="font-bold text-slate-700">Check Sheet Title / Machine</TableHead>
-                    <TableHead className="font-bold text-slate-700">Category</TableHead>
-                    <TableHead className="font-bold text-slate-700">Frequency</TableHead>
-                    <TableHead className="font-bold text-slate-700">SLA Target</TableHead>
-                    <TableHead className="text-right font-bold text-slate-700">Compliance Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredChecksheets.map((cs, idx) => {
-                    const isPageMatch = idx >= (checksheetPage - 1) * checksheetPageSize && idx < checksheetPage * checksheetPageSize;
-                    const isFilled = (data?.submissions || []).some(
-                      (s) =>
-                        s.checkSheet?._id === cs._id ||
-                        s.checkSheet === cs._id ||
-                        s.checkSheet?.code === cs.code
-                    );
-
-                    return (
-                      <TableRow key={cs._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
-                        <TableCell className="font-mono font-bold text-indigo-700 print:text-black">{cs.code}</TableCell>
-                        <TableCell className="font-semibold text-slate-900 print:text-black">{cs.title}</TableCell>
-                        <TableCell className="text-slate-500 text-xs print:text-slate-700">{cs.category || "Hygiene"}</TableCell>
-                        <TableCell className="text-slate-500 text-xs uppercase print:text-slate-700">{cs.frequency || "Daily"}</TableCell>
-                        <TableCell className="text-slate-500 text-xs font-mono print:text-slate-700">{cs.slaHours ? `${cs.slaHours}h Target` : "Daily"}</TableCell>
-                        <TableCell className="text-right">
+            {filteredChecksheets.length === 0 ? (
+              <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200/80 text-xs text-slate-500 print:p-2.5 print:my-1.5 print:text-[10px] print:bg-white print:border-dashed">
+                No checksheets match your current search or filters.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Native Grouped List */}
+                <div className="lg:hidden print:hidden bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden shadow-xs">
+                  {filteredChecksheets
+                    .slice((checksheetPage - 1) * checksheetPageSize, checksheetPage * checksheetPageSize)
+                    .map((cs) => {
+                      const isFilled = (data?.submissions || []).some(
+                        (s) =>
+                          s.checkSheet?._id === cs._id ||
+                          s.checkSheet === cs._id ||
+                          s.checkSheet?.code === cs.code
+                      );
+                      return (
+                        <div key={cs._id} className="p-3.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-mono font-bold text-[#0052CC]">{cs.code}</span>
+                              <span className="text-[10px] text-slate-400 font-medium uppercase">
+                                {cs.frequency || "Daily"} • {cs.slaHours ? `${cs.slaHours}h SLA` : "Daily"}
+                              </span>
+                            </div>
+                            <p className="font-semibold text-slate-900 text-[13px] leading-snug line-clamp-2">
+                              {cs.title}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">{cs.category || "Hygiene"}</p>
+                          </div>
                           {isFilled ? (
-                            <Badge variant="success" className="text-[10px] print:border print:border-emerald-700 print:text-emerald-900">
-                              Executed &amp; Signed
+                            <Badge variant="success" className="text-[10px] shrink-0">
+                              Executed
                             </Badge>
                           ) : (
-                            <Badge variant="warning" className="text-[10px] print:border print:border-amber-700 print:text-amber-900">
-                              Action Due
+                            <Badge variant="warning" className="text-[10px] shrink-0">
+                              Due
                             </Badge>
                           )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-
-              {filteredChecksheets.length > 10 && (
-                <div className="p-3 border-t border-slate-100 bg-slate-50/70 print:hidden">
-                  <Pagination
-                    currentPage={checksheetPage}
-                    totalPages={Math.ceil(filteredChecksheets.length / checksheetPageSize) || 1}
-                    totalItems={filteredChecksheets.length}
-                    pageSize={checksheetPageSize}
-                    onPageChange={setChecksheetPage}
-                    onPageSizeChange={(newSize) => {
-                      setChecksheetPageSize(newSize);
-                      setChecksheetPage(1);
-                    }}
-                    pageSizeOptions={[10, 20, 50]}
-                  />
+                        </div>
+                      );
+                    })}
                 </div>
-              )}
-            </div>
+
+                {/* Desktop & Print Table */}
+                <div className="hidden lg:block print:block overflow-x-auto border border-slate-200 rounded-xl bg-white print:overflow-visible print:border-slate-300 print:rounded-none">
+                  <Table>
+                    <TableHeader className="bg-slate-50 print:bg-slate-100">
+                      <TableRow>
+                        <TableHead className="font-bold text-slate-700">Code</TableHead>
+                        <TableHead className="font-bold text-slate-700">Check Sheet Title / Machine</TableHead>
+                        <TableHead className="font-bold text-slate-700">Category</TableHead>
+                        <TableHead className="font-bold text-slate-700">Frequency</TableHead>
+                        <TableHead className="font-bold text-slate-700">SLA Target</TableHead>
+                        <TableHead className="text-right font-bold text-slate-700">Compliance Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredChecksheets.map((cs, idx) => {
+                        const isPageMatch = idx >= (checksheetPage - 1) * checksheetPageSize && idx < checksheetPage * checksheetPageSize;
+                        const isFilled = (data?.submissions || []).some(
+                          (s) =>
+                            s.checkSheet?._id === cs._id ||
+                            s.checkSheet === cs._id ||
+                            s.checkSheet?.code === cs.code
+                        );
+
+                        return (
+                          <TableRow key={cs._id} className={isPageMatch || isPrinting ? "" : "hidden print:table-row"}>
+                            <TableCell className="font-mono font-bold text-indigo-700 print:text-black">{cs.code}</TableCell>
+                            <TableCell className="font-semibold text-slate-900 print:text-black">{cs.title}</TableCell>
+                            <TableCell className="text-slate-500 text-xs print:text-slate-700">{cs.category || "Hygiene"}</TableCell>
+                            <TableCell className="text-slate-500 text-xs uppercase print:text-slate-700">{cs.frequency || "Daily"}</TableCell>
+                            <TableCell className="text-slate-500 text-xs font-mono print:text-slate-700">{cs.slaHours ? `${cs.slaHours}h Target` : "Daily"}</TableCell>
+                            <TableCell className="text-right">
+                              {isFilled ? (
+                                <Badge variant="success" className="text-[10px] print:border print:border-emerald-700 print:text-emerald-900">
+                                  Executed &amp; Signed
+                                </Badge>
+                              ) : (
+                                <Badge variant="warning" className="text-[10px] print:border print:border-amber-700 print:text-amber-900">
+                                  Action Due
+                                </Badge>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {filteredChecksheets.length > 10 && (
+                  <div className="p-2.5 rounded-2xl border border-slate-200/80 bg-white lg:rounded-xl lg:bg-slate-50/70 print:hidden">
+                    <Pagination
+                      currentPage={checksheetPage}
+                      totalPages={Math.ceil(filteredChecksheets.length / checksheetPageSize) || 1}
+                      totalItems={filteredChecksheets.length}
+                      pageSize={checksheetPageSize}
+                      onPageChange={setChecksheetPage}
+                      onPageSizeChange={(newSize) => {
+                        setChecksheetPageSize(newSize);
+                        setChecksheetPage(1);
+                      }}
+                      pageSizeOptions={[10, 20, 50]}
+                    />
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
+        {/* Mobile Compact Governance Sign-Off Strip */}
+        <div className="lg:hidden print:hidden rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#0052CC]" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A2540]">
+                Governance Sign-Off
+              </span>
+            </div>
+            <Badge variant="success" className="text-[10px]">Verified &amp; Locked</Badge>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-[10px]">
+            <div className="bg-white rounded-xl p-2 border border-slate-200/70">
+              <p className="text-slate-400 font-semibold uppercase">Prepared</p>
+              <p className="font-bold text-slate-900 truncate mt-0.5">Suresh G.</p>
+            </div>
+            <div className="bg-white rounded-xl p-2 border border-slate-200/70">
+              <p className="text-slate-400 font-semibold uppercase">HACCP Audit</p>
+              <p className="font-bold text-slate-900 truncate mt-0.5">Kavita J.</p>
+            </div>
+            <div className="bg-white rounded-xl p-2 border border-slate-200/70">
+              <p className="text-slate-400 font-semibold uppercase">Authorized</p>
+              <p className="font-bold text-slate-900 truncate mt-0.5">Super Admin</p>
+            </div>
+          </div>
+          <p className="text-[10px] text-slate-400 text-center pt-0.5">
+            Bajaj Auto Akurdi • Use <b className="text-slate-600">Save PDF</b> for full A4 signature sheet
+          </p>
+        </div>
+
         {/* ========================================================================= */}
-        {/* OFFICIAL 3-TIER SIGN-OFF FOOTER (VISIBLE IN PDF AND PRINT)               */}
+        {/* OFFICIAL 3-TIER SIGN-OFF FOOTER (VISIBLE IN DESKTOP AND PDF/PRINT)       */}
         {/* ========================================================================= */}
-        <div className="pt-6 border-t-2 border-slate-900 mt-8 print:break-inside-avoid">
+        <div className="hidden lg:block print:block pt-6 border-t-2 border-slate-900 mt-6 print:break-inside-avoid">
           <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-4 text-center print:text-black">
             Official Factory Canteen Operations Governance &amp; Verification Sign-Off
           </div>

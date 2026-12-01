@@ -484,7 +484,7 @@ function CheckSheetsContent() {
   const pendingChecksheetCount = Math.max(0, checkSheets.length - filledChecksheetCount);
 
   return (
-    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-16 font-sans">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
       {/* HEADER */}
       <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-5">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">

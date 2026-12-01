@@ -865,7 +865,7 @@ export default function OperatorCountersPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans">
+    <div className="space-y-6 max-w-7xl mx-auto pb-2 font-sans">
       {/* 1. TOP HEADER & TELEMETRY STRIP */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -179,7 +179,7 @@ export default function OperatorChecksheetsPage() {
   }
 
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-12">
+    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2">
       {/* Top Banner */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
