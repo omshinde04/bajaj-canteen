@@ -7,6 +7,7 @@ import {
   getRoleHomePath,
   clearCachedUser,
 } from "@/lib/client-session";
+import { syncExistingPushSubscription } from "@/lib/browser-push";
 
 function isOperatorRole(roleCode = "") {
   return roleCode.startsWith("OPERATOR") || roleCode === "OT_SUPERVISOR";
@@ -75,7 +76,11 @@ export default function AuthSessionGuard({ scope = "operator" }) {
 
       if (scope === "operator" && isOperatorRole(roleCode) && !isOperatorPathAllowed(roleCode, pathname)) {
         window.location.replace(getRoleHomePath(roleCode));
+        return;
       }
+
+      // Sync existing browser push permission seamlessly to the newly active user/role
+      syncExistingPushSubscription().catch(() => {});
     };
 
     verifySession();

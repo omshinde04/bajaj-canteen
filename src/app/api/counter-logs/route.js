@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import CounterLog from "@/models/CounterLog";
-import Notification from "@/models/Notification";
 import { authenticateRequest } from "@/lib/rbac";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 function formatShiftTitle(shift) {
   if (shift === "SHIFT_1") return "Shift 1";
@@ -129,9 +129,9 @@ export async function POST(req) {
         { upsert: true, returnDocument: "after" }
       );
 
-      // In-app Alert to Admin: Counter Opened
+      // In-app + Web Push Alert to Admin: Counter Opened
       try {
-        await Notification.create({
+        await createAndDispatchNotification({
           title: `Counter Opened: ${shiftDisplay} ${mealDisplay}`,
           message: `${preparedCount} plates prepared. Live opening photo verified by ${loggedBy || "Operator 1"}.`,
           channel: "NORMAL",
@@ -142,6 +142,8 @@ export async function POST(req) {
           status: "RECEIVED",
           isRead: false,
           link: "/operator/counters",
+          targetRoles: ["ADMIN", "SUPER_ADMIN"],
+          tag: `counter-open-${date}-${shift}-${mealType}`,
         });
       } catch (notifErr) {
         console.warn("Failed to dispatch opening notification:", notifErr.message);
@@ -187,9 +189,9 @@ export async function POST(req) {
         { upsert: true, returnDocument: "after" }
       );
 
-      // In-app Alert to Admin: Counter Closed & Reconciled
+      // In-app + Web Push Alert to Admin: Counter Closed & Reconciled
       try {
-        await Notification.create({
+        await createAndDispatchNotification({
           title: `Counter Closed: ${shiftDisplay} ${mealDisplay}`,
           message: `${autoConsumed} plates consumed out of ${preparedCount} prepared (${remainingCount} remaining). Closing photo verified.`,
           channel: "NORMAL",
@@ -200,6 +202,8 @@ export async function POST(req) {
           status: "RECEIVED",
           isRead: false,
           link: "/operator/counters",
+          targetRoles: ["ADMIN", "SUPER_ADMIN"],
+          tag: `counter-close-${date}-${shift}-${mealType}`,
         });
       } catch (notifErr) {
         console.warn("Failed to dispatch closing notification:", notifErr.message);
@@ -250,9 +254,9 @@ export async function POST(req) {
       { upsert: true, returnDocument: "after" }
     );
 
-    // Auto-dispatch in-app notification to Admin
+    // Auto-dispatch in-app + Web Push notification to Admin
     try {
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Counter Saved: ${shiftDisplay} ${mealDisplay}`,
         message: `${total} plates prepared, ${consumed} consumed, balance ${balance}. Status: ${status}.`,
         channel: "NORMAL",
@@ -263,6 +267,8 @@ export async function POST(req) {
         status: "RECEIVED",
         isRead: false,
         link: "/operator/counters",
+        targetRoles: ["ADMIN", "SUPER_ADMIN"],
+        tag: `counter-save-${date}-${shift}-${mealType}`,
       });
     } catch (notifErr) {
       console.warn("Failed to create in-app notification for counter log:", notifErr.message);

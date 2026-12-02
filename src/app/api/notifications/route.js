@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import Notification from "@/models/Notification";
 import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 export async function GET(req) {
   try {
@@ -80,7 +81,7 @@ export async function POST(req) {
 
     await connectDB();
     const body = await req.json();
-    const { title, message, channel, recipient, priority } = body;
+    const { title, message, channel, recipient, priority, link, targetRoles } = body;
 
     if (!title || !message) {
       return NextResponse.json(
@@ -89,26 +90,29 @@ export async function POST(req) {
       );
     }
 
-    const notification = await Notification.create({
+    const resolvedChannel = channel || "NORMAL";
+    const { notification, pushSummary } = await createAndDispatchNotification({
       title,
       message,
-      channel: channel || "NORMAL",
+      channel: resolvedChannel,
       direction: "OUTGOING",
       recipient: recipient || "All Plant Staff",
-      sender: "Canteen Admin Console",
+      sender: auth.user?.name || "Canteen Admin Console",
       status: "SENT",
       priority: priority || "NORMAL",
       isRead: true,
+      link: link || "/operator",
+      targetRoles: targetRoles || "ALL",
     });
 
     await recordAuditLog({
       action: "NOTIFICATION_DISPATCHED",
       targetId: notification._id.toString(),
       module: "Notifications",
-      details: { title, channel, recipient },
+      details: { title, channel: resolvedChannel, recipient, pushSummary },
     });
 
-    return NextResponse.json({ success: true, notification }, { status: 201 });
+    return NextResponse.json({ success: true, notification, pushSummary }, { status: 201 });
   } catch (error) {
     console.error("POST /api/notifications error:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

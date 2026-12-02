@@ -1,4 +1,4 @@
-const CACHE_NAME = "savora-canteen-pwa-v2";
+const CACHE_NAME = "savora-canteen-pwa-v3";
 const STATIC_ASSETS = [
   "/icons/apple-touch-icon.png",
   "/icons/savora-192.png",
@@ -63,4 +63,74 @@ self.addEventListener("fetch", (event) => {
       )
     );
   }
+});
+
+// =============================================================================
+// REAL-TIME NATIVE OS PUSH NOTIFICATIONS (Zomato/Swiggy Style)
+// =============================================================================
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Savora Canteen Alert",
+    body: "New operational update on Bajaj Auto Plant II.",
+    icon: "/icons/savora-192.png",
+    badge: "/icons/savora-192.png",
+    url: "/",
+    tag: "savora-canteen-alert",
+    priority: "NORMAL",
+    requireInteraction: false,
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    icon: payload.icon || "/icons/savora-192.png",
+    badge: payload.badge || "/icons/savora-192.png",
+    tag: payload.tag || "savora-canteen-alert",
+    renotify: true,
+    requireInteraction:
+      Boolean(payload.requireInteraction) ||
+      payload.priority === "HIGH" ||
+      payload.priority === "CRITICAL",
+    vibrate: [180, 70, 180],
+    timestamp: payload.timestamp || Date.now(),
+    data: {
+      url: payload.url || "/",
+      metadata: payload.metadata || {},
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(payload.title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const targetPath = event.notification?.data?.url || "/";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            if ("navigate" in client && client.url !== targetUrl) {
+              return client.navigate(targetUrl).then((navigated) => (navigated || client).focus());
+            }
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+      })
+  );
 });

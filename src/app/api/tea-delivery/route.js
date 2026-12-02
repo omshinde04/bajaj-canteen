@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import Department from "@/models/Department";
-import Notification from "@/models/Notification";
 import { authenticateRequest } from "@/lib/rbac";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 export async function GET(req) {
   try {
@@ -223,9 +223,9 @@ export async function POST(req) {
       notes: notes || "",
     });
 
-    // Auto-dispatch in-app notification to Admin
+    // Auto-dispatch in-app + Web Push notification to Admin
     try {
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Tea Delivered: ${dept.name}`,
         message: `${delivered}L dispatched to ${dept.name} (${shift || "SHIFT_1"}). Delivery photo logged.`,
         channel: "NORMAL",
@@ -236,6 +236,8 @@ export async function POST(req) {
         status: "RECEIVED",
         isRead: false,
         link: "/admin/tea-count",
+        targetRoles: ["ADMIN", "SUPER_ADMIN"],
+        tag: `tea-del-${newLog._id}`,
       });
     } catch (notifErr) {
       console.warn("Failed to create notification for tea delivery:", notifErr.message);
@@ -282,9 +284,9 @@ export async function PATCH(req) {
 
     await existingLog.save();
 
-    // Auto-dispatch in-app notification to Admin on tea kettle return & wastage
+    // Auto-dispatch in-app + Web Push notification to Admin on tea kettle return & wastage
     try {
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Tea Return & Waste: ${existingLog.departmentName || "Department"}`,
         message: `${retLiters}L returned (waste recorded), ${existingLog.consumedLiters}L net consumed out of ${existingLog.deliveredLiters}L dispatched.`,
         channel: "NORMAL",
@@ -295,6 +297,8 @@ export async function PATCH(req) {
         status: "RECEIVED",
         isRead: false,
         link: "/admin/tea-count",
+        targetRoles: ["ADMIN", "SUPER_ADMIN"],
+        tag: `tea-ret-${existingLog._id}`,
       });
     } catch (notifErr) {
       console.warn("Failed to create notification for tea return:", notifErr.message);

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
+import PushNotificationBanner from "@/components/PushNotificationBanner";
 
 export default function MobileBottomNav({ mode = "operator" }) {
   const pathname = usePathname();
@@ -284,6 +285,10 @@ export default function MobileBottomNav({ mode = "operator" }) {
 
             <BlockTitle>App &amp; Session</BlockTitle>
             <List strong inset>
+              <PushNotificationBanner
+                variant="list-item"
+                onCloseSheet={() => setMoreOpen(false)}
+              />
               <ListItem
                 title="Mobile UI Style"
                 subtitle={platform === "ios" ? "Apple iOS Theme" : "Android Material Theme"}

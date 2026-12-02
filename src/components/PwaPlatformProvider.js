@@ -63,8 +63,8 @@ export function PwaPlatformProvider({ children }) {
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
 
-    // 5. Register safe static PWA service worker
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+    // 5. Register static PWA & Web Push service worker
+    if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 

@@ -5,9 +5,9 @@ import { connectDB } from "@/lib/db";
 import "@/models";
 import Submission from "@/models/Submission";
 import CheckSheet from "@/models/CheckSheet";
-import Notification from "@/models/Notification";
 import { requirePermission } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 
 const createSubmissionSchema = z.object({
@@ -205,9 +205,9 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       req,
     });
 
-    // Auto-dispatch in-app notification to Admin
+    // Auto-dispatch in-app + Web Push notification to Admin
     try {
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Checksheet Submitted: ${checkSheet.title}`,
         message: `${user.name || "Operator"} submitted ${checkSheet.code} with ${complianceScore}% compliance (${photos.length} photo proof attached).`,
         channel: "NORMAL",
@@ -218,6 +218,9 @@ export const POST = requirePermission("add")(async (req, { user }) => {
         status: "RECEIVED",
         isRead: false,
         link: "/admin/checksheets",
+        targetRoles: ["ADMIN", "SUPER_ADMIN"],
+        excludeUserId: user._id || user.id,
+        tag: `submission-${submission._id}`,
       });
     } catch (notifErr) {
       console.warn("Failed to create in-app notification for submission:", notifErr.message);

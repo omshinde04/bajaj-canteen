@@ -14,6 +14,7 @@ import StockAudit from "./StockAudit.js";
 import OvertimeLog from "./OvertimeLog.js";
 import DispatchSchedule from "./DispatchSchedule.js";
 import CronExecutionLog from "./CronExecutionLog.js";
+import PushSubscription from "./PushSubscription.js";
 
 export {
   Role,
@@ -32,6 +33,7 @@ export {
   OvertimeLog,
   DispatchSchedule,
   CronExecutionLog,
+  PushSubscription,
 };
 
 export default {
@@ -51,4 +53,5 @@ export default {
   OvertimeLog,
   DispatchSchedule,
   CronExecutionLog,
+  PushSubscription,
 };

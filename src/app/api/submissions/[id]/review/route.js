@@ -6,6 +6,7 @@ import "@/models";
 import Submission from "@/models/Submission";
 import { requirePermission } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 const reviewSchema = z.object({
   action: z.enum(["APPROVE", "REJECT", "FLAG"]),
@@ -97,6 +98,30 @@ export const PATCH = requirePermission("approve")(async (req, { params, user }) 
       },
       req,
     });
+
+    // Notify Operator 2 when a checksheet submission is rejected or flagged for rework
+    if (action === "REJECT" || action === "FLAG") {
+      try {
+        await createAndDispatchNotification({
+          title: `Checksheet ${action === "REJECT" ? "Rejected" : "Flagged"}: ${submission.checkSheet?.title || "Checksheet"}`,
+          message: `${user.name || "Admin"} marked ${submission.checkSheet?.code || "entry"} as ${newStatus}${rejectionReason ? `: ${rejectionReason}` : "."}`,
+          channel: "NORMAL",
+          direction: "OUTGOING",
+          sender: user.name || "Admin Console",
+          recipient: "Operator 2 (Checksheets)",
+          priority: "HIGH",
+          status: "SENT",
+          isRead: false,
+          link: "/operator/checksheets",
+          targetRoles: ["OPERATOR_2"],
+          targetUserIds: submission.submittedBy ? [String(submission.submittedBy)] : [],
+          excludeUserId: userId,
+          tag: `review-${submission._id}`,
+        });
+      } catch (notifErr) {
+        console.warn("Checksheet review notification warning:", notifErr.message);
+      }
+    }
 
     return NextResponse.json({
       success: true,

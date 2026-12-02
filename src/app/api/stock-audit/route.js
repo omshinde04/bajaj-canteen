@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import StockAudit from "@/models/StockAudit";
 import Notification from "@/models/Notification";
 import { authenticateRequest } from "@/lib/rbac";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 const PRODUCTS = [
   { id: "parle-g", name: "Parle-G" },
@@ -226,13 +227,16 @@ export async function POST(req) {
       console.warn("Future stock audit cascade warning:", cascadeErr.message);
     }
 
-    // Auto-dispatch two-way notification so Operator 1 and Operator 2 stay synchronized
+    // Auto-dispatch two-way in-app + Web Push notification so Operator 1 and Operator 2 stay synchronized
     try {
       const isOp1 = loggedBy?.includes("1") || loggedBy?.toLowerCase().includes("op1");
       const recipient = isOp1 ? "Operator 2 & Admin" : "Operator 1 & Admin";
       const sender = loggedBy || "Canteen Operator";
+      const targetRoles = isOp1
+        ? ["OPERATOR_2", "ADMIN", "SUPER_ADMIN"]
+        : ["OPERATOR_1", "ADMIN", "SUPER_ADMIN"];
 
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Shared Biscuit Update: ${productName}`,
         message: `${sender} updated stock on ${date}: Added +${added}, Consumed ${totalConsumed} (S1: ${s1}, S2: ${s2}), Closing Balance: ${closing} pkts.`,
         channel: "NORMAL",
@@ -243,6 +247,8 @@ export async function POST(req) {
         status: "RECEIVED",
         isRead: false,
         link: "/operator/biscuit-audit",
+        targetRoles,
+        tag: `stock-${productId}-${date}`,
       });
     } catch (notifErr) {
       console.warn("Failed to create notification for stock audit:", notifErr.message);

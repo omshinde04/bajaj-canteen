@@ -1,5 +1,7 @@
 "use client";
 
+import { unbindPushOnLogout } from "@/lib/browser-push";
+
 const SESSION_USER_KEY = "savora_session_user";
 let inFlightMePromise = null;
 let lastResolvedAt = 0;
@@ -100,9 +102,10 @@ export async function fetchCurrentUser({ force = false } = {}) {
 }
 
 /**
- * Clears session cache, calls `/api/auth/logout`, and replaces history with `/login?nosplash=1`.
+ * Unbinds device push subscription, clears session cache, logs out, and replaces history.
  */
 export async function logoutSession() {
+  await unbindPushOnLogout();
   clearCachedUser();
   try {
     await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });

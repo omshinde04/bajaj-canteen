@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner, LoaderBlock } from "@/components/ui/loader";
 import Pagination from "@/components/Pagination";
+import PushNotificationBanner from "@/components/PushNotificationBanner";
 import {
   BellRing,
   Send,
@@ -274,6 +275,9 @@ export default function NotificationsPage() {
           </Button>
         </div>
       </div>
+
+      {/* DEVICE PUSH BANNER */}
+      <PushNotificationBanner variant="banner" />
 
       {/* QUICK STATS CARDS STRIP (2-GRID ON MOBILE) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

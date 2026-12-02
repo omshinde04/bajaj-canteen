@@ -3,8 +3,8 @@ import { connectDB } from "@/lib/db";
 import OvertimeLog from "@/models/OvertimeLog";
 import Department from "@/models/Department";
 import User from "@/models/User";
-import Notification from "@/models/Notification";
 import { authenticateRequest } from "@/lib/rbac";
+import { createAndDispatchNotification } from "@/lib/web-push";
 
 export async function GET(req) {
   try {
@@ -168,9 +168,9 @@ export async function POST(req) {
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
-    // Auto-create in-app Notification for Admin & Canteen Hub
+    // Auto-create in-app Notification + real-time Web Push for Admin & Canteen Hub
     try {
-      await Notification.create({
+      await createAndDispatchNotification({
         title: `Overtime Logged: ${deptDoc.name}`,
         message: `${loggedByName} submitted ${parsedTotal} OT workers for ${date} (${shift}): ${parsed2hr} (2-Hour OT), ${parsed3hr} (3-Hour OT).`,
         channel: "NORMAL",
@@ -181,6 +181,9 @@ export async function POST(req) {
         status: "RECEIVED",
         isRead: false,
         link: "/admin/dashboard",
+        targetRoles: ["ADMIN", "SUPER_ADMIN", "OPERATOR_1"],
+        excludeUserId: loggedByUserId,
+        tag: `ot-${deptDoc._id}-${date}-${shift}`,
       });
     } catch (notifErr) {
       console.warn("Overtime notification error:", notifErr.message);

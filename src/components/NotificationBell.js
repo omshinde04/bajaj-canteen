@@ -18,6 +18,7 @@ import {
   X,
   Sparkles,
 } from "lucide-react";
+import PushNotificationBanner from "@/components/PushNotificationBanner";
 
 // Format relative time helper
 function timeAgo(dateString) {
@@ -204,6 +205,9 @@ export default function NotificationBell({ role = "ADMIN" }) {
               </button>
             </div>
           </div>
+
+          {/* Native Device Push Opt-In Bar */}
+          <PushNotificationBanner variant="compact" />
 
           {/* Notifications Feed */}
           <div className="max-h-88 overflow-y-auto divide-y divide-slate-100">
