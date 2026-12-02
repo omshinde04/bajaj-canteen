@@ -103,14 +103,11 @@ describe("Serverless & Local Official Audit PDF Generation", () => {
   };
 
   it("generates a full multi-section PDFKit buffer (never blank)", async () => {
-    const buf = await generatePdfKitReportBuffer(
-      sampleReportData,
-      sampleReportData.photoEvidence
-    );
+    const buf = await generatePdfKitReportBuffer(sampleReportData);
 
     expect(Buffer.isBuffer(buf)).toBe(true);
     expect(buf.slice(0, 5).toString("utf8")).toBe("%PDF-");
-    expect(buf.length).toBeGreaterThan(2500);
+    expect(buf.length).toBeGreaterThan(2000);
   });
 
   it("falls back automatically to full PDFKit report if Chrome executable is unavailable", async () => {
@@ -119,6 +116,6 @@ describe("Serverless & Local Official Audit PDF Generation", () => {
 
     expect(Buffer.isBuffer(buf)).toBe(true);
     expect(buf.slice(0, 5).toString("utf8")).toBe("%PDF-");
-    expect(buf.length).toBeGreaterThan(2500);
+    expect(buf.length).toBeGreaterThan(2000);
   });
 });

@@ -1102,11 +1102,6 @@ export async function generatePdfBuffer(reportData) {
     stockProductSummary = [],
   } = reportData;
 
-  const pdfPhotos =
-    Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
-      ? reportData.photoEvidence
-      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
-
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1144,11 +1139,6 @@ export async function generatePdfBuffer(reportData) {
     .sign-box .dept { font-size: 9px; color: #64748b; margin-bottom: 16px; }
     .sign-line { border-bottom: 1px dashed #94a3b8; height: 16px; margin-bottom: 4px; display: flex; align-items: flex-end; font-family: monospace; font-size: 10px; font-weight: 600; color: #334155; }
     .sign-meta { display: flex; justify-content: space-between; font-size: 8px; color: #64748b; }
-    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .photo-card { border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #ffffff; page-break-inside: avoid; }
-    .photo-card img { width: 100%; height: 115px; object-fit: cover; display: block; background: #f1f5f9; }
-    .photo-card-body { padding: 6px 8px; font-size: 9px; }
-    .photo-badge { display: inline-block; font-size: 8px; font-weight: 700; text-transform: uppercase; color: #0052cc; background: #eff6ff; padding: 1px 5px; border-radius: 3px; margin-bottom: 3px; }
     
     .footer { text-align: center; font-size: 8px; color: #94a3b8; margin-top: 12px; }
   </style>
@@ -1406,33 +1396,7 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
-  <!-- SECTION 6: OPERATOR VISUAL PHOTO EVIDENCE -->
-  <div class="section-title">6. Operator Visual Photo Evidence (${pdfPhotos.length} Photo${pdfPhotos.length === 1 ? "" : "s"})</div>
-  ${
-    pdfPhotos.length > 0
-      ? `<div class="photo-grid">
-          ${pdfPhotos
-            .slice(0, 18)
-            .map(
-              (p) => `
-          <div class="photo-card">
-            <a href="${escapePdfHtml(p.url)}" target="_blank" style="text-decoration:none; color:inherit;">
-              <img src="${escapePdfHtml(p.thumbUrl || p.url)}" alt="${escapePdfHtml(p.caption)}" />
-            </a>
-            <div class="photo-card-body">
-              <div class="photo-badge">${escapePdfHtml(p.module)} &bull; ${escapePdfHtml(p.stage)}</div>
-              <div style="font-weight:700; color:#0f172a;">${escapePdfHtml(p.reference)}</div>
-              <div style="color:#475569; margin-top:2px;">${escapePdfHtml(p.caption)}</div>
-              <div style="color:#64748b; margin-top:3px;">${escapePdfHtml(p.capturedBy)} &bull; ${escapePdfHtml(p.capturedAt)}</div>
-            </div>
-          </div>`
-            )
-            .join("")}
-        </div>`
-      : `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 12px; margin-bottom:14px; font-size:10px; color:#64748b;">No operator evidence photos captured for this period.</div>`
-  }
-
-  <!-- SECTION 7: 3-TIER GOVERNANCE SIGN-OFF -->
+  <!-- SECTION 6: 3-TIER GOVERNANCE SIGN-OFF -->
   <div class="sign-section">
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
       Official 3-Tier Governance Sign-Off &bull; Standard Operating Procedure SOP-OPS-04
@@ -1479,23 +1443,6 @@ export async function generatePdfBuffer(reportData) {
     browser = await launchHeadlessBrowser();
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 15000 });
-    // Wait briefly for external Cloudinary photo thumbnails without hanging PDF dispatch
-    await page.evaluate(
-      () =>
-        Promise.race([
-          Promise.all(
-            Array.from(document.images || []).map((img) =>
-              img.complete
-                ? Promise.resolve()
-                : new Promise((res) => {
-                    img.addEventListener("load", res, { once: true });
-                    img.addEventListener("error", res, { once: true });
-                  })
-            )
-          ),
-          new Promise((res) => setTimeout(res, 3500)),
-        ])
-    );
 
     const pdfBuffer = await page.pdf({
       format: "A4",
@@ -1511,7 +1458,7 @@ export async function generatePdfBuffer(reportData) {
     return Buffer.from(pdfBuffer);
   } catch (err) {
     console.warn("Puppeteer Chromium PDF unavailable, using rich PDFKit renderer:", err.message);
-    return await generatePdfKitReportBuffer(reportData, pdfPhotos);
+    return await generatePdfKitReportBuffer(reportData);
   } finally {
     if (browser) {
       await browser.close().catch(() => {});
@@ -1550,7 +1497,7 @@ async function launchHeadlessBrowser() {
 /**
  * Full-content PDFKit audit report builder (serverless-safe fallback if Chromium cannot launch).
  */
-export async function generatePdfKitReportBuffer(reportData = {}, pdfPhotos = []) {
+export async function generatePdfKitReportBuffer(reportData = {}) {
   const {
     date = new Date().toISOString().split("T")[0],
     summary = {},
@@ -1736,30 +1683,8 @@ export async function generatePdfKitReportBuffer(reportData = {}, pdfPhotos = []
       doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No biscuit pantry stock audit records logged for this period.");
     }
 
-    // Section 6: Visual Photo Evidence
-    drawSectionHeading(`6. Operator Visual Photo Evidence (${pdfPhotos.length} Photo${pdfPhotos.length === 1 ? "" : "s"})`);
-    if (pdfPhotos.length > 0) {
-      pdfPhotos.slice(0, 20).forEach((p, idx) => {
-        ensureSpace(32);
-        doc
-          .font("Helvetica-Bold")
-          .fontSize(8.5)
-          .fillColor("#0F172A")
-          .text(`${idx + 1}. [${p.module} • ${p.stage}] ${p.reference} — ${p.caption}`);
-        if (p.url) {
-          doc
-            .font("Helvetica")
-            .fontSize(8)
-            .fillColor("#0052CC")
-            .text(`   Photo URL: ${p.url}`, { link: p.url, underline: true });
-        }
-      });
-    } else {
-      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No operator evidence photos captured for this period.");
-    }
-
-    // Section 7: 3-Tier Sign-Off
-    drawSectionHeading("7. Official 3-Tier Governance Sign-Off (SOP-OPS-04)");
+    // Section 6: 3-Tier Sign-Off
+    drawSectionHeading("6. Official 3-Tier Governance Sign-Off (SOP-OPS-04)");
     ensureSpace(55);
     doc
       .font("Helvetica")
