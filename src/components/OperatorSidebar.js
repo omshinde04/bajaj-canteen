@@ -402,7 +402,7 @@ export default function OperatorSidebar() {
   return (
     <>
       {/* DESKTOP SIDEBAR (Permanent on >= lg screens) */}
-      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200 flex-col justify-between shrink-0 h-screen sticky top-0 overflow-hidden z-30 font-sans shadow-xs">
+      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200 flex-col justify-between shrink-0 h-full overflow-hidden z-30 font-sans shadow-xs">
         {renderSidebarContent(false)}
       </aside>
 

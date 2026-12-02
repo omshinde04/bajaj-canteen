@@ -122,7 +122,9 @@ export function PwaPlatformProvider({ children }) {
           <Sheet
             opened={installGuideOpen}
             onBackdropClick={() => setInstallGuideOpen(false)}
-            className="pb-safe z-[60]"
+            className={`pb-safe z-[60] ${
+              installGuideOpen ? "" : "invisible pointer-events-none"
+            }`}
           >
             <div className="p-5 space-y-4 bg-white">
               <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto" />

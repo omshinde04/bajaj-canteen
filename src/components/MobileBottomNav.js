@@ -219,11 +219,13 @@ export default function MobileBottomNav({ mode = "operator" }) {
       </nav>
 
       {/* NATIVE KONSTA BOTTOM SHEET MENU */}
-      <div className={themeClass}>
+      <div className={`${themeClass} lg:hidden`}>
         <Sheet
           opened={moreOpen}
           onBackdropClick={() => setMoreOpen(false)}
-          className="pb-safe z-50 max-h-[85dvh] overflow-y-auto"
+          className={`pb-safe z-50 max-h-[85dvh] overflow-y-auto ${
+            moreOpen ? "" : "invisible pointer-events-none"
+          }`}
         >
           <div className="bg-slate-50 pt-3 pb-6">
             <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3" />

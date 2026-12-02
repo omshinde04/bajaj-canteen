@@ -105,6 +105,14 @@ textarea {
   font-family: inherit;
 }
 
+/* Keep Konsta mobile widgets aligned to the single unified font family */
+.k-ios,
+.k-material,
+.ios,
+.md {
+  font-family: var(--font-sans) !important;
+}
+
 /* Reusable Theme-Driven Commercial Primitives */
 .app-page-shell {
   width: 100%;
