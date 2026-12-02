@@ -35,8 +35,8 @@ export async function POST(req) {
     }
 
     const result = await sendPushToTargets({
-      title: "Savora Live Push Active",
-      message: `Hello ${auth.user.name || "Team"}, real-time background alerts are working on this device!`,
+      title: "Savora Canteen • Live Alerts Ready",
+      message: `${auth.user.name || "Team"}, real-time Plant II updates for OT rosters, checksheets & tea dispatch will arrive here even when closed.`,
       link: getRoleHomePath(roleCode),
       priority: "HIGH",
       tag: `savora-test-${Date.now()}`,

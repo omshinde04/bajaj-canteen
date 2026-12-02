@@ -1,4 +1,4 @@
-const CACHE_NAME = "savora-canteen-pwa-v3";
+const CACHE_NAME = "savora-canteen-pwa-v4";
 const STATIC_ASSETS = [
   "/icons/apple-touch-icon.png",
   "/icons/savora-192.png",
@@ -66,7 +66,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 // =============================================================================
-// REAL-TIME NATIVE OS PUSH NOTIFICATIONS (Zomato/Swiggy Style)
+// REAL-TIME NATIVE OS PUSH + FOREGROUND DYNAMIC BANNER BRIDGE
 // =============================================================================
 self.addEventListener("push", (event) => {
   let payload = {
@@ -101,6 +101,10 @@ self.addEventListener("push", (event) => {
       payload.priority === "CRITICAL",
     vibrate: [180, 70, 180],
     timestamp: payload.timestamp || Date.now(),
+    actions: [
+      { action: "open", title: "Open Terminal" },
+      { action: "dismiss", title: "Dismiss" },
+    ],
     data: {
       url: payload.url || "/",
       metadata: payload.metadata || {},
@@ -109,6 +113,23 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     (async () => {
+      // 1. Broadcast to any open app window for instant Zomato/Swiggy-style live floating banner
+      try {
+        const windowClients = await self.clients.matchAll({
+          type: "window",
+          includeUncontrolled: true,
+        });
+        windowClients.forEach((client) => {
+          client.postMessage({
+            type: "SAVORA_PUSH_RECEIVED",
+            payload,
+          });
+        });
+      } catch {
+        // Non-blocking client postMessage
+      }
+
+      // 2. Display native OS lock-screen / Notification Center banner
       try {
         await self.registration.showNotification(payload.title, richOptions);
       } catch {
@@ -125,6 +146,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+
+  if (event.action === "dismiss") {
+    return;
+  }
 
   const targetPath = event.notification?.data?.url || "/";
   const targetUrl = new URL(targetPath, self.location.origin).href;

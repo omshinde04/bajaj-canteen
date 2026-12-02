@@ -9,8 +9,8 @@ import {
   Smartphone,
   CheckCircle2,
   AlertCircle,
+  Sparkles,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/loader";
 import { usePwa } from "@/components/PwaPlatformProvider";
 import {
@@ -75,7 +75,7 @@ export default function PushNotificationBanner({
         ...prev,
         busy: false,
         subscribed: true,
-        feedback: "Mobile lock-screen alerts enabled!",
+        feedback: "Lock-screen alerts activated on this device!",
       }));
     } else {
       setState((prev) => ({
@@ -133,7 +133,7 @@ export default function PushNotificationBanner({
             ? "Tap to send a live test alert"
             : state.permission === "denied"
             ? "Blocked in browser settings"
-            : "Get instant Zomato-style alerts when closed"
+            : "Get instant alerts even when closed"
         }
         media={
           state.subscribed ? (
@@ -147,7 +147,7 @@ export default function PushNotificationBanner({
             <Spinner size="xs" />
           ) : state.subscribed ? (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-              ON
+              LIVE
             </span>
           ) : (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-soft text-brand">
@@ -163,20 +163,20 @@ export default function PushNotificationBanner({
   // Compact dropdown bar inside NotificationBell
   if (variant === "compact") {
     return (
-      <div className="px-4 py-2.5 border-b border-slate-100 bg-primary-soft/50 space-y-1.5">
+      <div className="px-4 py-3 border-b border-white/10 bg-gradient-to-r from-navy-deep via-navy to-[#103864] text-white space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            {state.subscribed ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            ) : (
-              <Smartphone className="w-3.5 h-3.5 text-brand shrink-0" />
-            )}
-            <span className="text-[11px] font-bold text-navy truncate">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                state.subscribed ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+              }`}
+            />
+            <span className="text-[11px] font-bold text-white truncate">
               {state.needsIosInstall
                 ? "Install PWA for iOS Push"
                 : state.subscribed
-                ? "Device Push Alerts On"
-                : "Background Device Alerts"}
+                ? "Lock-Screen Push Live"
+                : "Enable Lock-Screen Push"}
             </span>
           </div>
 
@@ -187,18 +187,18 @@ export default function PushNotificationBanner({
                   type="button"
                   disabled={state.busy}
                   onClick={handleTest}
-                  className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-brand text-[10px] font-bold text-brand cursor-pointer transition"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-[10px] font-bold text-white shadow-xs cursor-pointer active:scale-95 transition"
                 >
-                  {state.busy ? "..." : "Test"}
+                  {state.busy ? "..." : "Test Push"}
                 </button>
                 <button
                   type="button"
                   disabled={state.busy}
                   onClick={handleDisable}
-                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-rose-300 hover:bg-white/10 cursor-pointer transition"
                   title="Mute push alerts on this device"
                 >
-                  <BellOff className="w-3 h-3" />
+                  <BellOff className="w-3.5 h-3.5" />
                 </button>
               </>
             ) : (
@@ -206,9 +206,9 @@ export default function PushNotificationBanner({
                 type="button"
                 disabled={state.busy || !state.configured || !state.supported}
                 onClick={handleEnable}
-                className="px-2.5 py-1 rounded-lg bg-brand hover:bg-primary-hover text-white text-[10px] font-bold cursor-pointer transition disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg bg-brand hover:bg-primary-hover text-white text-[10px] font-bold shadow-xs cursor-pointer active:scale-95 transition disabled:opacity-50"
               >
-                {state.busy ? "Enabling..." : state.needsIosInstall ? "Install" : "Enable"}
+                {state.busy ? "Enabling..." : state.needsIosInstall ? "Install" : "Turn On"}
               </button>
             )}
           </div>
@@ -216,8 +216,10 @@ export default function PushNotificationBanner({
 
         {(state.feedback || state.error) && (
           <div
-            className={`text-[10px] font-medium flex items-center gap-1 ${
-              state.error ? "text-rose-600" : "text-emerald-700"
+            className={`text-[10px] font-medium flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${
+              state.error
+                ? "bg-rose-500/20 text-rose-200 border border-rose-400/25"
+                : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/25"
             }`}
           >
             <AlertCircle className="w-3 h-3 shrink-0" />
@@ -228,89 +230,136 @@ export default function PushNotificationBanner({
     );
   }
 
-  // Full commercial banner inside Admin Notification Center
+  // Flagship commercial hero banner inside Notification Center
   return (
-    <div className="app-card-surface p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-primary-soft/60 via-white to-white border-primary-border/80">
-      <div className="flex items-start gap-3 min-w-0">
-        <span
-          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-            state.subscribed
-              ? "bg-emerald-100 text-emerald-700"
-              : "bg-brand text-white"
-          }`}
-        >
-          <BellRing className="w-4 h-4" />
-        </span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-xs sm:text-sm font-extrabold text-navy">
-              Real-Time Mobile &amp; Desktop Push Alerts
-            </h3>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-deep via-navy to-[#103864] text-white p-4 sm:p-5 border border-white/10 shadow-[var(--theme-shadow-float)]">
+      {/* Ambient Brand Glows */}
+      <div
+        aria-hidden="true"
+        className="absolute -top-16 -right-12 w-56 h-56 rounded-full bg-brand/30 blur-3xl pointer-events-none"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute -bottom-16 -left-10 w-44 h-44 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"
+      />
+
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+          <div className="relative shrink-0">
+            <div
+              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center border shadow-md ${
                 state.subscribed
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-slate-100 text-slate-600 border-slate-200"
+                  ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
+                  : "bg-brand/30 border-brand/50 text-blue-200"
               }`}
             >
-              {state.subscribed
-                ? `Active on This Device (${state.deviceCount} total)`
-                : state.deviceCount > 0
-                ? `${state.deviceCount} Other Device Active — Enable Here`
-                : "Not Enabled Here"}
-            </span>
+              <BellRing className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <span
+              className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-navy ${
+                state.subscribed ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+              }`}
+            />
           </div>
-          <p className="text-[11px] text-slate-600 mt-0.5">
-            {state.needsIosInstall
-              ? "On iPhone/iPad: tap Share -> Add to Home Screen first to unlock OS notifications."
-              : state.error
-              ? state.error
-              : state.feedback ||
-                "Receive instant Zomato-style lock-screen alerts for OT submissions, defects, tea returns & counter updates even when closed."}
-          </p>
-        </div>
-      </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        {state.subscribed ? (
-          <>
-            <Button
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+                Instant Lock-Screen Push Alerts
+              </h3>
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                  state.subscribed
+                    ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/35"
+                    : "bg-amber-500/20 text-amber-200 border-amber-400/35"
+                }`}
+              >
+                <Sparkles className="w-2.5 h-2.5" />
+                {state.subscribed
+                  ? `Live Here • ${state.deviceCount} Active`
+                  : state.deviceCount > 0
+                  ? `${state.deviceCount} Other Device Active`
+                  : "Setup Required"}
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+              {state.needsIosInstall
+                ? "On iPhone/iPad: tap Share -> Add to Home Screen first to unlock native lock-screen notifications."
+                : state.error
+                ? state.error
+                : state.feedback ||
+                  "Real-time banners on your lock screen & notification tray for OT logs, checksheet defects, tea waste & stock alerts — even when the app is closed."}
+            </p>
+
+            {/* Mini Live Lock-Screen Preview Pill */}
+            <div className="mt-3 hidden sm:flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-2 max-w-md">
+              <img
+                src="/logos/savora-logo.svg"
+                alt="Savora"
+                className="w-7 h-7 rounded-lg shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="font-bold text-white">SAVORA CANTEEN</span>
+                  <span className="text-slate-300 font-mono">now</span>
+                </div>
+                <p className="text-[11px] text-slate-200 truncate">
+                  OT Roster • Engine Assembly logged 15 workers — Tap to review
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          {state.subscribed ? (
+            <>
+              <button
+                type="button"
+                disabled={state.busy}
+                onClick={handleTest}
+                className="flex-1 sm:flex-none h-10 sm:h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
+              >
+                {state.busy ? (
+                  <Spinner size="xs" className="text-white" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{state.busy ? "Sending..." : "Send Live Test"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={state.busy}
+                onClick={handleDisable}
+                title="Mute alerts on this device"
+                className="h-10 sm:h-11 px-3.5 rounded-xl bg-white/10 hover:bg-rose-500/25 border border-white/15 text-slate-200 hover:text-rose-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <BellOff className="w-3.5 h-3.5" />
+                <span>Mute</span>
+              </button>
+            </>
+          ) : (
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              disabled={state.busy}
-              onClick={handleTest}
-              className="gap-1.5"
+              disabled={state.busy || !state.configured || !state.supported}
+              onClick={handleEnable}
+              className="flex-1 sm:flex-none h-10 sm:h-11 px-5 rounded-xl bg-brand hover:bg-primary-hover text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
             >
-              <Send className="w-3.5 h-3.5 text-brand" />
-              <span>{state.busy ? "Sending..." : "Send Test Push"}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={state.busy}
-              onClick={handleDisable}
-              className="text-slate-500 hover:text-rose-600"
-            >
-              Mute Device
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={state.busy || !state.configured || !state.supported}
-            onClick={handleEnable}
-            className="gap-1.5"
-          >
-            {state.busy ? <Spinner size="xs" className="text-white" /> : <BellRing className="w-3.5 h-3.5" />}
-            <span>
-              {state.needsIosInstall ? "Install App Guide" : "Enable Push Alerts"}
-            </span>
-          </Button>
-        )}
+              {state.busy ? (
+                <Spinner size="xs" className="text-white" />
+              ) : state.needsIosInstall ? (
+                <Smartphone className="w-4 h-4" />
+              ) : (
+                <BellRing className="w-4 h-4" />
+              )}
+              <span>
+                {state.needsIosInstall ? "Install App Guide" : "Enable Alerts on This Device"}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

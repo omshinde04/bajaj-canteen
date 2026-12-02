@@ -4,6 +4,7 @@ import AdminHeader from "@/components/AdminHeader";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { SidebarProvider } from "@/components/SidebarContext";
 import AuthSessionGuard from "@/components/AuthSessionGuard";
+import LivePushToast from "@/components/LivePushToast";
 
 export const metadata = {
   title: "Bajaj Operations Admin Console 2.0",
@@ -16,6 +17,7 @@ export default function AdminLayout({ children }) {
       <Suspense fallback={null}>
         <AuthSessionGuard scope="admin" />
       </Suspense>
+      <LivePushToast />
       <div className="h-[100dvh] w-full bg-canvas text-slate-900 flex font-sans overflow-hidden selection:bg-primary-soft selection:text-navy print:h-auto print:overflow-visible print:bg-white print:block">
         {/* Responsive Admin Sidebar (Permanent on desktop >= lg, slide-out drawer on mobile < lg) */}
         <AdminSidebar />
