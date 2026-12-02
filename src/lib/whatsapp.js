@@ -404,8 +404,9 @@ export async function sendWhatsAppReportMessage({
   const photoEvidence = auditData?.photoEvidence || [];
 
   const fullReportLines = [
-    `🏭 *BAJAJ AUTO CANTEEN DAILY AUDIT REPORT*`,
-    `📅 *Date:* ${date} | *Facility:* Bajaj Auto Plant II`,
+    `🏭 *SAVORA CANTEEN — BAJAJ AUTO PLANT II*`,
+    `📋 *${auditData?.periodType === "MONTHLY" ? "Monthly Consolidated" : "Daily"} Audit Report*`,
+    `📅 *Period:* ${date}`,
     ``,
     `Hello *${recipientName}*, here is today's verified operational ledger:`,
     ``,
@@ -464,15 +465,15 @@ export async function sendWhatsAppReportMessage({
 
   fullReportLines.push(
     `📥 *OFFICIAL REPORT ATTACHMENTS & DOWNLOADS:*`,
-    `• 📄 Audit PDF: ${hostUrl}/api/reports/export?date=${date}&format=pdf`,
-    `• 📊 Excel Workbook (.xlsx): ${hostUrl}/api/reports/export?date=${date}&format=excel`,
+    `• 📄 Audit PDF: ${hostUrl}/api/reports/export?${auditData?.periodType === "MONTHLY" ? `type=monthly&month=${date}` : `date=${date}`}&format=pdf`,
+    `• 📊 Excel Workbook (.xlsx): ${hostUrl}/api/reports/export?${auditData?.periodType === "MONTHLY" ? `type=monthly&month=${date}` : `date=${date}`}&format=excel`,
     ``,
     `🔒 *3-TIER GOVERNANCE SIGN-OFF:*`,
-    `• Prepared By: Suresh Gaikwad (Operator 2)`,
-    `• Verified By: Kavita Joshi (HACCP Lead)`,
-    `• Dispatched By: Super Administrator`,
+    `• Prepared By: Floor Operations In-charge`,
+    `• Verified By: HACCP Quality Officer`,
+    `• Authorized By: Bajaj Auto Plant II Admin`,
     ``,
-    `_Generated automatically via Bajaj Canteen Operations OS 2.0_`
+    `_Generated automatically via Savora Canteen Operations OS 2.0_`
   );
 
   const fullReportText = fullReportLines.join("\n");
@@ -480,46 +481,70 @@ export async function sendWhatsAppReportMessage({
   if (token && phoneId) {
     try {
       const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/messages`;
+      let primaryResult = { success: false, messageId: null };
 
-      // 1. Dispatch Template Message (Meta WhatsApp Business Cloud API requires a template to initiate outbound messaging)
-      const templateResult = await sendWhatsAppTemplate({
-        to: formattedPhone,
-        templateName: "canteen_daily_report_v1",
-        languageCode: "en_US",
-        bodyParameters: [
-          recipientName,
-          date,
-          `${effectiveSummary.fillupPercentage || 0}%`,
-          effectiveSummary.totalDeliveredLiters || 0,
-          `${effectiveSummary.totalWasteLiters || 0} (${effectiveSummary.teaWastageRate || 0}%)`,
-          effectiveSummary.totalConsumedPlates || 0,
-          effectiveSummary.totalOvertimeCount || 0,
-        ],
-      });
+      // Dispatch a single rich operational dossier (no duplicate template summary alongside it).
+      // Falls back cleanly to 'daily_facility_report_v1' only when forced or if direct text API fails.
+      const forceTemplate = process.env.WHATSAPP_USE_TEMPLATE === "true";
 
-      // 2. Also attempt to dispatch the full rich text dossier
-      // (Delivers seamlessly if the recipient has an active 24-hour customer conversation window)
-      try {
-        await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            recipient_type: "individual",
-            to: formattedPhone,
-            type: "text",
-            text: { body: fullReportText },
-          }),
-        });
-      } catch (err) {
-        console.warn("Outbound rich text payload notice (24h window):", err?.message);
+      if (!forceTemplate) {
+        try {
+          const textRes = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              recipient_type: "individual",
+              to: formattedPhone,
+              type: "text",
+              text: { body: fullReportText },
+            }),
+          });
+          const textData = await textRes.json();
+          if (textRes.ok && textData.messages?.[0]?.id) {
+            primaryResult = {
+              success: true,
+              messageId: textData.messages[0].id,
+              recipientId: textData.contacts?.[0]?.wa_id || formattedPhone,
+              simulated: false,
+            };
+          } else if (textData.error?.code === 190) {
+            return {
+              success: false,
+              error:
+                "Meta WhatsApp Access Token has expired. Please refresh WHATSAPP_ACCESS_TOKEN in your environment settings.",
+              details: textData.error,
+              simulated: false,
+            };
+          }
+        } catch (err) {
+          console.warn("Outbound rich text dispatch fallback notice:", err?.message);
+        }
       }
 
-      // 3. Dispatch PDF & Excel Attachments if requested
+      if (!primaryResult.success) {
+        primaryResult = await sendWhatsAppTemplate({
+          to: formattedPhone,
+          templateName: "daily_facility_report_v1",
+          languageCode: "en_US",
+          bodyParameters: [
+            recipientName,
+            date,
+            `${effectiveSummary.fillupPercentage || 0}%`,
+            effectiveSummary.totalDeliveredLiters || 0,
+            `${effectiveSummary.totalWasteLiters || 0}L (${effectiveSummary.teaWastageRate || 0}%)`,
+            effectiveSummary.totalConsumedPlates || 0,
+            effectiveSummary.totalOvertimeCount || 0,
+          ],
+        });
+      }
+
+      // Dispatch PDF & Excel Attachments if requested
       const attachments = [];
+      const periodTag = auditData?.periodType === "MONTHLY" ? "Monthly" : "Daily";
 
       // Send PDF Document
       if (includePdf && auditData) {
@@ -528,15 +553,15 @@ export async function sendWhatsAppReportMessage({
           const pdfUpload = await uploadWhatsAppMedia({
             fileBuffer: pdfBuffer,
             mimeType: "application/pdf",
-            filename: `Bajaj_Canteen_Audit_${date}.pdf`,
+            filename: `Savora_Plant_II_${periodTag}_Audit_${date}.pdf`,
           });
 
           if (pdfUpload.success && pdfUpload.mediaId) {
             const pdfDocResult = await sendWhatsAppDocument({
               to: formattedPhone,
               mediaId: pdfUpload.mediaId,
-              filename: `Bajaj_Canteen_Audit_${date}.pdf`,
-              caption: `📊 Official Bajaj Auto Canteen Daily Audit Dossier (PDF) - ${date}`,
+              filename: `Savora_Plant_II_${periodTag}_Audit_${date}.pdf`,
+              caption: `📊 Savora Canteen (Bajaj Auto Plant II) ${periodTag} Audit PDF - ${date}`,
             });
             attachments.push({ type: "PDF", ...pdfDocResult });
           }
@@ -552,15 +577,15 @@ export async function sendWhatsAppReportMessage({
           const excelUpload = await uploadWhatsAppMedia({
             fileBuffer: excelBuffer,
             mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            filename: `Bajaj_Canteen_Ledger_${date}.xlsx`,
+            filename: `Savora_Plant_II_${periodTag}_Ledger_${date}.xlsx`,
           });
 
           if (excelUpload.success && excelUpload.mediaId) {
             const excelDocResult = await sendWhatsAppDocument({
               to: formattedPhone,
               mediaId: excelUpload.mediaId,
-              filename: `Bajaj_Canteen_Ledger_${date}.xlsx`,
-              caption: `📊 Official Bajaj Auto Canteen Operations Ledger (.xlsx) - ${date}`,
+              filename: `Savora_Plant_II_${periodTag}_Ledger_${date}.xlsx`,
+              caption: `📊 Savora Canteen (Bajaj Auto Plant II) ${periodTag} Excel Ledger (.xlsx) - ${date}`,
             });
             attachments.push({ type: "EXCEL", ...excelDocResult });
           }
@@ -570,7 +595,7 @@ export async function sendWhatsAppReportMessage({
       }
 
       return {
-        ...templateResult,
+        ...primaryResult,
         reportText: fullReportText,
         attachments,
       };
