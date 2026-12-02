@@ -13,6 +13,7 @@ import {
 import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
+import { logoutSession } from "@/lib/client-session";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -36,13 +37,7 @@ export default function AdminHeader() {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      window.location.href = "/login";
-    }
+    await logoutSession();
   };
 
   const handleHeaderSearch = (e) => {

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
+import { logoutSession } from "@/lib/client-session";
 
 export default function OperatorHeader() {
   const router = useRouter();
@@ -41,13 +42,7 @@ export default function OperatorHeader() {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      window.location.href = "/login";
-    }
+    await logoutSession();
   };
 
   return (

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useSidebar } from "@/components/SidebarContext";
+import { logoutSession } from "@/lib/client-session";
 
 export default function AdminSidebar() {
   const pathname = usePathname();
@@ -65,13 +66,7 @@ export default function AdminSidebar() {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      window.location.href = "/login";
-    }
+    await logoutSession();
   };
 
   const navItems = [

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/loader";
+import { getCachedUser, fetchCurrentUser } from "@/lib/client-session";
 import {
   Clock,
   Users,
@@ -161,24 +162,33 @@ export default function OvertimeOperatorPage() {
 
   useEffect(() => {
     setDate(new Date().toISOString().split("T")[0]);
+    const cached = getCachedUser();
+    if (cached) {
+      setCurrentUser(cached);
+      const isSupervisor = cached.role?.code === "OT_SUPERVISOR";
+      setIsSupervisorLocked(isSupervisor);
+      if (isSupervisor && cached.department?._id) {
+        setSelectedDeptId(cached.department._id);
+      }
+    }
   }, []);
 
   const fetchData = useCallback(async () => {
     if (!date) return;
     setLoading(true);
     try {
-      const [meRes, otRes] = await Promise.all([
-        fetch("/api/auth/me").then((r) => r.json()).catch(() => ({})),
+      const [resolvedUser, otRes] = await Promise.all([
+        fetchCurrentUser(),
         fetch(`/api/overtime?date=${date}`).then((r) => r.json()).catch(() => ({})),
       ]);
 
       let lockedDeptId = "";
-      if (meRes?.user) {
-        setCurrentUser(meRes.user);
-        const isSupervisor = meRes.user.role?.code === "OT_SUPERVISOR";
+      if (resolvedUser) {
+        setCurrentUser(resolvedUser);
+        const isSupervisor = resolvedUser.role?.code === "OT_SUPERVISOR";
         setIsSupervisorLocked(isSupervisor);
-        if (isSupervisor && meRes.user.department?._id) {
-          lockedDeptId = meRes.user.department._id;
+        if (isSupervisor && resolvedUser.department?._id) {
+          lockedDeptId = resolvedUser.department._id;
           setSelectedDeptId(lockedDeptId);
         }
       }
@@ -337,12 +347,16 @@ export default function OvertimeOperatorPage() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/80 inline-flex items-center gap-1">
-                {isSupervisorLocked ? <Lock className="w-2.5 h-2.5" /> : <Building2 className="w-2.5 h-2.5" />}
-                <span className="truncate max-w-[180px] sm:max-w-none">
-                  {activeDepartment?.name || "Plant Overtime Roster"}
+              {!currentUser ? (
+                <span className="h-5 w-32 rounded-full bg-slate-100 animate-pulse inline-block" />
+              ) : (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/80 inline-flex items-center gap-1">
+                  {isSupervisorLocked ? <Lock className="w-2.5 h-2.5" /> : <Building2 className="w-2.5 h-2.5" />}
+                  <span className="truncate max-w-[180px] sm:max-w-none">
+                    {activeDepartment?.name || "Plant Overtime Roster"}
+                  </span>
                 </span>
-              </span>
+              )}
               {currentUser?.name && (
                 <span className="hidden sm:inline-flex text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                   {currentUser.name}
@@ -463,22 +477,32 @@ export default function OvertimeOperatorPage() {
         </Card>
 
         <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-              {isSupervisorLocked ? "Shifts Done" : "Bays Logged"}
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-              <Building2 className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
-            {isSupervisorLocked
-              ? `${loggedShiftCount} / 4`
-              : `${summary?.departmentsLogged || 0} / ${summary?.totalDepartments || 6}`}
-          </div>
-          <p className="text-[10px] text-slate-500 truncate">
-            {isSupervisorLocked ? "Shifts submitted today" : "Departments today"}
-          </p>
+          {!currentUser ? (
+            <div className="space-y-2 animate-pulse">
+              <div className="h-3 bg-slate-100 rounded w-20" />
+              <div className="h-7 bg-slate-100 rounded w-16" />
+              <div className="h-2.5 bg-slate-100 rounded w-24" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                  {isSupervisorLocked ? "Shifts Done" : "Bays Logged"}
+                </span>
+                <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5" />
+                </span>
+              </div>
+              <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+                {isSupervisorLocked
+                  ? `${loggedShiftCount} / 4`
+                  : `${summary?.departmentsLogged || 0} / ${summary?.totalDepartments || 6}`}
+              </div>
+              <p className="text-[10px] text-slate-500 truncate">
+                {isSupervisorLocked ? "Shifts submitted today" : "Departments today"}
+              </p>
+            </>
+          )}
         </Card>
       </div>
 
@@ -552,7 +576,9 @@ export default function OvertimeOperatorPage() {
               </h2>
             </div>
 
-            {isSupervisorLocked ? (
+            {!currentUser ? (
+              <div className="h-8 w-36 rounded-xl bg-slate-100 animate-pulse self-start sm:self-auto" />
+            ) : isSupervisorLocked ? (
               <div className="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-800 self-start sm:self-auto">
                 <Building2 className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
                 <span className="truncate max-w-[200px]">

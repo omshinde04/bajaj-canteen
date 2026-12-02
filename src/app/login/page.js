@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/loader";
+import { clearCachedUser, setCachedUser } from "@/lib/client-session";
 import {
   Lock,
   Mail,
@@ -162,6 +163,7 @@ function LoginForm() {
   const [activePresetTab, setActivePresetTab] = useState("OPERATIONS"); // "OPERATIONS" or "OT"
 
   useEffect(() => {
+    clearCachedUser();
     const emailParam = searchParams.get("email");
     if (emailParam) {
       setEmail(emailParam);
@@ -177,6 +179,7 @@ function LoginForm() {
   const performLogin = async (targetEmail, targetPassword) => {
     setError("");
     setLoading(true);
+    clearCachedUser();
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -189,6 +192,10 @@ function LoginForm() {
 
       if (!res.ok) {
         throw new Error(data.error || "Invalid credentials. Please verify your email and password.");
+      }
+
+      if (data.user) {
+        setCachedUser(data.user);
       }
 
       setSuccess(true);

@@ -22,41 +22,30 @@ import {
   X,
 } from "lucide-react";
 import { useSidebar } from "@/components/SidebarContext";
+import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 
 export default function OperatorSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { isOpen, close } = useSidebar();
 
-  const [user, setUser] = useState({
-    name: "Ramesh Pawar",
-    employeeId: "BAJAJ-OP-01",
-    role: { name: "Operator", code: "OPERATOR" },
-    department: { name: "Canteen Main Kitchen" },
-  });
-
+  const [user, setUser] = useState(null);
   const [shiftProgress, setShiftProgress] = useState(65);
   const [currentTime, setCurrentTime] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const [metrics, setMetrics] = useState({
-    readyCounters: 0,
-    totalCounters: 6,
-    teaDeliveredLiters: 0,
-    completedSheets: 1,
-    totalSheets: 54,
-  });
-
   useEffect(() => {
-    // 1. Fetch current user
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.user) setUser(data.user);
-      })
-      .catch(() => {});
+    let active = true;
+    const cached = getCachedUser();
+    if (cached) {
+      setUser(cached);
+    }
 
-    // 2. Calculate live shift progress & time
+    fetchCurrentUser().then((resolvedUser) => {
+      if (active) setUser(resolvedUser);
+    });
+
+    // Calculate live shift progress & time
     const updateShiftTime = () => {
       const now = new Date();
       setCurrentTime(
@@ -78,51 +67,26 @@ export default function OperatorSidebar() {
     updateShiftTime();
     const interval = setInterval(updateShiftTime, 30000);
 
-    // 3. Fetch live quick glance metrics
-    const today = new Date().toISOString().split("T")[0];
-    Promise.all([
-      fetch(`/api/counter-logs?date=${today}&shift=SHIFT_1_GEN`).then((r) => r.json()).catch(() => ({})),
-      fetch(`/api/tea-delivery?date=${today}`).then((r) => r.json()).catch(() => ({})),
-      fetch("/api/checksheets").then((r) => r.json()).catch(() => ({})),
-      fetch("/api/submissions").then((r) => r.json()).catch(() => ({})),
-    ]).then(([counterRes, teaRes, csRes, subRes]) => {
-      const readyC = counterRes?.summary?.readyCounters || 0;
-      const totalC = counterRes?.summary?.totalCounters || 6;
-      const teaL = teaRes?.summary?.totalDeliveredLiters || 0;
-      const totalS = csRes?.checkSheets?.length || 54;
-      const doneS =
-        subRes?.submissions?.filter((s) => s.status === "APPROVED" || s.status === "SUBMITTED")?.length || 1;
-
-      setMetrics({
-        readyCounters: readyC,
-        totalCounters: totalC,
-        teaDeliveredLiters: teaL,
-        completedSheets: doneS,
-        totalSheets: totalS,
-      });
-    });
-
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [pathname]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      window.location.href = "/login";
-    }
+    await logoutSession();
   };
 
-  const roleCode = user?.role?.code || "OPERATOR";
+  const roleCode = user?.role?.code || null;
   const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
 
-  // Navigation Items customized per Role
+  // Navigation Items customized strictly per authenticated Role
   let navigationItems = [];
 
-  if (roleCode === "OPERATOR_1") {
+  if (!roleCode) {
+    navigationItems = [];
+  } else if (roleCode === "OPERATOR_1") {
     navigationItems = [
       {
         label: "Overview",
@@ -285,47 +249,54 @@ export default function OperatorSidebar() {
           <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Operations Menu
           </div>
-          <nav className="space-y-1">
-            {navigationItems.map((item, idx) => {
-              const Icon = item.icon;
-              const isActive =
-                item.href === "/operator"
-                  ? pathname === "/operator"
-                  : pathname === item.href || pathname?.startsWith(item.href + "/");
+          {!user ? (
+            <div className="space-y-2 px-1 py-1" aria-label="Loading assigned workspace menu">
+              <div className="h-9 rounded-xl bg-slate-100 animate-pulse" />
+              <div className="h-9 rounded-xl bg-slate-100/70 animate-pulse w-4/5" />
+            </div>
+          ) : (
+            <nav className="space-y-1">
+              {navigationItems.map((item, idx) => {
+                const Icon = item.icon;
+                const isActive =
+                  item.href === "/operator"
+                    ? pathname === "/operator"
+                    : pathname === item.href || pathname?.startsWith(item.href + "/");
 
-              return (
-                <Link
-                  key={idx}
-                  href={item.href}
-                  onClick={() => {
-                    if (isMobile) close();
-                  }}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                    isActive
-                      ? "bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-r-2 border-indigo-600"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? "text-indigo-600" : "text-slate-400"}`} />
-                    <span>{item.label}</span>
-                  </div>
+                return (
+                  <Link
+                    key={idx}
+                    href={item.href}
+                    onClick={() => {
+                      if (isMobile) close();
+                    }}
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                      isActive
+                        ? "bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-r-2 border-indigo-600"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${isActive ? "text-indigo-600" : "text-slate-400"}`} />
+                      <span>{item.label}</span>
+                    </div>
 
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        isActive
-                          ? "bg-indigo-600 text-white border-indigo-600"
-                          : `${item.badgeColor}`
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          isActive
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : `${item.badgeColor}`
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         </div>
 
         {/* LIVE SHIFT TELEMETRY CARD */}
@@ -360,8 +331,8 @@ export default function OperatorSidebar() {
             <Building2 className="w-3 h-3 text-indigo-600" />
             <span>Bajaj Auto Plant II</span>
           </div>
-          <p className="text-[11px] text-indigo-950 font-semibold leading-tight">
-            Canteen Main Kitchen • Bay 04
+          <p className="text-[11px] text-indigo-950 font-semibold leading-tight truncate">
+            {user?.department?.name ? `${user.department.name} • Terminal` : "Plant Operations • Bay 04"}
           </p>
           <p className="text-[10px] text-indigo-600 pt-0.5">
             Supervisor Hotline: Ext. 4402
@@ -392,21 +363,31 @@ export default function OperatorSidebar() {
       <div className="p-3 border-t border-slate-200 bg-slate-50/90 space-y-2">
         <div className="flex items-center justify-between gap-2">
           {/* User Avatar & Info */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-700 flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
-              {user.name ? user.name[0] : "O"}
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 truncate leading-tight">
-                {user.name}
-              </div>
-              <div className="text-[10px] text-slate-500 font-mono truncate flex items-center gap-1">
-                <span>{user.employeeId}</span>
-                <span>•</span>
-                <span className="text-emerald-700 font-semibold">{user?.role?.name || "Operator"}</span>
+          {!user ? (
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 animate-pulse">
+              <div className="w-9 h-9 rounded-xl bg-slate-200 shrink-0" />
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="h-3 bg-slate-200 rounded w-24" />
+                <div className="h-2.5 bg-slate-200/80 rounded w-32" />
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-700 flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
+                {user.name ? user.name[0] : "S"}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900 truncate leading-tight">
+                  {user.name}
+                </div>
+                <div className="text-[10px] text-slate-500 font-mono truncate flex items-center gap-1">
+                  <span>{user.employeeId || "SAVORA"}</span>
+                  <span>•</span>
+                  <span className="text-emerald-700 font-semibold">{user?.role?.name || "Operator"}</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Quick Sign Out Action Button */}
           <button

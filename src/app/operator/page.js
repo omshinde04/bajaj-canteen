@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Pagination from "@/components/Pagination";
 import { Card } from "@/components/ui/card";
+import { getCachedUser, fetchCurrentUser } from "@/lib/client-session";
 import {
   ClipboardCheck,
   Clock,
@@ -71,13 +72,14 @@ export default function OperatorTaskboard() {
 
   useEffect(() => {
     setActiveDate(new Date().toISOString().split("T")[0]);
+    const cached = getCachedUser();
+    if (cached) {
+      setCurrentUser(cached);
+    }
 
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.user) setCurrentUser(data.user);
-      })
-      .catch((err) => console.error("Failed to load user profile:", err));
+    fetchCurrentUser().then((resolvedUser) => {
+      if (resolvedUser) setCurrentUser(resolvedUser);
+    });
   }, []);
 
   const fetchData = async () => {

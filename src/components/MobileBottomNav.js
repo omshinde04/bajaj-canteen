@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
+import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 
 export default function MobileBottomNav({ mode = "operator" }) {
   const pathname = usePathname();
@@ -37,23 +38,30 @@ export default function MobileBottomNav({ mode = "operator" }) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.user) setUser(data.user);
-      })
-      .catch(() => {});
+    let active = true;
+    const cached = getCachedUser();
+    if (cached) {
+      setUser(cached);
+    }
+
+    fetchCurrentUser().then((resolvedUser) => {
+      if (active) setUser(resolvedUser);
+    });
 
     if (mode === "admin") {
       fetch("/api/notifications")
         .then((r) => r.json())
         .then((data) => {
-          if (data?.success && data.unreadCount !== undefined) {
+          if (active && data?.success && data.unreadCount !== undefined) {
             setUnreadCount(data.unreadCount);
           }
         })
         .catch(() => {});
     }
+
+    return () => {
+      active = false;
+    };
   }, [pathname, mode]);
 
   useEffect(() => {
@@ -62,18 +70,13 @@ export default function MobileBottomNav({ mode = "operator" }) {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      window.location.href = "/login";
-    }
+    await logoutSession();
   };
 
   const roleCode = user?.role?.code || "";
   const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
   const themeClass = platform === "ios" ? "k-ios" : "k-material";
+  const isAuthPending = mode !== "admin" && !user;
 
   // Build bottom tab bar items
   let tabs = [];
@@ -116,6 +119,9 @@ export default function MobileBottomNav({ mode = "operator" }) {
       { label: "Tea Kettles", href: "/operator/tea-delivery", icon: Coffee },
       { label: "Overview", href: "/operator", icon: LayoutDashboard },
     ];
+  } else if (isAuthPending) {
+    tabs = [];
+    moreLinks = [];
   } else if (roleCode === "OT_SUPERVISOR") {
     tabs = [
       { label: "OT Roster", href: "/operator/overtime", icon: Clock },
@@ -148,7 +154,13 @@ export default function MobileBottomNav({ mode = "operator" }) {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 backdrop-blur-xl border-t border-slate-200/80 px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] print:hidden select-none"
       >
-        {tabs.map((tab) => {
+        {isAuthPending ? (
+          <div className="flex items-center justify-center gap-3 py-1.5 px-4 animate-pulse">
+            <div className="w-16 h-8 rounded-xl bg-slate-100" />
+            <div className="w-14 h-8 rounded-xl bg-slate-100" />
+          </div>
+        ) : (
+          tabs.map((tab) => {
           const IconComp = tab.icon;
           const isActive =
             pathname === tab.href ||
@@ -182,7 +194,8 @@ export default function MobileBottomNav({ mode = "operator" }) {
               </span>
             </Link>
           );
-        })}
+        })
+        )}
 
         {/* More / Terminal Menu Button */}
         <button
@@ -218,14 +231,14 @@ export default function MobileBottomNav({ mode = "operator" }) {
             <div className="px-4 pb-2 flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full bg-[#0A2540] text-white text-sm font-bold flex items-center justify-center shrink-0">
-                  {user?.name?.[0] || "B"}
+                  {user?.name?.[0] || "S"}
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-slate-900 truncate">
                     {user?.name || "Savora Operations"}
                   </div>
                   <div className="text-xs text-slate-500 truncate">
-                    {user?.role?.name || (mode === "admin" ? "Administrator" : "Operator")}
+                    {user?.role?.name || (mode === "admin" ? "Administrator" : "Loading role...")}
                     {user?.department?.name ? ` • ${user.department.name}` : ""}
                   </div>
                 </div>
