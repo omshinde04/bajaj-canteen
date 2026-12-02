@@ -252,17 +252,19 @@ export default function OperatorSidebar() {
         {/* Brand Header */}
         <div className="flex items-center justify-between px-2 pt-1 pb-1">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center font-bold text-white text-base shadow-sm">
-              B
-            </div>
+            <img
+              src="/logos/savora-logo.svg"
+              alt="Savora Canteen"
+              className="w-9 h-9 rounded-xl shadow-xs shrink-0"
+            />
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm tracking-tight text-slate-900">BAJAJ FLOOR</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <span className="font-extrabold text-sm tracking-tight text-[#0A2540]">SAVORA FLOOR</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-[#0052CC] border border-blue-100">
                   TERMINAL
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">Operations &amp; Canteen Hub</p>
+              <p className="text-[11px] text-slate-500 font-medium">Bajaj Auto Plant II</p>
             </div>
           </div>
 

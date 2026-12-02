@@ -1,20 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { LoaderBlock, Spinner } from "@/components/ui/loader";
+import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/loader";
 import {
   Clock,
   Users,
   CheckCircle2,
   Calendar,
-  Layers,
   Building2,
-  Sparkles,
   Save,
   RotateCcw,
   ShieldCheck,
@@ -22,14 +19,127 @@ import {
   TrendingUp,
   FileText,
   Lock,
+  Utensils,
+  Minus,
+  Plus,
+  ChevronRight,
 } from "lucide-react";
 
 const SHIFTS = [
-  { id: "GENERAL", name: "General Shift", hours: "08:30 - 17:00", description: "General factory timing" },
-  { id: "SHIFT_1", name: "Shift 1", hours: "06:00 - 14:00", description: "Morning production shift" },
-  { id: "SHIFT_2", name: "Shift 2", hours: "14:00 - 22:00", description: "Afternoon production shift" },
-  { id: "SHIFT_3", name: "Shift 3", hours: "22:00 - 06:00", description: "Night production shift" },
+  { id: "GENERAL", short: "General", name: "General Shift", hours: "08:30 – 17:00" },
+  { id: "SHIFT_1", short: "Shift 1", name: "Shift 1", hours: "06:00 – 14:00" },
+  { id: "SHIFT_2", short: "Shift 2", name: "Shift 2", hours: "14:00 – 22:00" },
+  { id: "SHIFT_3", short: "Shift 3", name: "Shift 3", hours: "22:00 – 06:00" },
 ];
+
+const QUICK_ADD_STEPS = [5, 10, 25];
+
+function HeadcountStepperCard({
+  label,
+  badgeText,
+  description,
+  value,
+  onChange,
+  accentTone = "blue",
+}) {
+  const isBlue = accentTone === "blue";
+  const ringBorder = isBlue
+    ? "border-blue-200/80 focus-within:border-[#0052CC]"
+    : "border-indigo-200/80 focus-within:border-indigo-600";
+  const badgeStyle = isBlue
+    ? "bg-blue-50 text-[#0052CC] border-blue-200/80"
+    : "bg-indigo-50 text-indigo-700 border-indigo-200/80";
+  const plusBtn = isBlue
+    ? "bg-blue-50 hover:bg-blue-100 text-[#0052CC] border-blue-200/70"
+    : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200/70";
+  const num = Math.max(0, Number(value) || 0);
+
+  return (
+    <div
+      className={`p-4 sm:p-5 rounded-2xl bg-white border ${ringBorder} shadow-2xs transition-colors space-y-3`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isBlue ? "bg-[#0052CC]" : "bg-indigo-600"
+              }`}
+            />
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+              {label}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{description}</p>
+        </div>
+        <span
+          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0 ${badgeStyle}`}
+        >
+          {badgeText}
+        </span>
+      </div>
+
+      {/* Tactile Mobile/Desktop Stepper */}
+      <div className="flex items-center gap-2 pt-0.5">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(0, num - 1))}
+          aria-label={`Decrease ${label}`}
+          className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center border border-slate-200/80 transition cursor-pointer shrink-0"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+
+        <Input
+          type="number"
+          inputMode="numeric"
+          min="0"
+          value={value}
+          onChange={(e) => {
+            const raw = e.target.value;
+            onChange(raw === "" ? "" : Math.max(0, Number(raw) || 0));
+          }}
+          className="font-mono text-2xl sm:text-3xl font-extrabold text-center text-[#0A2540] h-11 sm:h-12 tabular-nums bg-slate-50/70 border-slate-200 rounded-xl"
+          placeholder="0"
+        />
+
+        <button
+          type="button"
+          onClick={() => onChange(num + 1)}
+          aria-label={`Increase ${label}`}
+          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl border active:scale-95 flex items-center justify-center transition cursor-pointer shrink-0 ${plusBtn}`}
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Quick-Add Presets */}
+      <div className="flex items-center justify-between gap-1.5 pt-0.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {QUICK_ADD_STEPS.map((step) => (
+            <button
+              key={step}
+              type="button"
+              onClick={() => onChange(num + step)}
+              className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/90 text-[11px] font-mono font-bold text-slate-700 transition cursor-pointer"
+            >
+              +{step}
+            </button>
+          ))}
+        </div>
+        {num > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange(0)}
+            className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 px-1.5 py-1 transition cursor-pointer"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function OvertimeOperatorPage() {
   const [date, setDate] = useState("");
@@ -53,41 +163,47 @@ export default function OvertimeOperatorPage() {
     setDate(new Date().toISOString().split("T")[0]);
   }, []);
 
-  // Fetch current user and overtime data
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!date) return;
     setLoading(true);
-    setFeedback(null);
     try {
-      // 1. Fetch user profile
-      const meRes = await fetch("/api/auth/me").then((r) => r.json()).catch(() => ({}));
+      const [meRes, otRes] = await Promise.all([
+        fetch("/api/auth/me").then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/overtime?date=${date}`).then((r) => r.json()).catch(() => ({})),
+      ]);
+
+      let lockedDeptId = "";
       if (meRes?.user) {
         setCurrentUser(meRes.user);
         const isSupervisor = meRes.user.role?.code === "OT_SUPERVISOR";
         setIsSupervisorLocked(isSupervisor);
         if (isSupervisor && meRes.user.department?._id) {
-          setSelectedDeptId(meRes.user.department._id);
+          lockedDeptId = meRes.user.department._id;
+          setSelectedDeptId(lockedDeptId);
         }
       }
 
-      // 2. Fetch overtime logs for date
-      const otRes = await fetch(`/api/overtime?date=${date}`).then((r) => r.json()).catch(() => ({}));
       if (otRes?.success) {
-        setLogs(otRes.logs || []);
+        const fetchedLogs = otRes.logs || [];
+        const fetchedDepts = otRes.departments || [];
+        setLogs(fetchedLogs);
         setSummary(otRes.summary || null);
-        setDepartments(otRes.departments || []);
+        setDepartments(fetchedDepts);
 
-        // If not locked and no dept selected yet, select first dept
-        if (!selectedDeptId && otRes.departments?.length > 0) {
-          const defaultDept = otRes.currentUserDepartment?._id || otRes.departments[0]._id;
-          setSelectedDeptId(defaultDept);
+        const resolvedDeptId =
+          lockedDeptId ||
+          selectedDeptId ||
+          otRes.currentUserDepartment?._id ||
+          fetchedDepts[0]?._id ||
+          "";
+
+        if (!selectedDeptId && resolvedDeptId) {
+          setSelectedDeptId(resolvedDeptId);
         }
 
-        // Hydrate current form if log exists for active dept & shift
-        const activeDeptId = meRes?.user?.department?._id || selectedDeptId || otRes.departments?.[0]?._id;
-        const existingLog = (otRes.logs || []).find(
+        const existingLog = fetchedLogs.find(
           (l) =>
-            (l.department?._id === activeDeptId || l.department === activeDeptId) &&
+            (l.department?._id === resolvedDeptId || l.department === resolvedDeptId) &&
             l.shift === selectedShift
         );
 
@@ -106,15 +222,35 @@ export default function OvertimeOperatorPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [date, selectedShift, selectedDeptId]);
 
   useEffect(() => {
     fetchData();
-  }, [date, selectedShift, selectedDeptId]);
+  }, [fetchData]);
 
   const parsed2hr = Math.max(0, Number(twoHourCount) || 0);
   const parsed3hr = Math.max(0, Number(threeHourCount) || 0);
   const totalOvertime = parsed2hr + parsed3hr;
+
+  const activeDepartment = useMemo(
+    () =>
+      departments.find((d) => d._id === selectedDeptId) ||
+      currentUser?.department ||
+      null,
+    [departments, selectedDeptId, currentUser]
+  );
+
+  // Map logged overtime by shift for the currently active department
+  const shiftLogMap = useMemo(() => {
+    const map = {};
+    logs.forEach((l) => {
+      const deptId = l.department?._id || l.department;
+      if (!selectedDeptId || deptId === selectedDeptId) {
+        map[l.shift] = l;
+      }
+    });
+    return map;
+  }, [logs, selectedDeptId]);
 
   const handleSave = async (e) => {
     e?.preventDefault();
@@ -144,7 +280,9 @@ export default function OvertimeOperatorPage() {
       if (json.success) {
         setFeedback({
           type: "success",
-          text: `Overtime record committed! Total: ${totalOvertime} workers logged (${parsed2hr} for 2-Hr OT, ${parsed3hr} for 3-Hr OT).`,
+          text: `Saved ${totalOvertime} workers (${parsed2hr} × 2h, ${parsed3hr} × 3h) for ${
+            activeDepartment?.name || "Department"
+          } — ${SHIFTS.find((s) => s.id === selectedShift)?.short || selectedShift}.`,
         });
         fetchData();
       } else {
@@ -157,170 +295,238 @@ export default function OvertimeOperatorPage() {
     }
   };
 
-  const activeDepartment = departments.find((d) => d._id === selectedDeptId);
-
   if (currentUser && ["OPERATOR_1", "OPERATOR_2", "OPERATOR_3"].includes(currentUser.role?.code)) {
     return (
-      <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
-        <div className="w-12 h-12 bg-blue-50 text-blue-700 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="max-w-xl mx-auto my-12 p-6 sm:p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
+        <div className="w-12 h-12 bg-blue-50 text-[#0052CC] rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Overtime Register Restricted</h2>
-        <p className="text-xs text-slate-600">
+        <h2 className="text-lg font-extrabold text-[#0A2540]">Overtime Register Restricted</h2>
+        <p className="text-xs text-slate-600 leading-relaxed">
           Department Overtime (OT) registration is managed exclusively by designated <b>OT Supervisors</b>.
-          You are currently signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
+          You are signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
         </p>
-        <Link href={currentUser.role?.code === "OPERATOR_1" ? "/operator/counters" : currentUser.role?.code === "OPERATOR_2" ? "/operator/checksheets" : "/operator/tea-delivery"}>
-          <Button className="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
-            Go to Your Assigned Workspace →
+        <Link
+          href={
+            currentUser.role?.code === "OPERATOR_1"
+              ? "/operator/counters"
+              : currentUser.role?.code === "OPERATOR_2"
+              ? "/operator/checksheets"
+              : "/operator/tea-delivery"
+          }
+        >
+          <Button className="mt-2 bg-[#0052CC] hover:bg-[#0041A3] text-white text-xs rounded-xl">
+            Go to Your Assigned Workspace &rarr;
           </Button>
         </Link>
       </div>
     );
   }
 
+  const todayMax = new Date().toISOString().split("T")[0];
+  const loggedShiftCount = Object.keys(shiftLogMap).length;
+  const currentShiftObj = SHIFTS.find((s) => s.id === selectedShift) || SHIFTS[0];
+
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
-      {/* HEADER BANNER */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            {isSupervisorLocked && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1">
-                <Lock className="w-3 h-3" />
-                Department Locked
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-4 font-sans">
+      {/* TOP HEADER BAR (NATIVE COMPACT MOBILE + EXECUTIVE DESKTOP) */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Clock className="w-5 h-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/80 inline-flex items-center gap-1">
+                {isSupervisorLocked ? <Lock className="w-2.5 h-2.5" /> : <Building2 className="w-2.5 h-2.5" />}
+                <span className="truncate max-w-[180px] sm:max-w-none">
+                  {activeDepartment?.name || "Plant Overtime Roster"}
+                </span>
               </span>
-            )}
+              {currentUser?.name && (
+                <span className="hidden sm:inline-flex text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                  {currentUser.name}
+                </span>
+              )}
+            </div>
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] mt-1 truncate">
+              Overtime (OT) Roster
+            </h1>
+            <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+              Log 2h &amp; 3h overtime headcount for canteen refreshment allocation
+            </p>
           </div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0052CC] text-white flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </span>
-            <span className="truncate">Overtime (OT) Entry</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Log 2-Hour and 3-Hour overtime headcount for canteen meal allocation.
-          </p>
         </div>
 
-        {/* DATE & REFRESH */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs flex-1 sm:flex-none">
-            <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
+        {/* DATE PICKER & REFRESH */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 h-10 text-xs flex-1 sm:flex-none">
+            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <input
               type="date"
               value={date}
-              max={new Date().toISOString().split("T")[0]}
-              onChange={(e) => setDate(e.target.value)}
+              max={todayMax}
+              onChange={(e) => {
+                if (e.target.value <= todayMax) setDate(e.target.value);
+              }}
+              aria-label="Select Overtime Date"
               className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer w-full"
             />
           </div>
 
-          <Button variant="outline" size="icon" onClick={fetchData} disabled={loading} title="Refresh">
-            <RotateCcw className={`w-4 h-4 ${loading ? "animate-spin text-blue-600" : ""}`} />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={fetchData}
+            disabled={loading}
+            title="Refresh"
+            className="h-10 w-10 rounded-xl shrink-0"
+          >
+            <RotateCcw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
           </Button>
         </div>
       </div>
 
-      {/* FEEDBACK BANNER */}
+      {/* FEEDBACK TOAST BANNER */}
       {feedback && (
         <div
-          className={`p-4 rounded-xl border text-xs flex items-center justify-between shadow-xs ${
+          className={`px-4 py-3 rounded-2xl border text-xs flex items-center justify-between gap-3 shadow-2xs ${
             feedback.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
           }`}
         >
-          <div className="flex items-center gap-2 font-medium">
+          <div className="flex items-center gap-2 font-semibold min-w-0">
             {feedback.type === "success" ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             ) : (
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             )}
-            <span>{feedback.text}</span>
+            <span className="leading-snug">{feedback.text}</span>
           </div>
-          <button onClick={() => setFeedback(null)} className="font-bold hover:underline ml-4">
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-black/5 shrink-0 cursor-pointer"
+          >
             ✕
           </button>
         </div>
       )}
 
-      {/* OVERVIEW METRICS CARDS (2-GRID ON MOBILE) */}
+      {/* 4 COMPACT KPI CARDS (2x2 MOBILE / 4-COL DESKTOP) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <div className="bg-white border border-blue-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 truncate">2-Hour OT</span>
-            <span className="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
+        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              2-Hour OT
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
+          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
             {summary?.totalTwoHour || 0}
           </div>
-          <p className="text-[10px] text-slate-500 truncate">2h shift workers</p>
-        </div>
+          <p className="text-[10px] text-slate-500 truncate">+2h shift headcount</p>
+        </Card>
 
-        <div className="bg-white border border-indigo-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0052CC] truncate">3-Hour OT</span>
-            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
+        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              3-Hour OT
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
+          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
             {summary?.totalThreeHour || 0}
           </div>
-          <p className="text-[10px] text-slate-500 truncate">3h shift workers</p>
-        </div>
+          <p className="text-[10px] text-slate-500 truncate">+3h shift headcount</p>
+        </Card>
 
-        <div className="bg-white border border-emerald-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 truncate">Total Pool</span>
-            <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
+        <Card className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/40 border-emerald-200/80 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-800 truncate">
+              Total Pool
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <Users className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 font-mono tabular-nums">
+          <div className="text-2xl font-extrabold text-emerald-700 font-mono tabular-nums">
             {summary?.grandTotal || 0}
           </div>
-          <p className="text-[10px] text-slate-500 truncate">Meal headcount</p>
-        </div>
+          <p className="text-[10px] text-emerald-700/80 truncate">Canteen packs needed</p>
+        </Card>
 
-        <div className="bg-white border border-violet-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700 truncate">Bays Logged</span>
-            <span className="w-7 h-7 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
-              <Building2 className="w-4 h-4" />
+        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              {isSupervisorLocked ? "Shifts Done" : "Bays Logged"}
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <Building2 className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
-            {summary?.departmentsLogged || 0} / {summary?.totalDepartments || 6}
+          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            {isSupervisorLocked
+              ? `${loggedShiftCount} / 4`
+              : `${summary?.departmentsLogged || 0} / ${summary?.totalDepartments || 6}`}
           </div>
-          <p className="text-[10px] text-slate-500 truncate">Submitted today</p>
-        </div>
+          <p className="text-[10px] text-slate-500 truncate">
+            {isSupervisorLocked ? "Shifts submitted today" : "Departments today"}
+          </p>
+        </Card>
       </div>
 
-      {/* SHIFT SELECTION TABS */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-          Select Applicable Factory Shift
-        </span>
-        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* COMPACT SEGMENTED SHIFT SWITCHER */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Select Factory Shift
+          </span>
+          <span className="text-[10px] font-mono text-slate-400">
+            {currentShiftObj.hours} IST
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {SHIFTS.map((s) => {
             const isSelected = selectedShift === s.id;
+            const shiftEntry = shiftLogMap[s.id];
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => setSelectedShift(s.id)}
-                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                className={`p-2.5 sm:p-3 rounded-xl border text-left transition active:scale-[0.98] cursor-pointer relative ${
                   isSelected
-                    ? "bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-blue-200"
-                    : "bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200"
+                    ? "bg-[#0A2540] text-white border-[#0A2540] shadow-xs"
+                    : "bg-slate-50/90 text-slate-800 hover:bg-slate-100 border-slate-200/90"
                 }`}
               >
-                <div className="font-bold text-xs">{s.name}</div>
-                <div className={`text-[10px] font-mono mt-0.5 ${isSelected ? "text-blue-100" : "text-slate-500"}`}>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-extrabold text-xs truncate">{s.short}</span>
+                  {shiftEntry && (
+                    <span
+                      className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
+                        isSelected
+                          ? "bg-emerald-400/20 text-emerald-200 border border-emerald-400/30"
+                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      }`}
+                    >
+                      ✓ {shiftEntry.totalCount}
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={`text-[10px] font-mono mt-0.5 truncate ${
+                    isSelected ? "text-blue-200" : "text-slate-500"
+                  }`}
+                >
                   {s.hours}
                 </div>
               </button>
@@ -329,38 +535,38 @@ export default function OvertimeOperatorPage() {
         </div>
       </div>
 
-      {/* MAIN TWO-COLUMN FORM & TODAY'S LOGS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* FAST-FILL OT ENTRY FORM (COL-SPAN-2) */}
-        <Card className="lg:col-span-2 p-6 space-y-6 shadow-xs border-blue-100 bg-gradient-to-b from-blue-50/20 via-white to-white">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md">
-                Fast 30s Entry
-              </span>
-              <h2 className="text-xl font-bold text-slate-900 mt-1">
-                Log Overtime Headcount
+      {/* MAIN WORKSPACE GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
+        {/* OVERTIME HEADCOUNT ENTRY CARD (2 COLS DESKTOP) */}
+        <Card className="lg:col-span-2 p-4 sm:p-6 rounded-2xl border-slate-200/90 bg-white shadow-2xs space-y-4 sm:space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 pb-3.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                  {shiftLogMap[selectedShift] ? "Update Entry" : "New Entry"}
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">{date}</span>
+              </div>
+              <h2 className="text-base sm:text-xl font-extrabold text-[#0A2540] mt-1">
+                {currentShiftObj.name} Headcount
               </h2>
-              <p className="text-xs text-slate-500">
-                Department: <b className="text-slate-800">{activeDepartment?.name || "Select Department"}</b> | Shift:{" "}
-                <b className="text-slate-800">{selectedShift}</b>
-              </p>
             </div>
 
-            {/* Department selector (Dropdown if Admin, Locked badge if Supervisor) */}
             {isSupervisorLocked ? (
-              <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl text-xs font-bold text-slate-800">
-                <Building2 className="w-4 h-4 text-blue-600" />
-                <span>{currentUser?.department?.name || "Assigned Department"}</span>
-                <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <div className="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-800 self-start sm:self-auto">
+                <Building2 className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                <span className="truncate max-w-[200px]">
+                  {activeDepartment?.name || "Assigned Department"}
+                </span>
+                <Lock className="w-3 h-3 text-slate-400 shrink-0" />
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600">Department:</span>
                 <select
                   value={selectedDeptId}
                   onChange={(e) => setSelectedDeptId(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  aria-label="Select Department"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 h-9 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer w-full sm:w-auto"
                 >
                   {departments.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -372,202 +578,174 @@ export default function OvertimeOperatorPage() {
             )}
           </div>
 
-          <form onSubmit={handleSave} className="space-y-6">
-            {/* 2-HOUR & 3-HOUR OT INPUT CARDS */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* 2-HOUR OT CARD */}
-              <div className="p-4 rounded-2xl bg-white border-2 border-blue-200/80 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-blue-600" />
-                    2-Hour Overtime
-                  </span>
-                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-100">
-                    +2 Hours
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Workers staying 2 additional hours after shift completion.
-                </p>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setTwoHourCount((c) => Math.max(0, Number(c) - 1))}
-                    className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 flex items-center justify-center text-lg cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={twoHourCount}
-                    onChange={(e) => setTwoHourCount(e.target.value)}
-                    className="font-mono text-2xl font-extrabold text-center text-blue-900 h-12"
-                    placeholder="0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setTwoHourCount((c) => Number(c) + 1)}
-                    className="w-10 h-10 rounded-xl bg-blue-50 hover:bg-blue-100 font-bold text-blue-700 flex items-center justify-center text-lg cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              {/* 3-HOUR OT CARD */}
-              <div className="p-4 rounded-2xl bg-white border-2 border-indigo-200/80 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-indigo-600" />
-                    3-Hour Overtime
-                  </span>
-                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-100">
-                    +3 Hours
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Workers staying 3 additional hours after shift completion.
-                </p>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setThreeHourCount((c) => Math.max(0, Number(c) - 1))}
-                    className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 flex items-center justify-center text-lg cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={threeHourCount}
-                    onChange={(e) => setThreeHourCount(e.target.value)}
-                    className="font-mono text-2xl font-extrabold text-center text-indigo-900 h-12"
-                    placeholder="0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setThreeHourCount((c) => Number(c) + 1)}
-                    className="w-10 h-10 rounded-xl bg-indigo-50 hover:bg-indigo-100 font-bold text-indigo-700 flex items-center justify-center text-lg cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* DYNAMIC AUTO-TOTAL & MEAL ESTIMATION BANNER */}
-            <div className="bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-emerald-500/10 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Total Department Overtime Headcount
-                </span>
-                <div className="text-2xl font-extrabold text-slate-900 font-mono mt-0.5">
-                  {totalOvertime} Workers
-                </div>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Breakdown: <b className="text-blue-700">{parsed2hr} (2-Hour)</b> +{" "}
-                  <b className="text-indigo-700">{parsed3hr} (3-Hour)</b>
-                </p>
-              </div>
-
-              <div className="text-right sm:text-right">
-                <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {totalOvertime} Refreshment Packs Allocated
-                </span>
-                <p className="text-[10px] text-slate-500 mt-1">Canteen hub automatically alerted</p>
-              </div>
-            </div>
-
-            {/* OPERATIONAL NOTES */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700">
-                Operational Notes / Reason (Optional)
-              </label>
-              <Input
-                type="text"
-                placeholder="e.g. Engine line assembly bottleneck clearance or urgent export batch"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="bg-white"
+          <form onSubmit={handleSave} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <HeadcountStepperCard
+                label="2-Hour Overtime"
+                badgeText="+2 Hrs"
+                description="Staff working 2 additional hours"
+                value={twoHourCount}
+                onChange={setTwoHourCount}
+                accentTone="blue"
+              />
+              <HeadcountStepperCard
+                label="3-Hour Overtime"
+                badgeText="+3 Hrs"
+                description="Staff working 3 additional hours"
+                value={threeHourCount}
+                onChange={setThreeHourCount}
+                accentTone="indigo"
               />
             </div>
 
-            {/* SUBMIT BUTTON */}
+            {/* CLEAN ALIGNED TOTAL & REFRESHMENT ALLOCATION BAR */}
+            <div className="rounded-2xl bg-[#0A2540] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                  Total Shift Overtime Headcount
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <span className="text-2xl font-extrabold font-mono tabular-nums">
+                    {totalOvertime} Workers
+                  </span>
+                  <span className="text-[11px] text-blue-200 font-mono">
+                    ({parsed2hr} × 2h + {parsed3hr} × 3h)
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-2 self-start sm:self-auto">
+                <Utensils className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div className="text-left leading-tight">
+                  <div className="text-xs font-extrabold text-emerald-200 font-mono tabular-nums">
+                    {totalOvertime} Refreshment Packs
+                  </div>
+                  <div className="text-[10px] text-slate-300">Auto-notifies canteen hub</div>
+                </div>
+              </div>
+            </div>
+
+            {/* NOTES INPUT */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">
+                Operational Notes / Reason <span className="text-slate-400 font-normal">(Optional)</span>
+              </label>
+              <Input
+                type="text"
+                placeholder="e.g. Assembly backlog clearance or export dispatch batch"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="bg-slate-50/70 focus:bg-white h-11 rounded-xl border-slate-200 text-xs"
+              />
+            </div>
+
+            {/* FULL-WIDTH TACTILE SUBMIT CTA */}
             <Button
               type="submit"
               disabled={saving}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 text-sm shadow-sm cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold text-sm shadow-sm active:scale-[0.99] transition cursor-pointer"
             >
-              {saving ? (
-                <Spinner className="mr-2" />
-              ) : (
-                <Save className="w-4 h-4 mr-2" />
-              )}
+              {saving ? <Spinner className="mr-2" /> : <Save className="w-4 h-4 mr-2" />}
               <span>Commit Overtime Headcount ({totalOvertime} Workers)</span>
             </Button>
           </form>
         </Card>
 
-        {/* TODAY'S FACTORY OVERTIME SUMMARY & ACTIVITY (COL-SPAN-1) */}
-        <div className="space-y-4">
-          <Card className="p-5 bg-white border-slate-200 shadow-xs space-y-4">
+        {/* RIGHT RAIL: LIVE DEPARTMENT SUBMISSIONS + POLICY SLA */}
+        <div className="space-y-3.5">
+          <Card className="p-4 sm:p-5 rounded-2xl bg-white border-slate-200/90 shadow-2xs space-y-3.5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-blue-600" />
-                  Today&apos;s Department Log
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-[#0A2540] flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-[#0052CC] shrink-0" />
+                  <span className="truncate">Today&apos;s OT Submissions</span>
                 </h3>
-                <p className="text-[11px] text-slate-500">Live submissions for {date}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Tap any entry to edit ({date})
+                </p>
               </div>
-              <Badge variant="outline" className="text-blue-700 border-blue-200 bg-blue-50 text-[10px]">
+              <span className="text-[10px] font-mono font-bold text-[#0052CC] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full shrink-0">
                 {logs.length} Logged
-              </Badge>
+              </span>
             </div>
 
             {logs.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                No overtime records logged yet for this date.
+              <div className="py-8 text-center space-y-1.5">
+                <Clock className="w-7 h-7 text-slate-300 mx-auto" />
+                <p className="text-xs font-semibold text-slate-600">No entries yet for {date}</p>
+                <p className="text-[11px] text-slate-400">
+                  Submit counts on the left to notify the canteen.
+                </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                {logs.map((l) => (
-                  <div
-                    key={l._id}
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-100 transition text-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900">{l.departmentName || "Department"}</span>
-                      <span className="font-mono font-bold text-blue-700 bg-blue-100/70 px-1.5 py-0.2 rounded text-[10px]">
-                        {l.shift}
-                      </span>
-                    </div>
+              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-0.5">
+                {logs.map((l) => {
+                  const deptId = l.department?._id || l.department;
+                  const isCurrent = l.shift === selectedShift && deptId === selectedDeptId;
+                  return (
+                    <button
+                      key={l._id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSupervisorLocked && deptId) setSelectedDeptId(deptId);
+                        if (l.shift) setSelectedShift(l.shift);
+                      }}
+                      className={`w-full text-left p-3 rounded-xl border transition text-xs space-y-1.5 cursor-pointer ${
+                        isCurrent
+                          ? "bg-blue-50/70 border-[#0052CC]/40 ring-1 ring-[#0052CC]/20"
+                          : "bg-slate-50/80 border-slate-200/70 hover:bg-slate-100/80"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 truncate">
+                          {l.departmentName || "Department"}
+                        </span>
+                        <span className="font-mono font-bold text-[#0052CC] bg-white border border-blue-200 px-1.5 py-0.5 rounded text-[10px] shrink-0">
+                          {l.shift}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center justify-between text-slate-600 text-[11px]">
-                      <span>2h: <b className="text-slate-800">{l.twoHourCount}</b> | 3h: <b className="text-slate-800">{l.threeHourCount}</b></span>
-                      <span className="font-bold text-emerald-700 font-mono">Total: {l.totalCount}</span>
-                    </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-600">
+                        <span className="font-mono tabular-nums">
+                          2h: <b className="text-slate-900">{l.twoHourCount}</b> &bull; 3h:{" "}
+                          <b className="text-slate-900">{l.threeHourCount}</b>
+                        </span>
+                        <span className="font-bold text-emerald-700 font-mono tabular-nums inline-flex items-center gap-0.5">
+                          {l.totalCount} Workers
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                        </span>
+                      </div>
 
-                    <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-200/60">
-                      <span>By: {l.loggedBy || "Supervisor"}</span>
-                      <span>{new Date(l.updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-                    </div>
-                  </div>
-                ))}
+                      {l.notes && (
+                        <p className="text-[10px] text-slate-500 truncate italic">
+                          &ldquo;{l.notes}&rdquo;
+                        </p>
+                      )}
+
+                      <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-200/60">
+                        <span className="truncate">{l.loggedBy || "Supervisor"}</span>
+                        <span className="font-mono shrink-0">
+                          {new Date(l.updatedAt).toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </Card>
 
-          {/* HELP & POLICY CARD */}
-          <div className="rounded-2xl p-4 bg-gradient-to-br from-slate-900 to-slate-800 text-white text-xs space-y-2 shadow-xs">
-            <div className="flex items-center gap-1.5 font-bold text-blue-300">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Overtime Policy &amp; SLA</span>
+          {/* SLA POLICY STRIP */}
+          <div className="rounded-2xl p-4 bg-slate-900 text-white text-xs space-y-1.5 shadow-2xs">
+            <div className="flex items-center gap-1.5 font-bold text-amber-300">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Canteen Cutoff Policy &bull; Bajaj Auto Plant II</span>
             </div>
             <p className="text-[11px] text-slate-300 leading-relaxed">
-              OT headcounts must be submitted before 15:30 IST for General Shift &amp; Shift 1 to ensure hot tea, biscuits, and canteen snacks are prepared on time.
+              Submit General &amp; Shift 1 OT headcounts before <strong className="text-white">15:30 IST</strong> so hot tea kettles, biscuits, and refreshment packs are prepared on schedule.
             </p>
           </div>
         </div>

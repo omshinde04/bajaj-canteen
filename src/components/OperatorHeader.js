@@ -67,14 +67,16 @@ export default function OperatorHeader() {
 
         {/* Mobile App Title (< md) */}
         <div className="flex items-center gap-2 md:hidden min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#0A2540] text-white text-xs font-black flex items-center justify-center shrink-0">
-            B
-          </div>
+          <img
+            src="/logos/savora-logo.svg"
+            alt="Savora Canteen"
+            className="w-7 h-7 rounded-lg shadow-2xs shrink-0"
+          />
           <div className="min-w-0">
-            <div className="text-xs font-bold text-slate-900 leading-tight truncate">Bajaj Floor</div>
+            <div className="text-xs font-extrabold text-[#0A2540] leading-tight truncate tracking-tight">Savora Floor</div>
             <div className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1 leading-tight">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Shift 1 Live
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Plant II &bull; Shift Active</span>
             </div>
           </div>
         </div>

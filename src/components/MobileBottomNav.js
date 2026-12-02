@@ -222,7 +222,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-slate-900 truncate">
-                    {user?.name || "Bajaj Operations"}
+                    {user?.name || "Savora Operations"}
                   </div>
                   <div className="text-xs text-slate-500 truncate">
                     {user?.role?.name || (mode === "admin" ? "Administrator" : "Operator")}

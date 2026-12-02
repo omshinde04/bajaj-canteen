@@ -29,6 +29,10 @@ import {
   Coffee,
   Factory,
   Download,
+  Cog,
+  Wrench,
+  Paintbrush,
+  Hammer,
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
@@ -79,62 +83,68 @@ const DEMO_PRESETS = [
   {
     category: "OT_SUPERVISOR",
     title: "Engine Assy",
-    sub: "Engine Shop OT Roster",
+    sub: "Bay 1 • Engine Line OT",
     email: "ot.engine@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "BAY 1 • OT",
+    badgeColor: "bg-blue-50 text-[#0052CC] border-blue-200",
+    iconColor: "text-[#0052CC] bg-blue-50 border-blue-100",
+    icon: Cog,
   },
   {
     category: "OT_SUPERVISOR",
     title: "Vehicle Assy",
-    sub: "Vehicle Assembly OT",
+    sub: "Bay 2 • Final Assembly OT",
     email: "ot.vehicle@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "BAY 2 • OT",
+    badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    iconColor: "text-indigo-700 bg-indigo-50 border-indigo-100",
+    icon: Factory,
   },
   {
     category: "OT_SUPERVISOR",
     title: "Machine Shop",
-    sub: "Machine Shop OT",
+    sub: "Bay 3 • CNC & Machining",
     email: "ot.machine@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "BAY 3 • OT",
+    badgeColor: "bg-cyan-50 text-cyan-800 border-cyan-200",
+    iconColor: "text-cyan-700 bg-cyan-50 border-cyan-100",
+    icon: Wrench,
   },
   {
     category: "OT_SUPERVISOR",
     title: "Paint Shop",
-    sub: "Paint Shop OT",
+    sub: "Unit 4 • Paint Booths OT",
     email: "ot.paint@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "UNIT 4 • OT",
+    badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
+    iconColor: "text-amber-700 bg-amber-50 border-amber-100",
+    icon: Paintbrush,
   },
   {
     category: "OT_SUPERVISOR",
     title: "Press Shop",
-    sub: "Press Shop OT",
+    sub: "Unit 2 • Stamping Bay OT",
     email: "ot.press@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "UNIT 2 • OT",
+    badgeColor: "bg-slate-100 text-slate-800 border-slate-300",
+    iconColor: "text-slate-700 bg-slate-100 border-slate-200",
+    icon: Hammer,
   },
   {
     category: "OT_SUPERVISOR",
     title: "Quality (QA)",
-    sub: "QA & Inspection OT",
+    sub: "QA Lab & Inspection OT",
     email: "ot.qa@bajaj.com",
     password: "OTSupervisor@2026",
-    badge: "2h & 3h OT",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
-    icon: Clock,
+    badge: "QA • OT",
+    badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    iconColor: "text-emerald-700 bg-emerald-50 border-emerald-100",
+    icon: ShieldCheck,
   },
 ];
 
@@ -390,19 +400,19 @@ function LoginForm() {
                 type="button"
                 disabled={loading || success}
                 onClick={() => handleQuickLogin(preset)}
-                className="p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 text-left transition-all group shadow-2xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
+                className="p-3 rounded-2xl bg-white hover:bg-slate-50/90 border border-slate-200/90 hover:border-[#0052CC]/40 active:scale-[0.98] text-left transition-all group shadow-2xs hover:shadow-xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
                 title={`Click to log in instantly as ${preset.title}`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center justify-between mb-1.5 gap-1">
-                    <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-transform shrink-0 shadow-2xs">
+                  <div className="flex items-center justify-between mb-2 gap-1">
+                    <span className={`w-7 h-7 rounded-xl border flex items-center justify-center group-hover:scale-105 transition-transform shrink-0 shadow-2xs ${preset.iconColor || "bg-indigo-50 border-indigo-100 text-indigo-600"}`}>
                       <Icon className="w-3.5 h-3.5" />
                     </span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border truncate ${preset.badgeColor}`}>
+                    <span className={`text-[9px] font-extrabold tracking-wide px-1.5 py-0.5 rounded-full border truncate ${preset.badgeColor}`}>
                       {preset.badge}
                     </span>
                   </div>
-                  <div className="text-slate-900 font-bold text-xs group-hover:text-indigo-600 transition-colors truncate">
+                  <div className="text-slate-900 font-extrabold text-xs group-hover:text-[#0052CC] transition-colors truncate">
                     {preset.title}
                   </div>
                   <div className="text-slate-500 text-[10px] truncate leading-tight mt-0.5">
@@ -410,8 +420,8 @@ function LoginForm() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-indigo-600 font-bold">
-                  <span>Sign In</span>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-[#0052CC] font-bold">
+                  <span>Tap to Sign In</span>
                   <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>
               </button>
