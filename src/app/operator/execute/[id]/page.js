@@ -716,7 +716,7 @@ export default function CheckSheetExecutionWizard({ params }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[48px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white text-sm font-bold transition-all shadow-xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                className="w-full min-h-[48px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand hover:bg-primary-hover text-white text-sm font-bold transition-all shadow-xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? (
                   <>

@@ -173,13 +173,13 @@ export default function MobileBottomNav({ mode = "operator" }) {
               key={tab.href}
               href={tab.href}
               className={`flex flex-col items-center justify-center min-w-[56px] py-1 rounded-xl transition active:scale-95 ${
-                isActive ? "text-[#0052CC]" : "text-slate-500 hover:text-slate-800"
+                isActive ? "text-brand" : "text-slate-500 hover:text-slate-800"
               }`}
             >
               <div
                 className={`px-3 py-1 rounded-full transition relative ${
                   platform === "material" && isActive
-                    ? "bg-[#0052CC]/12"
+                    ? "bg-brand/12"
                     : "bg-transparent"
                 }`}
               >
@@ -202,7 +202,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
           type="button"
           onClick={() => setMoreOpen(true)}
           className={`flex flex-col items-center justify-center min-w-[56px] py-1 rounded-xl transition active:scale-95 cursor-pointer relative ${
-            moreOpen ? "text-[#0052CC]" : "text-slate-500 hover:text-slate-800"
+            moreOpen ? "text-brand" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           <div className="px-3 py-1 rounded-full relative">
@@ -230,7 +230,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
             {/* User Profile Card */}
             <div className="px-4 pb-2 flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-full bg-[#0A2540] text-white text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-navy text-white text-sm font-bold flex items-center justify-center shrink-0">
                   {user?.name?.[0] || "S"}
                 </div>
                 <div className="min-w-0">
@@ -265,7 +265,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
                         link
                         title={item.label}
                         subtitle={item.subtitle}
-                        media={<ItemIcon className="w-5 h-5 text-[#0052CC]" />}
+                        media={<ItemIcon className="w-5 h-5 text-brand" />}
                         after={
                           item.badge ? (
                             <Badge colors={{ bg: "bg-rose-600" }}>{item.badge}</Badge>

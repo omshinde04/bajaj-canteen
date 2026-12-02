@@ -28,7 +28,7 @@ export default function MobilePwaPreviewPage() {
   const themeClass = platform === "ios" ? "k-ios" : "k-material";
 
   return (
-    <div className="h-[100dvh] md:min-h-screen md:h-auto bg-[#F4F5F7] md:bg-[#E7EBF0] text-slate-900 flex flex-col">
+    <div className="h-[100dvh] md:min-h-screen md:h-auto bg-canvas md:bg-[#E7EBF0] text-slate-900 flex flex-col">
       {/* CLEAN EXECUTIVE DEMO BAR (Desktop Only >= md) */}
       <header className="hidden md:flex items-center justify-between gap-3 px-5 py-2.5 bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
         <div className="flex items-center gap-3">
@@ -41,7 +41,7 @@ export default function MobilePwaPreviewPage() {
           </Link>
           <div className="h-4 w-px bg-slate-200" />
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-[#0A2540] text-white text-xs font-black flex items-center justify-center">
+            <div className="w-6 h-6 rounded-md bg-navy text-white text-xs font-black flex items-center justify-center">
               B
             </div>
             <span className="text-xs font-bold text-slate-900">
@@ -59,7 +59,7 @@ export default function MobilePwaPreviewPage() {
               onClick={() => setRoleCode(r.code)}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 roleCode === r.code
-                  ? "bg-white text-[#0A2540] shadow-2xs"
+                  ? "bg-white text-navy shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -142,7 +142,7 @@ export default function MobilePwaPreviewPage() {
           <button
             type="button"
             onClick={() => setInstallGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0041A3] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold hover:bg-primary-hover transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Install PWA</span>
@@ -153,7 +153,7 @@ export default function MobilePwaPreviewPage() {
       {/* DEVICE STAGE (Full Edge-to-Edge on Mobile < md, Centered Realistic Device on Desktop >= md) */}
       <main className="flex-1 min-h-0 flex items-center justify-center md:py-6 md:px-4">
         <div
-          className={`w-full h-full flex flex-col overflow-hidden bg-[#F4F5F7] transition-all duration-200 ${
+          className={`w-full h-full flex flex-col overflow-hidden bg-canvas transition-all duration-200 ${
             deviceSize === "tablet"
               ? "md:w-[620px] md:h-[840px] md:max-h-[86vh] md:rounded-[34px]"
               : "md:w-[392px] md:h-[812px] md:max-h-[88vh] md:rounded-[48px]"
@@ -197,9 +197,9 @@ export default function MobilePwaPreviewPage() {
                 <div className="p-5 space-y-4 bg-white">
                   <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto" />
                   <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-[#0A2540] flex items-center justify-center text-white text-2xl font-black shadow-md shrink-0 relative">
+                    <div className="w-14 h-14 rounded-2xl bg-navy flex items-center justify-center text-white text-2xl font-black shadow-md shrink-0 relative">
                       B
-                      <span className="w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#0A2540] absolute -top-1 -right-1" />
+                      <span className="w-3 h-3 rounded-full bg-emerald-500 border-2 border-navy absolute -top-1 -right-1" />
                     </div>
                     <div>
                       <div className="text-base font-bold text-slate-900">
@@ -216,7 +216,7 @@ export default function MobilePwaPreviewPage() {
                   {platform === "ios" ? (
                     <div className="rounded-2xl bg-slate-100 p-3.5 space-y-2.5 text-xs text-slate-700">
                       <div className="flex items-center gap-2.5">
-                        <Share className="w-4 h-4 text-[#0052CC] shrink-0" />
+                        <Share className="w-4 h-4 text-brand shrink-0" />
                         <span>
                           1. Tap <strong>Share</strong> at the bottom of Safari
                         </span>
@@ -240,7 +240,7 @@ export default function MobilePwaPreviewPage() {
                   <button
                     type="button"
                     onClick={() => setInstallGuideOpen(false)}
-                    className="w-full min-h-[46px] rounded-xl bg-[#0052CC] text-white font-bold text-sm cursor-pointer"
+                    className="w-full min-h-[46px] rounded-xl bg-brand text-white font-bold text-sm cursor-pointer"
                   >
                     Done
                   </button>

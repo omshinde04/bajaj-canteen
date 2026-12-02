@@ -231,7 +231,7 @@ export default function NotificationsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <BellRing className="w-5 h-5" />
             </span>
             <span>Notification Center</span>
@@ -246,7 +246,7 @@ export default function NotificationsPage() {
             variant="default"
             size="default"
             onClick={() => setModalOpen(true)}
-            className="bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer flex-1 sm:flex-none"
+            className="bg-brand hover:bg-primary-hover text-white font-semibold shadow-xs cursor-pointer flex-1 sm:flex-none"
           >
             <Send className="w-4 h-4 text-white shrink-0" />
             <span>Send Alert</span>
@@ -258,7 +258,7 @@ export default function NotificationsPage() {
             onClick={handleMarkAllRead}
             className="border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer flex-1 sm:flex-none"
           >
-            <CheckCheck className="w-4 h-4 text-[#0052CC] shrink-0" />
+            <CheckCheck className="w-4 h-4 text-brand shrink-0" />
             <span>Mark Read</span>
           </Button>
 
@@ -270,7 +270,7 @@ export default function NotificationsPage() {
             title="Refresh"
             className="h-9 w-9 border-slate-200 cursor-pointer shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           </Button>
         </div>
       </div>
@@ -278,7 +278,7 @@ export default function NotificationsPage() {
       {/* QUICK STATS CARDS STRIP (2-GRID ON MOBILE) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex items-center gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#0052CC] shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-brand shrink-0">
             <BellRing className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0">

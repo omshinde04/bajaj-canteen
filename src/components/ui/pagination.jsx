@@ -47,7 +47,7 @@ const PaginationLink = ({
         size,
       }),
       isActive
-        ? "bg-[#0052CC] text-white font-bold border-[#0052CC] shadow-xs"
+        ? "bg-brand text-white font-bold border-brand shadow-xs"
         : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-slate-200",
       "h-8 w-8 text-xs font-mono",
       className
@@ -175,7 +175,7 @@ export function ShadcnPaginationBar({
           Showing{" "}
           <span className="font-mono font-bold text-slate-900">{startItem}</span>–
           <span className="font-mono font-bold text-slate-900">{endItem}</span> of{" "}
-          <span className="font-mono font-bold text-[#0052CC]">{totalItems}</span>
+          <span className="font-mono font-bold text-brand">{totalItems}</span>
         </div>
 
         {onPageSizeChange && pageSizeOptions?.length > 0 && (
@@ -184,7 +184,7 @@ export function ShadcnPaginationBar({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="bg-slate-50 sm:bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] sm:text-xs text-slate-800 focus:outline-none focus:border-[#0052CC] cursor-pointer"
+              className="bg-slate-50 sm:bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] sm:text-xs text-slate-800 focus:outline-none focus:border-brand cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

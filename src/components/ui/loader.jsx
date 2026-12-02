@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const loaderVariants = cva("animate-spin text-indigo-600", {
+const loaderVariants = cva("animate-spin text-brand", {
   variants: {
     size: {
       xs: "w-3 h-3",

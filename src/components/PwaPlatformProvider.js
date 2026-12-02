@@ -127,13 +127,14 @@ export function PwaPlatformProvider({ children }) {
             <div className="p-5 space-y-4 bg-white">
               <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto" />
               <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-2xl bg-[#0A2540] flex items-center justify-center text-white text-2xl font-black shadow-md shrink-0 relative">
-                  B
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#0A2540] absolute -top-1 -right-1" />
-                </div>
+                <img
+                  src="/logos/savora-logo.svg"
+                  alt="Savora Canteen"
+                  className="w-14 h-14 rounded-2xl shadow-md shrink-0"
+                />
                 <div>
-                  <div className="text-base font-bold text-slate-900">
-                    Install Bajaj Canteen OS
+                  <div className="text-base font-bold text-navy">
+                    Install Savora Canteen OS
                   </div>
                   <div className="text-xs text-slate-500">
                     Launch fullscreen from your Home Screen
@@ -153,7 +154,7 @@ export function PwaPlatformProvider({ children }) {
                     await promptInstall();
                     setInstallGuideOpen(false);
                   }}
-                  className="w-full min-h-[46px] rounded-xl bg-[#0052CC] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[46px] rounded-xl bg-brand hover:bg-primary-hover text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Install App Now</span>
@@ -161,7 +162,7 @@ export function PwaPlatformProvider({ children }) {
               ) : platform === "ios" ? (
                 <div className="rounded-2xl bg-slate-100 p-3.5 space-y-2.5 text-xs text-slate-700">
                   <div className="flex items-center gap-2.5">
-                    <Share className="w-4 h-4 text-[#0052CC] shrink-0" />
+                    <Share className="w-4 h-4 text-brand shrink-0" />
                     <span>
                       1. Tap the <strong>Share</strong> icon in Safari toolbar
                     </span>
@@ -177,7 +178,7 @@ export function PwaPlatformProvider({ children }) {
               ) : (
                 <div className="rounded-2xl bg-slate-100 p-3.5 space-y-2 text-xs text-slate-700">
                   <div className="flex items-center gap-2 font-semibold text-slate-900">
-                    <Smartphone className="w-4 h-4 text-[#0052CC] shrink-0" />
+                    <Smartphone className="w-4 h-4 text-brand shrink-0" />
                     <span>Install on Android (Chrome / Edge)</span>
                   </div>
                   <p>

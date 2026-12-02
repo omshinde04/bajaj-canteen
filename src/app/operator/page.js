@@ -28,7 +28,7 @@ import {
 
 function getCounterStatusMeta(log) {
   if (log?.status === "CLOSED") {
-    return { label: "Closed", tone: "bg-blue-50 text-[#0052CC] border-blue-200/80" };
+    return { label: "Closed", tone: "bg-blue-50 text-brand border-blue-200/80" };
   }
   if (log?.status === "OPEN" || log?.isReady) {
     return { label: "Live", tone: "bg-emerald-50 text-emerald-700 border-emerald-200/80" };
@@ -203,7 +203,7 @@ export default function OperatorTaskboard() {
       } else if (matchingSub.status === "PENDING_APPROVAL" || matchingSub.status === "SUBMITTED") {
         status = "PENDING_REVIEW";
         statusLabel = "In Review";
-        statusColor = "text-[#0052CC] bg-blue-50 border-blue-200";
+        statusColor = "text-brand bg-blue-50 border-blue-200";
       } else if (matchingSub.status === "REJECTED") {
         status = "REJECTED";
         statusLabel = "Rework";
@@ -297,7 +297,7 @@ export default function OperatorTaskboard() {
     : isOp2
     ? {
         badge: "Operator 2",
-        dot: "bg-[#0052CC]",
+        dot: "bg-brand",
         title: "Checksheets & Hygiene",
         subtitle: "Kitchen hygiene (0–25) & machine JH (26–50+)",
         icon: ClipboardCheck,
@@ -313,7 +313,7 @@ export default function OperatorTaskboard() {
     : isOT
     ? {
         badge: currentUser?.department?.code || "OT Lead",
-        dot: "bg-[#0052CC]",
+        dot: "bg-brand",
         title: `${currentUser?.department?.name || "Department"} Overtime`,
         subtitle: "Shift 2-hour & 3-hour overtime attendance roster",
         icon: Clock,
@@ -347,7 +347,7 @@ export default function OperatorTaskboard() {
       subtitle: "Main Kitchen (0–25) & Machine JH (26–50+)",
       pill: `${completedCount}/${checkSheets.length} Done`,
       icon: ClipboardCheck,
-      iconTone: "bg-blue-100 text-[#0052CC]",
+      iconTone: "bg-blue-100 text-brand",
     });
   }
   if (isOp1 || isOp2 || isAdmin) {
@@ -386,18 +386,18 @@ export default function OperatorTaskboard() {
       {/* 1. COMPACT ROLE HEADER */}
       <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-3.5">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+          <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
             <RoleIcon className="w-5 h-5" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[#0A2540] text-[10px] font-bold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-navy text-[10px] font-bold uppercase tracking-wider">
                 <span className={`w-1.5 h-1.5 rounded-full ${roleHeader.dot} animate-pulse`} />
                 {roleHeader.badge}
               </span>
               <span className="text-[11px] text-slate-400 font-mono tabular-nums">{activeDate}</span>
             </div>
-            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate mt-0.5">
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate mt-0.5">
               {roleHeader.title}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-500 truncate">{roleHeader.subtitle}</p>
@@ -411,7 +411,7 @@ export default function OperatorTaskboard() {
           aria-label="Refresh floor overview"
           className="h-9 w-9 sm:h-10 sm:w-auto sm:px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 active:scale-95 transition cursor-pointer"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
@@ -428,7 +428,7 @@ export default function OperatorTaskboard() {
                 <UtensilsCrossed className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {counterSummary?.consumedPlates || 0}
               <span className="text-xs font-normal text-slate-400 ml-1">
                 / {counterSummary?.totalPlates || 0}
@@ -444,11 +444,11 @@ export default function OperatorTaskboard() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
                 Leftover Balance
               </span>
-              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                 <Activity className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-brand font-mono tabular-nums">
               {counterSummary?.balancePlates || 0}
               <span className="text-xs font-normal text-slate-400 ml-1">plates</span>
             </div>
@@ -464,7 +464,7 @@ export default function OperatorTaskboard() {
                 <PackageCheck className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {stockTotals.totalClosing}
               <span className="text-xs font-normal text-slate-400 ml-1">pkts</span>
             </div>
@@ -480,16 +480,16 @@ export default function OperatorTaskboard() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
                 Compliance SLA
               </span>
-              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                 <ClipboardCheck className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {compliancePct}%
             </div>
             <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
               <div
-                className="bg-[#0052CC] h-full rounded-full transition-all duration-500"
+                className="bg-brand h-full rounded-full transition-all duration-500"
                 style={{ width: `${compliancePct}%` }}
               />
             </div>
@@ -504,7 +504,7 @@ export default function OperatorTaskboard() {
                 <CheckCircle2 className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {completedCount}
               <span className="text-xs font-normal text-slate-400 ml-1">/ {checkSheets.length}</span>
             </div>
@@ -522,7 +522,7 @@ export default function OperatorTaskboard() {
                 <Coffee className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {teaSummary?.totalDeliveredLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
             </div>
           </Card>
@@ -542,11 +542,11 @@ export default function OperatorTaskboard() {
           <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase text-slate-500">Returned</span>
-              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center">
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center">
                 <Activity className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-brand font-mono tabular-nums">
               {teaSummary?.totalReturnedLiters || 0} <span className="text-xs font-normal text-slate-400">L</span>
             </div>
           </Card>
@@ -574,7 +574,7 @@ export default function OperatorTaskboard() {
                 <Clock className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {otSummary?.totalTwoHourCount || 0}
             </div>
           </Card>
@@ -582,11 +582,11 @@ export default function OperatorTaskboard() {
           <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase text-slate-500">3-Hour OT</span>
-              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center">
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center">
                 <Clock className="w-3.5 h-3.5" />
               </span>
             </div>
-            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-brand font-mono tabular-nums">
               {otSummary?.totalThreeHourCount || 0}
             </div>
           </Card>
@@ -609,7 +609,7 @@ export default function OperatorTaskboard() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">Checksheets</span>
-            <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {completedCount} <span className="text-xs font-normal text-slate-400">/ {checkSheets.length}</span>
             </div>
           </Card>
@@ -627,7 +627,7 @@ export default function OperatorTaskboard() {
           </Card>
           <Card className="p-3.5 rounded-2xl border-slate-200/80 shadow-xs bg-white space-y-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">Biscuits Left</span>
-            <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+            <div className="text-xl font-extrabold text-brand font-mono tabular-nums">
               {stockTotals.totalClosing}
             </div>
           </Card>
@@ -653,20 +653,20 @@ export default function OperatorTaskboard() {
               <Link
                 key={mod.href}
                 href={mod.href}
-                className="flex items-center justify-between gap-3 p-3.5 md:p-4 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs hover:bg-slate-50/70 md:hover:border-[#0052CC]/50 transition active:scale-[0.99]"
+                className="flex items-center justify-between gap-3 p-3.5 md:p-4 bg-white md:rounded-2xl md:border md:border-slate-200/80 md:shadow-xs hover:bg-slate-50/70 md:hover:border-brand/50 transition active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${mod.iconTone}`}>
                     <Icon className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-[#0A2540] truncate">{mod.title}</h3>
+                    <h3 className="text-sm font-bold text-navy truncate">{mod.title}</h3>
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono font-bold text-[#0052CC] bg-blue-50 px-2.5 py-1 rounded-full tabular-nums">
+                  <span className="text-[11px] font-mono font-bold text-brand bg-blue-50 px-2.5 py-1 rounded-full tabular-nums">
                     {mod.pill}
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -686,7 +686,7 @@ export default function OperatorTaskboard() {
             </h2>
             <Link
               href="/operator/counters"
-              className="text-xs font-bold text-[#0052CC] hover:underline inline-flex items-center gap-1"
+              className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1"
             >
               <span>Manage All</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -704,7 +704,7 @@ export default function OperatorTaskboard() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-bold text-[#0A2540] truncate">{item.title}</span>
+                      <span className="text-[13px] font-bold text-navy truncate">{item.title}</span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${st.tone}`}>
                         {st.label}
                       </span>
@@ -713,14 +713,14 @@ export default function OperatorTaskboard() {
                       <span className={`inline-flex items-center gap-1 ${item.log?.openingPhoto ? "text-emerald-700 font-semibold" : "text-slate-400"}`}>
                         <Camera className="w-3 h-3" /> Open
                       </span>
-                      <span className={`inline-flex items-center gap-1 ${item.log?.closingPhoto ? "text-[#0052CC] font-semibold" : "text-slate-400"}`}>
+                      <span className={`inline-flex items-center gap-1 ${item.log?.closingPhoto ? "text-brand font-semibold" : "text-slate-400"}`}>
                         <Camera className="w-3 h-3" /> Close
                       </span>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                    <div className="text-xs font-mono font-extrabold text-navy tabular-nums">
                       {item.log?.consumedPlates || 0} / {item.log?.totalPlates || 0}
                     </div>
                     <div className="text-[10px] text-slate-400">plates</div>
@@ -734,7 +734,7 @@ export default function OperatorTaskboard() {
               const s2Active = shift2Snacks?.status === "OPEN" || shift2Dinner?.status === "OPEN";
               const s2Closed = shift2Snacks?.status === "CLOSED" && shift2Dinner?.status === "CLOSED";
               const pill = s2Closed
-                ? { label: "Closed", cls: "bg-blue-50 text-[#0052CC] border-blue-200/80" }
+                ? { label: "Closed", cls: "bg-blue-50 text-brand border-blue-200/80" }
                 : s2Active
                 ? { label: "Live", cls: "bg-emerald-50 text-emerald-700 border-emerald-200/80" }
                 : { label: "Pending", cls: "bg-slate-100 text-slate-600 border-slate-200/80" };
@@ -745,7 +745,7 @@ export default function OperatorTaskboard() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-bold text-[#0A2540] truncate">Shift 2 Snacks &amp; Dinner</span>
+                      <span className="text-[13px] font-bold text-navy truncate">Shift 2 Snacks &amp; Dinner</span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${pill.cls}`}>
                         {pill.label}
                       </span>
@@ -755,7 +755,7 @@ export default function OperatorTaskboard() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                    <div className="text-xs font-mono font-extrabold text-navy tabular-nums">
                       {(shift2Snacks?.consumedPlates || 0) + (shift2Dinner?.consumedPlates || 0)}
                     </div>
                     <div className="text-[10px] text-slate-400">consumed</div>
@@ -771,7 +771,7 @@ export default function OperatorTaskboard() {
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-bold text-[#0A2540] truncate">Shift 3 Night Kitchen</span>
+                  <span className="text-[13px] font-bold text-navy truncate">Shift 3 Night Kitchen</span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
                       shift3Snacks?.status === "OPEN" || shift3Dinner?.status === "OPEN"
@@ -785,7 +785,7 @@ export default function OperatorTaskboard() {
                 <p className="text-[11px] text-slate-500 truncate">Night snacks &amp; midnight dinner</p>
               </div>
               <div className="text-right shrink-0">
-                <div className="text-xs font-mono font-extrabold text-[#0A2540] tabular-nums">
+                <div className="text-xs font-mono font-extrabold text-navy tabular-nums">
                   {(shift3Snacks?.consumedPlates || 0) + (shift3Dinner?.consumedPlates || 0)}
                 </div>
                 <div className="text-[10px] text-slate-400">consumed</div>
@@ -802,7 +802,7 @@ export default function OperatorTaskboard() {
                   <Crown className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-bold text-[#0A2540] truncate">VIP Dining Suite</div>
+                  <div className="text-[13px] font-bold text-navy truncate">VIP Dining Suite</div>
                   <p className="text-[11px] text-slate-500 truncate">
                     {vipLogs.length} / 4 executive meals logged
                   </p>
@@ -824,7 +824,7 @@ export default function OperatorTaskboard() {
                 type="button"
                 onClick={() => setChecksheetGroup("MAIN")}
                 className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  checksheetGroup === "MAIN" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                  checksheetGroup === "MAIN" ? "bg-white text-navy shadow-xs" : "text-slate-600"
                 }`}
               >
                 <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
@@ -835,7 +835,7 @@ export default function OperatorTaskboard() {
                 type="button"
                 onClick={() => setChecksheetGroup("JH")}
                 className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  checksheetGroup === "JH" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                  checksheetGroup === "JH" ? "bg-white text-navy shadow-xs" : "text-slate-600"
                 }`}
               >
                 <Wrench className="w-3.5 h-3.5 shrink-0" />
@@ -846,7 +846,7 @@ export default function OperatorTaskboard() {
                 type="button"
                 onClick={() => setChecksheetGroup("ALL")}
                 className={`h-9 rounded-xl px-2 text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                  checksheetGroup === "ALL" ? "bg-white text-[#0A2540] shadow-xs" : "text-slate-600"
+                  checksheetGroup === "ALL" ? "bg-white text-navy shadow-xs" : "text-slate-600"
                 }`}
               >
                 <span>All ({checkSheets.length})</span>
@@ -862,7 +862,7 @@ export default function OperatorTaskboard() {
                   placeholder="Search checksheet code or machine..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-10 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                  className="w-full h-10 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-brand"
                 />
               </div>
 
@@ -878,7 +878,7 @@ export default function OperatorTaskboard() {
                     onClick={() => setChecksheetTab(st.key)}
                     className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                       checksheetTab === st.key
-                        ? "bg-[#0A2540] text-white"
+                        ? "bg-navy text-white"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
@@ -891,13 +891,13 @@ export default function OperatorTaskboard() {
 
           {loading ? (
             <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 space-y-2">
-              <RefreshCw className="w-6 h-6 text-[#0052CC] animate-spin mx-auto" />
+              <RefreshCw className="w-6 h-6 text-brand animate-spin mx-auto" />
               <p className="text-xs text-slate-500">Loading checksheets...</p>
             </div>
           ) : filteredTasks.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-white border border-slate-200/80 space-y-2 shadow-xs">
               <CheckCircle2 className="w-9 h-9 text-emerald-500 mx-auto" />
-              <h3 className="text-sm font-bold text-[#0A2540]">All Clear</h3>
+              <h3 className="text-sm font-bold text-navy">All Clear</h3>
               <p className="text-xs text-slate-500">No checksheets match your selected filters.</p>
             </div>
           ) : (
@@ -912,7 +912,7 @@ export default function OperatorTaskboard() {
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono font-bold text-[#0052CC]">{task.code}</span>
+                        <span className="text-[11px] font-mono font-bold text-brand">{task.code}</span>
                         <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full border ${task.statusColor}`}>
                           {task.statusLabel}
                         </span>
@@ -929,7 +929,7 @@ export default function OperatorTaskboard() {
                       className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center shrink-0 ${
                         task.taskStatus === "COMPLETED"
                           ? "bg-slate-100 text-slate-700"
-                          : "bg-[#0052CC] text-white"
+                          : "bg-brand text-white"
                       }`}
                     >
                       {task.taskStatus === "COMPLETED" ? "View" : "Start"}
@@ -943,7 +943,7 @@ export default function OperatorTaskboard() {
                 {paginatedTasks.map((task) => (
                   <div
                     key={task._id}
-                    className="flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-[#0052CC]/50 transition-all group"
+                    className="flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-brand/50 transition-all group"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -957,10 +957,10 @@ export default function OperatorTaskboard() {
 
                       <div>
                         <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="text-xs font-mono font-bold text-[#0052CC]">{task.code}</span>
+                          <span className="text-xs font-mono font-bold text-brand">{task.code}</span>
                           <span className="text-[10px] text-slate-400">&bull; {task.frequency || "Daily"}</span>
                         </div>
-                        <h3 className="text-sm font-bold text-[#0A2540] leading-snug line-clamp-2">{task.title}</h3>
+                        <h3 className="text-sm font-bold text-navy leading-snug line-clamp-2">{task.title}</h3>
                       </div>
 
                       <div className="space-y-1 text-xs text-slate-500">
@@ -975,7 +975,7 @@ export default function OperatorTaskboard() {
                         <div className="flex items-center gap-3 text-[11px]">
                           <span>SLA: {task.slaHours || 2}h</span>
                           {task.photoRequirement !== "none" && (
-                            <span className="text-[#0052CC] font-semibold inline-flex items-center gap-1">
+                            <span className="text-brand font-semibold inline-flex items-center gap-1">
                               <Camera className="w-3 h-3" /> Photo
                             </span>
                           )}
@@ -990,7 +990,7 @@ export default function OperatorTaskboard() {
                           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                             task.taskStatus === "COMPLETED"
                               ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                              : "bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs"
+                              : "bg-brand hover:bg-primary-hover text-white shadow-xs"
                           }`}
                         >
                           <span>{task.taskStatus === "COMPLETED" ? "View" : "Execute"}</span>

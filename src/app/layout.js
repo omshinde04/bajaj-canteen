@@ -4,14 +4,16 @@ import { PwaPlatformProvider } from "@/components/PwaPlatformProvider";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-sans",
-  weight: ["300", "400", "500", "600", "700", "800"],
+  variable: "--font-app-sans",
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500"],
+  variable: "--font-app-mono",
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata = {
@@ -52,7 +54,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col bg-[#F4F5F7] text-slate-900 antialiased font-sans">
+      <body className="min-h-full flex flex-col bg-canvas text-slate-900 antialiased font-sans">
         <PwaPlatformProvider>{children}</PwaPlatformProvider>
       </body>
     </html>

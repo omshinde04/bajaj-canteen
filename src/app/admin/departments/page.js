@@ -165,7 +165,7 @@ export default function DepartmentsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
         <div>
           <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <Building2 className="w-5 h-5" />
             </span>
             <span>Departments Master</span>
@@ -244,7 +244,7 @@ export default function DepartmentsPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-slate-900 truncate">{dept.name}</div>
-                  <div className="text-[11px] font-mono text-[#0052CC] font-semibold">{dept.code}</div>
+                  <div className="text-[11px] font-mono text-brand font-semibold">{dept.code}</div>
                 </div>
                 {dept.isActive ? (
                   <Badge variant="success">Active</Badge>

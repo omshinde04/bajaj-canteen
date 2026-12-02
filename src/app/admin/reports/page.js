@@ -49,7 +49,7 @@ function ReportSectionHeader({ icon: Icon, iconTone, title, children }) {
         <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${iconTone}`}>
           <Icon className="w-3.5 h-3.5" />
         </span>
-        <h3 className="font-bold text-[#0A2540] text-[13px] sm:text-sm truncate">
+        <h3 className="font-bold text-navy text-[13px] sm:text-sm truncate">
           {title}
         </h3>
       </div>
@@ -470,7 +470,7 @@ export default function ReportsAndDownloadsPage() {
       <div className="space-y-3 border-b border-slate-200/80 pb-3.5 sm:pb-5 print:hidden">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <FileDown className="w-5 h-5" />
             </span>
             <div className="min-w-0">
@@ -503,7 +503,7 @@ export default function ReportsAndDownloadsPage() {
               title="Refresh Data"
               className="h-9 w-9 rounded-xl border-slate-200 bg-white cursor-pointer shrink-0"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : "text-slate-600"}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : "text-slate-600"}`} />
             </Button>
           </div>
         </div>
@@ -525,7 +525,7 @@ export default function ReportsAndDownloadsPage() {
             variant="default"
             size="sm"
             onClick={handlePrintPDF}
-            className="h-9 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs cursor-pointer gap-1.5"
+            className="h-9 rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold shadow-xs cursor-pointer gap-1.5"
             title="Open print dialog to save as official high-resolution PDF"
           >
             <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -539,7 +539,7 @@ export default function ReportsAndDownloadsPage() {
             className="lg:hidden h-9 rounded-xl border-slate-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer gap-1.5 font-semibold"
             title="Share or download PDF report"
           >
-            <Share2 className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+            <Share2 className="w-3.5 h-3.5 text-brand shrink-0" />
             <span>Share</span>
           </Button>
         </div>
@@ -603,7 +603,7 @@ export default function ReportsAndDownloadsPage() {
                 <select
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="w-full sm:w-44 h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                  className="w-full sm:w-44 h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-slate-900 font-mono text-xs font-bold focus:outline-none focus:bg-white focus:border-brand"
                 >
                   <option value="2026">2026 (Current Year)</option>
                   <option value="2025">2025 (Previous Year)</option>
@@ -619,13 +619,13 @@ export default function ReportsAndDownloadsPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-brand"
                 />
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                  className="w-full min-w-0 h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl px-2.5 text-slate-900 font-mono text-xs focus:outline-none focus:bg-white focus:border-brand"
                 />
               </div>
             )}
@@ -640,7 +640,7 @@ export default function ReportsAndDownloadsPage() {
               <select
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-[#0052CC] truncate cursor-pointer"
+                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-brand truncate cursor-pointer"
               >
                 <option value="ALL">All Depts</option>
                 {(data?.allDepartments || []).map((d) => (
@@ -657,7 +657,7 @@ export default function ReportsAndDownloadsPage() {
               <select
                 value={selectedShift}
                 onChange={(e) => setSelectedShift(e.target.value)}
-                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-[#0052CC] cursor-pointer"
+                className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs text-slate-800 font-medium focus:outline-none focus:bg-white focus:border-brand cursor-pointer"
               >
                 <option value="ALL">All Shifts</option>
                 <option value="SHIFT_1">Shift 1</option>
@@ -677,7 +677,7 @@ export default function ReportsAndDownloadsPage() {
                 placeholder="Filter report entries..."
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
-                className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC]"
+                className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-brand"
               />
             </div>
           </div>
@@ -697,7 +697,7 @@ export default function ReportsAndDownloadsPage() {
                 onClick={() => setSelectedModule(m.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 ${
                   selectedModule === m.id
-                    ? "bg-[#0A2540] text-white shadow-2xs"
+                    ? "bg-navy text-white shadow-2xs"
                     : "bg-slate-100 text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -713,7 +713,7 @@ export default function ReportsAndDownloadsPage() {
       {/* ========================================================================= */}
       <div className="space-y-4 lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200 lg:p-8 lg:space-y-6 lg:shadow-xs min-w-0 overflow-hidden print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:space-y-4">
         {/* Compact Mobile Dossier Strip (< sm) */}
-        <div className="sm:hidden print:hidden flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#0A2540] text-white shadow-xs">
+        <div className="sm:hidden print:hidden flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-navy text-white shadow-xs">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
               Bajaj Auto Plant II
@@ -730,7 +730,7 @@ export default function ReportsAndDownloadsPage() {
         {/* FULL CORPORATE LETTERHEAD (SM+ AND PDF PRINT) */}
         <div className="hidden sm:flex print:flex border-b-2 border-slate-900 pb-4 flex-row items-center justify-between gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-[#0A2540] flex items-center justify-center font-extrabold text-white text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-navy flex items-center justify-center font-extrabold text-white text-xl tracking-wider shadow-sm print:bg-black print:text-white shrink-0">
               B
             </div>
             <div className="min-w-0">
@@ -738,7 +738,7 @@ export default function ReportsAndDownloadsPage() {
                 <span className="text-lg font-extrabold text-slate-900 tracking-tight print:text-black">
                   BAJAJ AUTO LIMITED
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#0052CC] border border-blue-200 print:border-black print:text-black">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 print:border-black print:text-black">
                   OPERATIONS OS 2.0
                 </span>
               </div>
@@ -755,7 +755,7 @@ export default function ReportsAndDownloadsPage() {
             <div className="text-xs font-bold text-slate-900 print:text-black uppercase tracking-wider">
               {reportType.toUpperCase()} Audit Dossier
             </div>
-            <div className="text-xs font-mono font-semibold text-[#0052CC] print:text-black">
+            <div className="text-xs font-mono font-semibold text-brand print:text-black">
               Period: {data?.period || "Today"}
             </div>
             <div className="text-[10px] text-slate-500 font-mono print:text-black">
@@ -773,7 +773,7 @@ export default function ReportsAndDownloadsPage() {
           <div className="p-3 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 print:bg-white print:border-slate-400 space-y-1.5">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">Checksheets</span>
-              <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </span>
             </div>
@@ -821,7 +821,7 @@ export default function ReportsAndDownloadsPage() {
             <div className="text-[11px] text-slate-600 font-medium truncate">
               Prep: {data?.summary?.totalPreparedPlates || 0} ({data?.summary?.plateConsumptionRate || 0}%)
             </div>
-            <div className="text-[10px] text-[#0052CC] font-semibold truncate">
+            <div className="text-[10px] text-brand font-semibold truncate">
               Leftover: {data?.summary?.totalBalancePlates || 0}
             </div>
           </div>
@@ -867,7 +867,7 @@ export default function ReportsAndDownloadsPage() {
           <div className="space-y-2.5 pt-1">
             <ReportSectionHeader
               icon={TrendingUp}
-              iconTone="bg-blue-100 text-[#0052CC]"
+              iconTone="bg-blue-100 text-brand"
               title={reportType === "yearly" ? "Monthly Progression (12 Months)" : "Daily Ledger Breakdown"}
             >
               <span className="text-[11px] text-slate-600 font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs print:hidden">
@@ -881,7 +881,7 @@ export default function ReportsAndDownloadsPage() {
                 <div key={row.periodKey} className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900 text-xs">{row.label}</span>
-                    <span className="text-[11px] font-mono tabular-nums text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full font-semibold">
+                    <span className="text-[11px] font-mono tabular-nums text-brand bg-blue-50 px-2 py-0.5 rounded-full font-semibold">
                       {row.deliveredLiters}L Del.
                     </span>
                   </div>
@@ -900,7 +900,7 @@ export default function ReportsAndDownloadsPage() {
                     </div>
                     <div className="bg-slate-50 rounded-xl py-1.5 px-1.5">
                       <p className="text-[9px] uppercase font-semibold text-slate-400">OT / Biscuits</p>
-                      <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">
+                      <p className="text-xs font-bold text-brand font-mono tabular-nums">
                         {row.overtimeHeadcount} <span className="text-slate-600">/ {row.biscuitConsumed}</span>
                       </p>
                     </div>
@@ -988,8 +988,8 @@ export default function ReportsAndDownloadsPage() {
                         </div>
                         <div className="grid grid-cols-4 gap-1.5 text-center">
                           <div className="bg-blue-50/70 rounded-xl py-1.5 px-1">
-                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Sent</p>
-                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{t.deliveredLiters}L</p>
+                            <p className="text-[9px] font-semibold uppercase text-brand">Sent</p>
+                            <p className="text-xs font-bold text-brand font-mono tabular-nums">{t.deliveredLiters}L</p>
                           </div>
                           <div className="bg-slate-50 rounded-xl py-1.5 px-1">
                             <p className="text-[9px] font-semibold uppercase text-slate-400">Ret.</p>
@@ -1085,7 +1085,7 @@ export default function ReportsAndDownloadsPage() {
                 <span className="text-slate-300">&bull;</span>
                 <span className="text-emerald-700 font-bold">Used: {data?.summary?.totalConsumedPlates || 0}</span>
                 <span className="text-slate-300">&bull;</span>
-                <span className="text-[#0052CC] font-bold">Bal: {data?.summary?.totalBalancePlates || 0}</span>
+                <span className="text-brand font-bold">Bal: {data?.summary?.totalBalancePlates || 0}</span>
               </div>
             </ReportSectionHeader>
 
@@ -1129,8 +1129,8 @@ export default function ReportsAndDownloadsPage() {
                             <p className="text-xs font-bold text-emerald-700 font-mono tabular-nums">{c.consumedPlates || 0}</p>
                           </div>
                           <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Balance</p>
-                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{c.balancePlates || 0}</p>
+                            <p className="text-[9px] font-semibold uppercase text-brand">Balance</p>
+                            <p className="text-xs font-bold text-brand font-mono tabular-nums">{c.balancePlates || 0}</p>
                           </div>
                         </div>
                       </div>
@@ -1211,7 +1211,7 @@ export default function ReportsAndDownloadsPage() {
               title="Factory Overtime (OT) Roster"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
-                <span className="text-[#0052CC] font-bold">Total: {data?.summary?.totalOvertimeCount || 0}</span>
+                <span className="text-brand font-bold">Total: {data?.summary?.totalOvertimeCount || 0}</span>
                 <span className="text-slate-300">&bull;</span>
                 <span className="text-slate-600">2h: {data?.summary?.totalTwoHourOT || 0}</span>
                 <span className="text-slate-300">&bull;</span>
@@ -1252,8 +1252,8 @@ export default function ReportsAndDownloadsPage() {
                             <p className="text-xs font-bold text-sky-800 font-mono tabular-nums">{o.twoHourCount || 0} Workers</p>
                           </div>
                           <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">3-Hour OT</p>
-                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">{o.threeHourCount || 0} Workers</p>
+                            <p className="text-[9px] font-semibold uppercase text-brand">3-Hour OT</p>
+                            <p className="text-xs font-bold text-brand font-mono tabular-nums">{o.threeHourCount || 0} Workers</p>
                           </div>
                         </div>
                       </div>
@@ -1329,7 +1329,7 @@ export default function ReportsAndDownloadsPage() {
               <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
                 <span className="text-slate-600">Open: <b>{data?.summary?.totalStockOpening || 0}</b></span>
                 <span className="text-slate-300">&bull;</span>
-                <span className="text-[#0052CC] font-bold">+{data?.summary?.totalStockAdded || 0}</span>
+                <span className="text-brand font-bold">+{data?.summary?.totalStockAdded || 0}</span>
                 <span className="text-slate-300">&bull;</span>
                 <span className="text-emerald-700 font-bold">Close: {data?.summary?.totalStockClosing || 0} pkts</span>
               </div>
@@ -1368,8 +1368,8 @@ export default function ReportsAndDownloadsPage() {
                             <p className="text-xs font-bold text-slate-800 font-mono tabular-nums">{s.openingStock}</p>
                           </div>
                           <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-[#0052CC]">Added</p>
-                            <p className="text-xs font-bold text-[#0052CC] font-mono tabular-nums">+{s.newAddedStock}</p>
+                            <p className="text-[9px] font-semibold uppercase text-brand">Added</p>
+                            <p className="text-xs font-bold text-brand font-mono tabular-nums">+{s.newAddedStock}</p>
                           </div>
                           <div className="bg-amber-50/70 rounded-xl py-1.5 px-2">
                             <p className="text-[9px] font-semibold uppercase text-amber-600">Consumed</p>
@@ -1441,7 +1441,7 @@ export default function ReportsAndDownloadsPage() {
           <div className="space-y-2.5 pt-1">
             <ReportSectionHeader
               icon={CheckCircle2}
-              iconTone="bg-blue-100 text-[#0052CC]"
+              iconTone="bg-blue-100 text-brand"
               title="Checksheets SLA Status (Main & JH)"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums font-semibold text-slate-600 bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
@@ -1449,7 +1449,7 @@ export default function ReportsAndDownloadsPage() {
                 <span className="text-slate-300">&bull;</span>
                 <span className="text-amber-700">{data?.summary?.pendingChecksheets || 0} Due</span>
                 <span className="text-slate-300">&bull;</span>
-                <span className="text-[#0052CC] font-bold">{data?.summary?.fillupPercentage || 0}% SLA</span>
+                <span className="text-brand font-bold">{data?.summary?.fillupPercentage || 0}% SLA</span>
               </div>
             </ReportSectionHeader>
 
@@ -1474,7 +1474,7 @@ export default function ReportsAndDownloadsPage() {
                         <div key={cs._id} className="p-3.5 flex items-center justify-between gap-3">
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-mono font-bold text-[#0052CC]">{cs.code}</span>
+                              <span className="text-[11px] font-mono font-bold text-brand">{cs.code}</span>
                               <span className="text-[10px] text-slate-400 font-medium uppercase">
                                 {cs.frequency || "Daily"} • {cs.slaHours ? `${cs.slaHours}h SLA` : "Daily"}
                               </span>
@@ -1571,8 +1571,8 @@ export default function ReportsAndDownloadsPage() {
         <div className="lg:hidden print:hidden rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#0052CC]" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A2540]">
+              <ShieldCheck className="w-4 h-4 text-brand" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-navy">
                 Governance Sign-Off
               </span>
             </div>

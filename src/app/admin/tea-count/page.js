@@ -395,7 +395,7 @@ export default function TeaLogisticsAdminPage() {
             title="Refresh Data"
             className="h-9 w-9 border-slate-200 shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           </Button>
         </div>
       </div>
@@ -445,12 +445,12 @@ export default function TeaLogisticsAdminPage() {
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
                   Delivered
                 </span>
-                <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-blue-50 text-brand flex items-center justify-center shrink-0">
                   <Coffee className="w-4 h-4" />
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+                <span className="text-2xl sm:text-3xl font-extrabold text-brand font-mono tabular-nums">
                   {dailySummary.totalDeliveredLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">L</span>
@@ -763,12 +763,12 @@ export default function TeaLogisticsAdminPage() {
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
                   Dispatched
                 </span>
-                <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-blue-50 text-brand flex items-center justify-center shrink-0">
                   <Coffee className="w-4 h-4" />
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+                <span className="text-2xl sm:text-3xl font-extrabold text-brand font-mono tabular-nums">
                   {monthlySummary.totalDeliveredLiters}
                 </span>
                 <span className="text-xs text-slate-500 font-medium">L</span>

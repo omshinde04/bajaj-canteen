@@ -88,8 +88,8 @@ const DEMO_PRESETS = [
     email: "ot.engine@bajaj.com",
     password: "OTSupervisor@2026",
     badge: "BAY 1 • OT",
-    badgeColor: "bg-blue-50 text-[#0052CC] border-blue-200",
-    iconColor: "text-[#0052CC] bg-blue-50 border-blue-100",
+    badgeColor: "bg-blue-50 text-brand border-blue-200",
+    iconColor: "text-brand bg-blue-50 border-blue-100",
     icon: Cog,
   },
   {
@@ -307,7 +307,7 @@ function LoginForm() {
             <button
               type="button"
               onClick={() => setForgotModalOpen(true)}
-              className="text-[11px] font-semibold text-[#0052CC] hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
             >
               Forgot Admin Password?
             </button>
@@ -339,7 +339,7 @@ function LoginForm() {
           size="lg"
           loading={loading}
           disabled={loading || success}
-          className="w-full mt-1 h-12 sm:h-11 bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold cursor-pointer"
+          className="w-full mt-1 h-12 sm:h-11 bg-brand hover:bg-primary-hover text-white font-bold cursor-pointer"
         >
           <span>{loading ? "Authenticating..." : "Sign In to Console"}</span>
           <ArrowRight className="w-4 h-4" />
@@ -407,7 +407,7 @@ function LoginForm() {
                 type="button"
                 disabled={loading || success}
                 onClick={() => handleQuickLogin(preset)}
-                className="p-3 rounded-2xl bg-white hover:bg-slate-50/90 border border-slate-200/90 hover:border-[#0052CC]/40 active:scale-[0.98] text-left transition-all group shadow-2xs hover:shadow-xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
+                className="p-3 rounded-2xl bg-white hover:bg-slate-50/90 border border-slate-200/90 hover:border-brand/40 active:scale-[0.98] text-left transition-all group shadow-2xs hover:shadow-xs cursor-pointer flex flex-col justify-between space-y-2 min-w-0"
                 title={`Click to log in instantly as ${preset.title}`}
               >
                 <div className="min-w-0">
@@ -419,7 +419,7 @@ function LoginForm() {
                       {preset.badge}
                     </span>
                   </div>
-                  <div className="text-slate-900 font-extrabold text-xs group-hover:text-[#0052CC] transition-colors truncate">
+                  <div className="text-slate-900 font-extrabold text-xs group-hover:text-brand transition-colors truncate">
                     {preset.title}
                   </div>
                   <div className="text-slate-500 text-[10px] truncate leading-tight mt-0.5">
@@ -427,7 +427,7 @@ function LoginForm() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-[#0052CC] font-bold">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-brand font-bold">
                   <span>Tap to Sign In</span>
                   <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </div>
@@ -444,7 +444,7 @@ export default function LoginPage() {
   const { isStandalone, promptInstall } = usePwa();
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#F4F5F7] sm:bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-[100dvh] w-full bg-canvas sm:bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       <SavoraSplash />
       <div className="flex-1 flex">
         {/* LEFT COLUMN: Industrial Operations Showcase (Desktop Only) */}
@@ -598,7 +598,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={promptInstall}
-                className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/20 text-[#0052CC] active:scale-95 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full bg-brand/10 border border-brand/20 text-brand active:scale-95 transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Install App</span>

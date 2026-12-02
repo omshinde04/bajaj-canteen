@@ -108,8 +108,8 @@ export default function AdminOtpPasswordModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onClose={() => onOpenChange(false)} className="max-w-md bg-white rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[#0A2540]">
-            <span className="w-8 h-8 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+          <DialogTitle className="flex items-center gap-2 text-navy">
+            <span className="w-8 h-8 rounded-xl bg-blue-50 text-brand flex items-center justify-center">
               <KeyRound className="w-4 h-4" />
             </span>
             <span>{isUpdate ? "Update Admin Password (Outlook OTP)" : "Reset Admin Password (Outlook OTP)"}</span>
@@ -161,7 +161,7 @@ export default function AdminOtpPasswordModal({
               <Button
                 type="submit"
                 loading={loading}
-                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold"
+                className="rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{loading ? "Sending OTP..." : "Send 6-Digit OTP"}</span>
@@ -182,7 +182,7 @@ export default function AdminOtpPasswordModal({
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="123456"
-                className="h-11 rounded-xl font-mono text-lg font-extrabold tracking-[0.35em] text-center text-[#0052CC]"
+                className="h-11 rounded-xl font-mono text-lg font-extrabold tracking-[0.35em] text-center text-brand"
               />
             </div>
 
@@ -238,7 +238,7 @@ export default function AdminOtpPasswordModal({
                 type="button"
                 disabled={loading}
                 onClick={handleSendOtp}
-                className="text-[#0052CC] font-semibold hover:underline cursor-pointer"
+                className="text-brand font-semibold hover:underline cursor-pointer"
               >
                 Resend OTP
               </button>
@@ -251,7 +251,7 @@ export default function AdminOtpPasswordModal({
               <Button
                 type="submit"
                 loading={loading}
-                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold"
+                className="rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{loading ? "Updating..." : "Verify & Update"}</span>

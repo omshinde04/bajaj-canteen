@@ -14,6 +14,7 @@ import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
 import { logoutSession } from "@/lib/client-session";
+import { BrandMark } from "@/components/ui/app-ui";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -63,12 +64,12 @@ export default function AdminHeader() {
         </button>
 
         {/* Mobile App Brand Pill (< md) */}
-        <div className="flex items-center gap-2 md:hidden min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#0A2540] text-white text-xs font-black flex items-center justify-center shrink-0">
-            B
-          </div>
-          <span className="text-xs font-bold text-slate-900 truncate">Admin OS</span>
-        </div>
+        <BrandMark
+          compact
+          title="Savora Admin"
+          subtitle="Plant II • Live"
+          className="md:hidden"
+        />
 
         <form onSubmit={handleHeaderSearch} className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -77,7 +78,7 @@ export default function AdminHeader() {
             value={headerSearch}
             onChange={(e) => setHeaderSearch(e.target.value)}
             placeholder="Search checksheets, departments, tea counts..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition"
+            className="w-full bg-surface-subtle border border-slate-200 rounded-xl py-1.5 pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand focus:ring-1 focus:ring-brand transition"
           />
           {headerSearch && (
             <button
@@ -105,18 +106,18 @@ export default function AdminHeader() {
 
         {/* User Badge */}
         <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full sm:rounded-xl bg-[#0A2540] flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
+          <div className="w-8 h-8 rounded-full sm:rounded-xl bg-navy flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
             {user.name?.[0] || "A"}
           </div>
           <div className="hidden md:block text-left">
             <div className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">{user.name}</div>
-            <div className="text-[10px] text-[#0052CC] font-medium">{user.role?.name || "Admin"}</div>
+            <div className="text-[10px] text-brand font-semibold">{user.role?.name || "Admin"}</div>
           </div>
 
           <button
             type="button"
             onClick={() => setPasswordModalOpen(true)}
-            className="p-2 rounded-xl text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 transition cursor-pointer"
+            className="p-2 rounded-xl text-slate-500 hover:text-brand hover:bg-primary-soft transition cursor-pointer"
             title="Update Password via Outlook OTP"
             aria-label="Update Password via Outlook OTP"
           >

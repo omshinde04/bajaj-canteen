@@ -488,7 +488,7 @@ function CheckSheetsContent() {
       {/* HEADER */}
       <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-5">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
             <ClipboardCheck className="w-5 h-5" />
           </span>
           <div className="min-w-0">
@@ -511,7 +511,7 @@ function CheckSheetsContent() {
             variant="default"
             size="sm"
             onClick={handleOpenCreateModal}
-            className="cursor-pointer bg-[#0052CC] hover:bg-[#0041A3] text-white shadow-xs h-9 px-3 sm:px-4 rounded-xl"
+            className="cursor-pointer bg-brand hover:bg-primary-hover text-white shadow-xs h-9 px-3 sm:px-4 rounded-xl"
           >
             <Plus className="w-4 h-4 text-white shrink-0" />
             <span className="sm:hidden">New</span>
@@ -526,7 +526,7 @@ function CheckSheetsContent() {
             title="Refresh"
             className="cursor-pointer h-9 w-9 rounded-xl border-slate-200 bg-white shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : "text-slate-600"}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : "text-slate-600"}`} />
           </Button>
         </div>
       </div>
@@ -541,7 +541,7 @@ function CheckSheetsContent() {
               : "text-slate-600 hover:text-slate-900 font-medium"
           }`}
         >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+          <FileSpreadsheet className="w-3.5 h-3.5 text-brand shrink-0" />
           <span>Templates ({pagination.total || checkSheets.length})</span>
         </button>
 
@@ -567,7 +567,7 @@ function CheckSheetsContent() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search equipment or code..."
-            className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition"
+            className="w-full h-10 bg-slate-100/80 border border-slate-200/80 rounded-xl pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-brand focus:ring-2 focus:ring-brand/15 transition"
           />
           {search && (
             <button
@@ -586,7 +586,7 @@ function CheckSheetsContent() {
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition truncate cursor-pointer"
+              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-brand focus:ring-2 focus:ring-brand/15 transition truncate cursor-pointer"
             >
               <option value="">All Depts</option>
               {departments.map((d) => (
@@ -602,7 +602,7 @@ function CheckSheetsContent() {
             <select
               value={selectedFrequency}
               onChange={(e) => setSelectedFrequency(e.target.value)}
-              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-[#0052CC] focus:ring-2 focus:ring-[#0052CC]/15 transition cursor-pointer"
+              className="w-full h-10 appearance-none bg-slate-100/80 border border-slate-200/80 rounded-xl pl-3 pr-8 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-brand focus:ring-2 focus:ring-brand/15 transition cursor-pointer"
             >
               <option value="">All Freq.</option>
               <option value="daily">Daily</option>
@@ -619,14 +619,14 @@ function CheckSheetsContent() {
       {debouncedSearch && (
         <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200/70 px-3.5 py-2 rounded-xl text-xs text-slate-800">
           <div className="flex items-center gap-2 min-w-0">
-            <Search className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+            <Search className="w-3.5 h-3.5 text-brand shrink-0" />
             <span className="truncate">
               Results for <strong>&quot;{debouncedSearch}&quot;</strong> ({pagination.total})
             </span>
           </div>
           <button
             onClick={handleClearSearch}
-            className="text-xs font-semibold text-[#0052CC] hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2"
+            className="text-xs font-semibold text-brand hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2"
           >
             <X className="w-3.5 h-3.5" />
             <span>Clear</span>
@@ -668,7 +668,7 @@ function CheckSheetsContent() {
                         onClick={() => handleOpenEditModal(cs)}
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
                           needsPhoto
-                            ? "bg-blue-50 text-[#0052CC] border border-blue-100"
+                            ? "bg-blue-50 text-brand border border-blue-100"
                             : "bg-slate-100 text-slate-600 border border-slate-200/60"
                         }`}
                         aria-label={`Open ${cs.title}`}
@@ -687,7 +687,7 @@ function CheckSheetsContent() {
                         className="min-w-0 flex-1 text-left space-y-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-mono font-bold text-[#0052CC] truncate">
+                          <span className="text-[11px] font-mono font-bold text-brand truncate">
                             {cs.code}
                           </span>
                           <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
@@ -718,7 +718,7 @@ function CheckSheetsContent() {
                           type="button"
                           onClick={() => handleOpenEditModal(cs)}
                           title="Edit Checksheet"
-                          className="w-9 h-9 rounded-xl bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-[#0052CC] active:scale-95 flex items-center justify-center transition cursor-pointer"
+                          className="w-9 h-9 rounded-xl bg-slate-100/90 hover:bg-blue-50 text-slate-700 hover:text-brand active:scale-95 flex items-center justify-center transition cursor-pointer"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -773,14 +773,14 @@ function CheckSheetsContent() {
                 <TableBody>
                   {checkSheets.map((cs) => (
                     <TableRow key={cs._id} className="hover:bg-slate-50/80 transition-colors">
-                      <TableCell className="font-mono text-xs text-[#0052CC] font-bold">
+                      <TableCell className="font-mono text-xs text-brand font-bold">
                         {cs.code}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900">{cs.title}</span>
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            <ListChecks className="w-3 h-3 text-[#0052CC]" />
+                            <ListChecks className="w-3 h-3 text-brand" />
                             {cs.fields?.length || 0} pts
                           </span>
                         </div>
@@ -796,7 +796,7 @@ function CheckSheetsContent() {
                       </TableCell>
                       <TableCell>
                         {cs.mandatoryPhotoCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[#0052CC] font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-brand font-semibold">
                             <Camera className="w-3.5 h-3.5" />
                             <span>{cs.mandatoryPhotoCount} required</span>
                           </span>
@@ -817,7 +817,7 @@ function CheckSheetsContent() {
                             size="icon"
                             onClick={() => handleOpenEditModal(cs)}
                             title="Edit Check Sheet & Points"
-                            className="h-8 w-8 text-slate-500 hover:text-[#0052CC] hover:bg-blue-50 cursor-pointer"
+                            className="h-8 w-8 text-slate-500 hover:text-brand hover:bg-blue-50 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </Button>
@@ -944,7 +944,7 @@ function CheckSheetsContent() {
                             {cs.title}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            <span className="font-mono font-semibold text-[#0052CC]">{cs.code}</span> •{" "}
+                            <span className="font-mono font-semibold text-brand">{cs.code}</span> •{" "}
                             {cs.department?.name || "Canteen Kitchen"} • {cs.fields?.length || 0} pts
                           </div>
                         </div>

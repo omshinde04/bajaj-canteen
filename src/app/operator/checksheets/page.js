@@ -184,7 +184,7 @@ export default function OperatorChecksheetsPage() {
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </span>
             <span className="truncate">Daily Checksheets</span>
@@ -201,7 +201,7 @@ export default function OperatorChecksheetsPage() {
           disabled={loading}
           className="border-slate-200 self-start sm:self-auto"
         >
-          <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+          <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin text-brand" : ""}`} />
           Refresh
         </Button>
       </div>
@@ -221,8 +221,8 @@ export default function OperatorChecksheetsPage() {
 
         <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
           <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0052CC] truncate">0–25 Main</span>
-            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-brand truncate">0–25 Main</span>
+            <span className="w-7 h-7 rounded-xl bg-blue-50 text-brand flex items-center justify-center shrink-0">
               <UtensilsCrossed className="w-4 h-4" />
             </span>
           </div>

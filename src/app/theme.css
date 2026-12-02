@@ -1,0 +1,142 @@
+/* ============================================================================
+ * SAVORA CANTEEN — CENTRAL COMMERCIAL DESIGN SYSTEM & THEME TOKENS
+ * ----------------------------------------------------------------------------
+ * Edit ONLY the CSS variables in `:root` (and `--color-brand-primary` for Konsta
+ * mobile sheets) below to restyle the entire platform:
+ * Admin Console, Operator Terminals, OT Supervisors, Login, and Mobile PWA.
+ * ============================================================================ */
+
+:root {
+  /* Core Brand & Action Colors */
+  --theme-primary: #0052cc;
+  --theme-primary-hover: #0041a3;
+  --theme-primary-soft: #eef4ff;
+  --theme-primary-mid: #dbeafe;
+  --theme-primary-border: #c7dbff;
+
+  /* Executive Navy Dark Chrome */
+  --theme-navy: #0a2540;
+  --theme-navy-hover: #13355b;
+  --theme-navy-deep: #06182b;
+
+  /* App Canvas, Surfaces & Borders */
+  --theme-canvas: #f4f6f9;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #f8fafc;
+  --theme-surface-muted: #f1f5f9;
+  --theme-border: #e2e8f0;
+  --theme-border-strong: #cbd5e1;
+
+  /* Typography Ink Hierarchy */
+  --theme-ink: #0f172a;
+  --theme-ink-secondary: #475569;
+  --theme-ink-muted: #64748b;
+
+  /* Semantic Status Palette */
+  --theme-success: #059669;
+  --theme-success-soft: #ecfdf5;
+  --theme-success-border: #a7f3d0;
+
+  --theme-warning: #d97706;
+  --theme-warning-soft: #fffbeb;
+  --theme-warning-border: #fde68a;
+
+  --theme-danger: #e11d48;
+  --theme-danger-soft: #fff1f2;
+  --theme-danger-border: #fecdd3;
+
+  /* Radii & Elevation */
+  --theme-radius-card: 1rem;
+  --theme-radius-control: 0.75rem;
+  --theme-shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --theme-shadow-float: 0 10px 28px -8px rgba(10, 37, 64, 0.14);
+}
+
+@theme {
+  /* Single Global Font Family Across All Screens */
+  --font-sans: var(--font-app-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Konsta Mobile Plugin Primary Color (requires static hex) */
+  --color-brand-primary: #0052cc;
+
+  /* Live Semantic Theme Utilities (bg-brand, text-primary-soft, bg-navy, bg-canvas, etc.) */
+  --color-brand: var(--theme-primary);
+  --color-primary-hover: var(--theme-primary-hover);
+  --color-primary-soft: var(--theme-primary-soft);
+  --color-primary-border: var(--theme-primary-border);
+  --color-navy: var(--theme-navy);
+  --color-navy-hover: var(--theme-navy-hover);
+  --color-navy-deep: var(--theme-navy-deep);
+  --color-canvas: var(--theme-canvas);
+  --color-surface: var(--theme-surface);
+  --color-surface-subtle: var(--theme-surface-subtle);
+  --color-surface-muted: var(--theme-surface-muted);
+
+  /* Unify Legacy Indigo Accent Classes to the Central Commercial Brand Palette */
+  --color-indigo-50: var(--theme-primary-soft);
+  --color-indigo-100: var(--theme-primary-mid);
+  --color-indigo-200: var(--theme-primary-border);
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: var(--theme-primary);
+  --color-indigo-600: var(--theme-primary);
+  --color-indigo-700: var(--theme-primary-hover);
+  --color-indigo-800: #1e40af;
+  --color-indigo-900: var(--theme-navy);
+  --color-indigo-950: var(--theme-navy-deep);
+}
+
+/* Global Font, Color & Smooth Rendering Inheritance */
+html,
+body {
+  background-color: var(--theme-canvas);
+  color: var(--theme-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Reusable Theme-Driven Commercial Primitives */
+.app-page-shell {
+  width: 100%;
+  min-width: 0;
+  max-width: 80rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.app-card-surface {
+  background-color: var(--theme-surface);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-card);
+  box-shadow: var(--theme-shadow-card);
+}
+
+.app-navy-surface {
+  background-color: var(--theme-navy);
+  color: #ffffff;
+  border-radius: var(--theme-radius-card);
+  box-shadow: var(--theme-shadow-float);
+}
+
+.app-badge-brand {
+  background-color: var(--theme-primary-soft);
+  color: var(--theme-primary);
+  border: 1px solid var(--theme-primary-border);
+}
+
+/* Mobile Touch & Ergonomics */
+@media (max-width: 767px) {
+  .app-touch-target {
+    min-height: 44px;
+  }
+}

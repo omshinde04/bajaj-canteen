@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useSidebar } from "@/components/SidebarContext";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
+import { BrandMark } from "@/components/ui/app-ui";
 
 export default function OperatorSidebar() {
   const pathname = usePathname();
@@ -215,22 +216,7 @@ export default function OperatorSidebar() {
       <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-2 pt-1 pb-1">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logos/savora-logo.svg"
-              alt="Savora Canteen"
-              className="w-9 h-9 rounded-xl shadow-xs shrink-0"
-            />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-sm tracking-tight text-[#0A2540]">SAVORA FLOOR</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-[#0052CC] border border-blue-100">
-                  TERMINAL
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">Bajaj Auto Plant II</p>
-            </div>
-          </div>
+          <BrandMark title="SAVORA" badge="FLOOR" subtitle="Bajaj Auto Plant II" />
 
           {isMobile && (
             <button
@@ -272,12 +258,12 @@ export default function OperatorSidebar() {
                     }}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                       isActive
-                        ? "bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-r-2 border-indigo-600"
+                        ? "bg-primary-soft text-brand font-semibold shadow-2xs border-r-2 border-brand"
                         : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <Icon className={`w-4 h-4 ${isActive ? "text-indigo-600" : "text-slate-400"}`} />
+                      <Icon className={`w-4 h-4 ${isActive ? "text-brand" : "text-slate-400"}`} />
                       <span>{item.label}</span>
                     </div>
 
@@ -285,7 +271,7 @@ export default function OperatorSidebar() {
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                           isActive
-                            ? "bg-indigo-600 text-white border-indigo-600"
+                            ? "bg-brand text-white border-brand"
                             : `${item.badgeColor}`
                         }`}
                       >
@@ -300,7 +286,7 @@ export default function OperatorSidebar() {
         </div>
 
         {/* LIVE SHIFT TELEMETRY CARD */}
-        <div className="rounded-xl bg-slate-50 border border-slate-200/90 p-3.5 space-y-2.5">
+        <div className="rounded-xl bg-surface-subtle border border-slate-200/90 p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -314,11 +300,11 @@ export default function OperatorSidebar() {
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] font-medium text-slate-600">
               <span>Shift 1 Active (06:00 - 14:00)</span>
-              <span className="font-mono text-indigo-600 font-bold">{shiftProgress}%</span>
+              <span className="font-mono text-brand font-bold">{shiftProgress}%</span>
             </div>
             <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">
               <div
-                className="bg-indigo-600 h-full rounded-full transition-all duration-500"
+                className="bg-brand h-full rounded-full transition-all duration-500"
                 style={{ width: `${shiftProgress}%` }}
               />
             </div>
@@ -326,15 +312,15 @@ export default function OperatorSidebar() {
         </div>
 
         {/* Plant Facility Badge */}
-        <div className="rounded-xl bg-indigo-50/50 border border-indigo-100/80 p-3 space-y-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-900 uppercase tracking-wider">
-            <Building2 className="w-3 h-3 text-indigo-600" />
+        <div className="rounded-xl bg-primary-soft/60 border border-primary-border/70 p-3 space-y-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold text-navy uppercase tracking-wider">
+            <Building2 className="w-3 h-3 text-brand" />
             <span>Bajaj Auto Plant II</span>
           </div>
-          <p className="text-[11px] text-indigo-950 font-semibold leading-tight truncate">
+          <p className="text-[11px] text-navy font-semibold leading-tight truncate">
             {user?.department?.name ? `${user.department.name} • Terminal` : "Plant Operations • Bay 04"}
           </p>
-          <p className="text-[10px] text-indigo-600 pt-0.5">
+          <p className="text-[10px] text-brand pt-0.5">
             Supervisor Hotline: Ext. 4402
           </p>
         </div>
@@ -347,13 +333,13 @@ export default function OperatorSidebar() {
               onClick={() => {
                 if (isMobile) close();
               }}
-              className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+              className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-brand bg-primary-soft hover:bg-primary-soft/80 border border-primary-border transition cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                <ShieldCheck className="w-4 h-4 text-brand" />
                 <span>Switch to Admin Panel</span>
               </div>
-              <ChevronRight className="w-3.5 h-3.5 text-indigo-400" />
+              <ChevronRight className="w-3.5 h-3.5 text-brand/60" />
             </Link>
           </div>
         )}
@@ -373,7 +359,7 @@ export default function OperatorSidebar() {
             </div>
           ) : (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-700 flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-navy flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
                 {user.name ? user.name[0] : "S"}
               </div>
               <div className="min-w-0">

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/loader";
+import { PageHeader, KpiStatCard } from "@/components/ui/app-ui";
 import { getCachedUser, fetchCurrentUser } from "@/lib/client-session";
 import {
   Clock,
@@ -45,13 +46,13 @@ function HeadcountStepperCard({
 }) {
   const isBlue = accentTone === "blue";
   const ringBorder = isBlue
-    ? "border-blue-200/80 focus-within:border-[#0052CC]"
+    ? "border-blue-200/80 focus-within:border-brand"
     : "border-indigo-200/80 focus-within:border-indigo-600";
   const badgeStyle = isBlue
-    ? "bg-blue-50 text-[#0052CC] border-blue-200/80"
+    ? "bg-blue-50 text-brand border-blue-200/80"
     : "bg-indigo-50 text-indigo-700 border-indigo-200/80";
   const plusBtn = isBlue
-    ? "bg-blue-50 hover:bg-blue-100 text-[#0052CC] border-blue-200/70"
+    ? "bg-blue-50 hover:bg-blue-100 text-brand border-blue-200/70"
     : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200/70";
   const num = Math.max(0, Number(value) || 0);
 
@@ -64,7 +65,7 @@ function HeadcountStepperCard({
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isBlue ? "bg-[#0052CC]" : "bg-indigo-600"
+                isBlue ? "bg-brand" : "bg-indigo-600"
               }`}
             />
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
@@ -100,7 +101,7 @@ function HeadcountStepperCard({
             const raw = e.target.value;
             onChange(raw === "" ? "" : Math.max(0, Number(raw) || 0));
           }}
-          className="font-mono text-2xl sm:text-3xl font-extrabold text-center text-[#0A2540] h-11 sm:h-12 tabular-nums bg-slate-50/70 border-slate-200 rounded-xl"
+          className="font-mono text-2xl sm:text-3xl font-extrabold text-center text-navy h-11 sm:h-12 tabular-nums bg-slate-50/70 border-slate-200 rounded-xl"
           placeholder="0"
         />
 
@@ -308,10 +309,10 @@ export default function OvertimeOperatorPage() {
   if (currentUser && ["OPERATOR_1", "OPERATOR_2", "OPERATOR_3"].includes(currentUser.role?.code)) {
     return (
       <div className="max-w-xl mx-auto my-12 p-6 sm:p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
-        <div className="w-12 h-12 bg-blue-50 text-[#0052CC] rounded-2xl flex items-center justify-center mx-auto">
+        <div className="w-12 h-12 bg-blue-50 text-brand rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-extrabold text-[#0A2540]">Overtime Register Restricted</h2>
+        <h2 className="text-lg font-extrabold text-navy">Overtime Register Restricted</h2>
         <p className="text-xs text-slate-600 leading-relaxed">
           Department Overtime (OT) registration is managed exclusively by designated <b>OT Supervisors</b>.
           You are signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
@@ -325,7 +326,7 @@ export default function OvertimeOperatorPage() {
               : "/operator/tea-delivery"
           }
         >
-          <Button className="mt-2 bg-[#0052CC] hover:bg-[#0041A3] text-white text-xs rounded-xl">
+          <Button className="mt-2 bg-brand hover:bg-primary-hover text-white text-xs rounded-xl">
             Go to Your Assigned Workspace &rarr;
           </Button>
         </Link>
@@ -339,68 +340,59 @@ export default function OvertimeOperatorPage() {
 
   return (
     <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-4 font-sans">
-      {/* TOP HEADER BAR (NATIVE COMPACT MOBILE + EXECUTIVE DESKTOP) */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Clock className="w-5 h-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {!currentUser ? (
-                <span className="h-5 w-32 rounded-full bg-slate-100 animate-pulse inline-block" />
-              ) : (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/80 inline-flex items-center gap-1">
-                  {isSupervisorLocked ? <Lock className="w-2.5 h-2.5" /> : <Building2 className="w-2.5 h-2.5" />}
-                  <span className="truncate max-w-[180px] sm:max-w-none">
-                    {activeDepartment?.name || "Plant Overtime Roster"}
-                  </span>
-                </span>
-              )}
-              {currentUser?.name && (
-                <span className="hidden sm:inline-flex text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                  {currentUser.name}
-                </span>
-              )}
+      <PageHeader
+        icon={Clock}
+        eyebrow={
+          !currentUser ? (
+            <span className="h-5 w-32 rounded-full bg-slate-100 animate-pulse inline-block" />
+          ) : (
+            <span className="text-[10px] font-bold uppercase tracking-wider text-brand bg-primary-soft px-2 py-0.5 rounded-full border border-primary-border inline-flex items-center gap-1">
+              {isSupervisorLocked ? <Lock className="w-2.5 h-2.5" /> : <Building2 className="w-2.5 h-2.5" />}
+              <span className="truncate max-w-[180px] sm:max-w-none">
+                {activeDepartment?.name || "Plant Overtime Roster"}
+              </span>
+            </span>
+          )
+        }
+        eyebrowRight={
+          currentUser?.name ? (
+            <span className="hidden sm:inline-flex text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+              {currentUser.name}
+            </span>
+          ) : null
+        }
+        title="Overtime (OT) Roster"
+        subtitle="Log 2h & 3h overtime headcount for canteen refreshment allocation"
+        actions={
+          <>
+            <div className="flex items-center gap-2 bg-surface-subtle border border-slate-200 rounded-xl px-3 h-10 text-xs flex-1 sm:flex-none">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <input
+                type="date"
+                value={date}
+                max={todayMax}
+                onChange={(e) => {
+                  if (e.target.value <= todayMax) setDate(e.target.value);
+                }}
+                aria-label="Select Overtime Date"
+                className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer w-full"
+              />
             </div>
-            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] mt-1 truncate">
-              Overtime (OT) Roster
-            </h1>
-            <p className="text-[11px] sm:text-xs text-slate-500 truncate">
-              Log 2h &amp; 3h overtime headcount for canteen refreshment allocation
-            </p>
-          </div>
-        </div>
 
-        {/* DATE PICKER & REFRESH */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 h-10 text-xs flex-1 sm:flex-none">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <input
-              type="date"
-              value={date}
-              max={todayMax}
-              onChange={(e) => {
-                if (e.target.value <= todayMax) setDate(e.target.value);
-              }}
-              aria-label="Select Overtime Date"
-              className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer w-full"
-            />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={fetchData}
-            disabled={loading}
-            title="Refresh"
-            className="h-10 w-10 rounded-xl shrink-0"
-          >
-            <RotateCcw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
-          </Button>
-        </div>
-      </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={fetchData}
+              disabled={loading}
+              title="Refresh"
+              className="h-10 w-10 rounded-xl shrink-0"
+            >
+              <RotateCcw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
       {/* FEEDBACK TOAST BANNER */}
       {feedback && (
@@ -431,79 +423,51 @@ export default function OvertimeOperatorPage() {
 
       {/* 4 COMPACT KPI CARDS (2x2 MOBILE / 4-COL DESKTOP) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-              2-Hour OT
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
-              <Clock className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
-            {summary?.totalTwoHour || 0}
-          </div>
-          <p className="text-[10px] text-slate-500 truncate">+2h shift headcount</p>
-        </Card>
+        <KpiStatCard
+          label="2-Hour OT"
+          value={summary?.totalTwoHour || 0}
+          subtitle="+2h shift headcount"
+          icon={Clock}
+          tone="brand"
+        />
 
-        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-              3-Hour OT
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
-            {summary?.totalThreeHour || 0}
-          </div>
-          <p className="text-[10px] text-slate-500 truncate">+3h shift headcount</p>
-        </Card>
+        <KpiStatCard
+          label="3-Hour OT"
+          value={summary?.totalThreeHour || 0}
+          subtitle="+3h shift headcount"
+          icon={TrendingUp}
+          tone="brand"
+        />
 
-        <Card className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/40 border-emerald-200/80 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-800 truncate">
-              Total Pool
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <Users className="w-3.5 h-3.5" />
-            </span>
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-700 font-mono tabular-nums">
-            {summary?.grandTotal || 0}
-          </div>
-          <p className="text-[10px] text-emerald-700/80 truncate">Canteen packs needed</p>
-        </Card>
+        <KpiStatCard
+          label="Total Pool"
+          value={summary?.grandTotal || 0}
+          subtitle="Canteen packs needed"
+          icon={Users}
+          tone="emerald"
+        />
 
-        <Card className="p-3.5 sm:p-4 rounded-2xl border-slate-200/90 shadow-2xs space-y-1">
-          {!currentUser ? (
+        {!currentUser ? (
+          <Card className="p-3.5 sm:p-4 space-y-2">
             <div className="space-y-2 animate-pulse">
               <div className="h-3 bg-slate-100 rounded w-20" />
               <div className="h-7 bg-slate-100 rounded w-16" />
               <div className="h-2.5 bg-slate-100 rounded w-24" />
             </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                  {isSupervisorLocked ? "Shifts Done" : "Bays Logged"}
-                </span>
-                <span className="w-7 h-7 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                  <Building2 className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <div className="text-2xl font-extrabold text-[#0A2540] font-mono tabular-nums">
-                {isSupervisorLocked
-                  ? `${loggedShiftCount} / 4`
-                  : `${summary?.departmentsLogged || 0} / ${summary?.totalDepartments || 6}`}
-              </div>
-              <p className="text-[10px] text-slate-500 truncate">
-                {isSupervisorLocked ? "Shifts submitted today" : "Departments today"}
-              </p>
-            </>
-          )}
-        </Card>
+          </Card>
+        ) : (
+          <KpiStatCard
+            label={isSupervisorLocked ? "Shifts Done" : "Bays Logged"}
+            value={
+              isSupervisorLocked
+                ? `${loggedShiftCount} / 4`
+                : `${summary?.departmentsLogged || 0} / ${summary?.totalDepartments || 6}`
+            }
+            subtitle={isSupervisorLocked ? "Shifts submitted today" : "Departments today"}
+            icon={Building2}
+            tone="navy"
+          />
+        )}
       </div>
 
       {/* COMPACT SEGMENTED SHIFT SWITCHER */}
@@ -528,7 +492,7 @@ export default function OvertimeOperatorPage() {
                 onClick={() => setSelectedShift(s.id)}
                 className={`p-2.5 sm:p-3 rounded-xl border text-left transition active:scale-[0.98] cursor-pointer relative ${
                   isSelected
-                    ? "bg-[#0A2540] text-white border-[#0A2540] shadow-xs"
+                    ? "bg-navy text-white border-navy shadow-xs"
                     : "bg-slate-50/90 text-slate-800 hover:bg-slate-100 border-slate-200/90"
                 }`}
               >
@@ -566,12 +530,12 @@ export default function OvertimeOperatorPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 pb-3.5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-brand bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                   {shiftLogMap[selectedShift] ? "Update Entry" : "New Entry"}
                 </span>
                 <span className="text-[11px] font-mono text-slate-400">{date}</span>
               </div>
-              <h2 className="text-base sm:text-xl font-extrabold text-[#0A2540] mt-1">
+              <h2 className="text-base sm:text-xl font-extrabold text-navy mt-1">
                 {currentShiftObj.name} Headcount
               </h2>
             </div>
@@ -580,7 +544,7 @@ export default function OvertimeOperatorPage() {
               <div className="h-8 w-36 rounded-xl bg-slate-100 animate-pulse self-start sm:self-auto" />
             ) : isSupervisorLocked ? (
               <div className="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-800 self-start sm:self-auto">
-                <Building2 className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                <Building2 className="w-3.5 h-3.5 text-brand shrink-0" />
                 <span className="truncate max-w-[200px]">
                   {activeDepartment?.name || "Assigned Department"}
                 </span>
@@ -592,7 +556,7 @@ export default function OvertimeOperatorPage() {
                   value={selectedDeptId}
                   onChange={(e) => setSelectedDeptId(e.target.value)}
                   aria-label="Select Department"
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 h-9 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer w-full sm:w-auto"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 h-9 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand cursor-pointer w-full sm:w-auto"
                 >
                   {departments.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -625,7 +589,7 @@ export default function OvertimeOperatorPage() {
             </div>
 
             {/* CLEAN ALIGNED TOTAL & REFRESHMENT ALLOCATION BAR */}
-            <div className="rounded-2xl bg-[#0A2540] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl bg-navy text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
                   Total Shift Overtime Headcount
@@ -669,7 +633,7 @@ export default function OvertimeOperatorPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="w-full h-12 rounded-2xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold text-sm shadow-sm active:scale-[0.99] transition cursor-pointer"
+              className="w-full h-12 rounded-2xl bg-brand hover:bg-primary-hover text-white font-bold text-sm shadow-sm active:scale-[0.99] transition cursor-pointer"
             >
               {saving ? <Spinner className="mr-2" /> : <Save className="w-4 h-4 mr-2" />}
               <span>Commit Overtime Headcount ({totalOvertime} Workers)</span>
@@ -682,15 +646,15 @@ export default function OvertimeOperatorPage() {
           <Card className="p-4 sm:p-5 rounded-2xl bg-white border-slate-200/90 shadow-2xs space-y-3.5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-[#0A2540] flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-[#0052CC] shrink-0" />
+                <h3 className="text-sm font-extrabold text-navy flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-brand shrink-0" />
                   <span className="truncate">Today&apos;s OT Submissions</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   Tap any entry to edit ({date})
                 </p>
               </div>
-              <span className="text-[10px] font-mono font-bold text-[#0052CC] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full shrink-0">
+              <span className="text-[10px] font-mono font-bold text-brand bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full shrink-0">
                 {logs.length} Logged
               </span>
             </div>
@@ -718,7 +682,7 @@ export default function OvertimeOperatorPage() {
                       }}
                       className={`w-full text-left p-3 rounded-xl border transition text-xs space-y-1.5 cursor-pointer ${
                         isCurrent
-                          ? "bg-blue-50/70 border-[#0052CC]/40 ring-1 ring-[#0052CC]/20"
+                          ? "bg-blue-50/70 border-brand/40 ring-1 ring-brand/20"
                           : "bg-slate-50/80 border-slate-200/70 hover:bg-slate-100/80"
                       }`}
                     >
@@ -726,7 +690,7 @@ export default function OvertimeOperatorPage() {
                         <span className="font-bold text-slate-900 truncate">
                           {l.departmentName || "Department"}
                         </span>
-                        <span className="font-mono font-bold text-[#0052CC] bg-white border border-blue-200 px-1.5 py-0.5 rounded text-[10px] shrink-0">
+                        <span className="font-mono font-bold text-brand bg-white border border-blue-200 px-1.5 py-0.5 rounded text-[10px] shrink-0">
                           {l.shift}
                         </span>
                       </div>

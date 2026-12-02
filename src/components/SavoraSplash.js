@@ -70,7 +70,7 @@ export default function SavoraSplash({ durationMs = 2200 }) {
       />
       <div
         aria-hidden="true"
-        className="absolute -bottom-32 right-1/4 w-[320px] sm:w-[460px] h-[320px] sm:h-[460px] rounded-full bg-[#0052CC]/25 blur-[130px] pointer-events-none"
+        className="absolute -bottom-32 right-1/4 w-[320px] sm:w-[460px] h-[320px] sm:h-[460px] rounded-full bg-brand/25 blur-[130px] pointer-events-none"
       />
 
       {/* Top Status Strip */}

@@ -12,7 +12,7 @@ export const metadata = {
 export default function OperatorLayout({ children }) {
   return (
     <SidebarProvider>
-      <div className="h-[100dvh] w-full bg-[#F4F5F7] text-slate-900 flex font-sans overflow-hidden selection:bg-[#0052CC] selection:text-white">
+      <div className="h-[100dvh] w-full bg-canvas text-slate-900 flex font-sans overflow-hidden selection:bg-brand selection:text-white">
         {/* Responsive Operator Sidebar (Permanent on desktop >= lg, slide-out drawer on mobile < lg) */}
         <Suspense fallback={<div className="hidden lg:flex w-64 bg-white border-r border-slate-200 shrink-0 h-[100dvh]" />}>
           <OperatorSidebar />

@@ -1,76 +1,14 @@
 @import "tailwindcss";
 @import "konsta/react/theme.css";
+@import "./theme.css";
 
-@theme inline {
-  --color-primary: #0052CC;
-  --color-brand-indigo: #4F46E5;
-  --color-brand-blue: #0052CC;
-  --color-brand-emerald: #10B981;
-  --color-brand-amber: #F59E0B;
-  --color-surface-white: #FFFFFF;
-  --color-surface-slate: #F4F5F7;
-
-  --font-gilroy: "Gilroy", var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
-}
-
-:root {
-  --background: #F8FAFC;
-  --foreground: #0F172A;
-  --brand-indigo: #4F46E5;
-  --brand-blue: #2563EB;
-  --brand-emerald: #10B981;
-  --brand-amber: #F59E0B;
-}
-
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-Regular'), local('Gilroy');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-Medium');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-SemiBold'), local('Gilroy-Semibold');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-Bold');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-body {
-  background-color: #F8FAFC;
-  color: #0F172A;
-  font-family: "Gilroy", var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Hide scrollbar for Chrome, Safari and Opera */
+/* Hide scrollbar utility while preserving touch/wheel scroll */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-/* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Native Mobile App Ergonomics & Safe Areas */
@@ -86,6 +24,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Prevent iOS Safari input auto-zoom below 16px on touch viewports */
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   select,
@@ -103,15 +42,17 @@ body {
     margin: 12mm 10mm 12mm 10mm;
   }
 
-  /* Force exact color reproduction and disable browser quirks */
-  *, *:before, *:after {
+  *,
+  *:before,
+  *:after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  html, body {
+  html,
+  body {
     height: auto !important;
     min-height: auto !important;
     max-height: none !important;
@@ -122,16 +63,32 @@ body {
     line-height: 1.3 !important;
   }
 
-  /* CRITICAL: Chrome / Blink clips multi-page printing if any ancestor or wrapper has overflow: auto/scroll/hidden or fixed height */
-  div, main, section, article, table, tbody, thead, tr, td, th,
-  .overflow-x-auto, .overflow-y-auto, .overflow-auto, [class*="overflow-"] {
+  div,
+  main,
+  section,
+  article,
+  table,
+  tbody,
+  thead,
+  tr,
+  td,
+  th,
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto,
+  [class*="overflow-"] {
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
   }
 
-  /* Force hide all navigation chrome, sidebar, header, buttons, inputs and non-print UI */
-  header, aside, nav, button, input, select, .print\:hidden {
+  header,
+  aside,
+  nav,
+  button,
+  input,
+  select,
+  .print\:hidden {
     display: none !important;
   }
 
@@ -144,7 +101,6 @@ body {
     display: block !important;
   }
 
-  /* Table multi-page flow and repeating headers */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
@@ -158,7 +114,6 @@ body {
     display: table-footer-group !important;
   }
 
-  /* Prevent row splitting across page breaks */
   tr {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
@@ -180,27 +135,29 @@ body {
     border-bottom: 1px solid #e2e8f0 !important;
   }
 
-  /* Keep headings with their tables to avoid orphan headers at the bottom of a page */
-  h1, h2, h3, h4, h5 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
     page-break-after: avoid !important;
     break-after: avoid !important;
   }
 
-  /* For sections that must stay together (e.g. 3-tier sign-off footer, KPI strip) */
   .print-avoid-break,
   .print\:break-inside-avoid {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
-  /* Display hidden table rows when printing so all paginated records print */
   .print-show-row,
   .print\:table-row {
     display: table-row !important;
   }
 
-  /* Crisp borders on badges in black-and-white or color print */
-  .badge, [class*="badge"], span[class*="rounded"] {
+  .badge,
+  [class*="badge"],
+  span[class*="rounded"] {
     border: 1px solid #cbd5e1 !important;
   }
 }
@@ -233,6 +190,3 @@ body {
   transform-origin: left center;
   animation: savoraProgress 2.1s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
 }
-
-
-

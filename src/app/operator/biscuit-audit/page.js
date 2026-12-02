@@ -239,7 +239,7 @@ export default function BiscuitAuditPage() {
         <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-[#0A2540]">Biscuit Audit Restricted</h2>
+        <h2 className="text-lg font-bold text-navy">Biscuit Audit Restricted</h2>
         <p className="text-xs text-slate-600">
           Biscuit inventory audit is managed jointly by <b>Operator 1 and Operator 2</b>. You are currently signed in
           as{" "}
@@ -249,7 +249,7 @@ export default function BiscuitAuditPage() {
           .
         </p>
         <Link href={user.role?.code === "OPERATOR_3" ? "/operator/tea-delivery" : "/operator/overtime"}>
-          <Button className="mt-2 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white text-xs">
+          <Button className="mt-2 rounded-xl bg-brand hover:bg-primary-hover text-white text-xs">
             Go to Your Assigned Workspace
           </Button>
         </Link>
@@ -263,11 +263,11 @@ export default function BiscuitAuditPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <Package className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate">
                 Biscuit Pantry Audit
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
@@ -283,13 +283,13 @@ export default function BiscuitAuditPage() {
             aria-label="Sync pantry stock"
             className="md:hidden h-9 w-9 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           </button>
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
           <div className="flex-1 md:flex-none flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl px-3 h-10 shadow-2xs">
-            <Calendar className="w-4 h-4 text-[#0052CC] shrink-0" />
+            <Calendar className="w-4 h-4 text-brand shrink-0" />
             <input
               type="date"
               value={selectedDate}
@@ -305,7 +305,7 @@ export default function BiscuitAuditPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
-                className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
+                className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
               >
                 Today
               </button>
@@ -319,7 +319,7 @@ export default function BiscuitAuditPage() {
             title="Sync Audit Data"
             className="hidden md:flex h-10 px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 items-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-brand" : ""}`} />
             <span>Sync</span>
           </button>
         </div>
@@ -349,7 +349,7 @@ export default function BiscuitAuditPage() {
           <button
             type="button"
             onClick={() => setRulesOpen((v) => !v)}
-            className="sm:hidden inline-flex items-center gap-1 text-[11px] font-bold text-[#0052CC] bg-blue-50 px-2.5 py-1 rounded-lg shrink-0 cursor-pointer"
+            className="sm:hidden inline-flex items-center gap-1 text-[11px] font-bold text-brand bg-blue-50 px-2.5 py-1 rounded-lg shrink-0 cursor-pointer"
           >
             <span>Rules</span>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${rulesOpen ? "rotate-180" : ""}`} />
@@ -358,7 +358,7 @@ export default function BiscuitAuditPage() {
 
         {data?.recentActivity && data.recentActivity.length > 0 && (
           <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 px-2.5 py-1 rounded-xl truncate max-w-full sm:max-w-sm">
-            <span className="font-bold text-[#0A2540]">{data.recentActivity[0].sender}: </span>
+            <span className="font-bold text-navy">{data.recentActivity[0].sender}: </span>
             <span>{data.recentActivity[0].message}</span>
           </div>
         )}
@@ -367,7 +367,7 @@ export default function BiscuitAuditPage() {
       {/* MOBILE COLLAPSIBLE RULES DRAWER */}
       {rulesOpen && (
         <div className="sm:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 space-y-2 text-xs text-slate-600">
-          <p className="font-bold text-[#0A2540]">Floor Inventory Roll-Over Rule</p>
+          <p className="font-bold text-navy">Floor Inventory Roll-Over Rule</p>
           <p className="text-[11px] leading-relaxed">
             Closing Balance = Opening Stock + Fresh Deliveries &minus; (Shift 1 + Shift 2 Issued). Remaining packets
             carry forward automatically as tomorrow&apos;s opening count.
@@ -391,7 +391,7 @@ export default function BiscuitAuditPage() {
               }}
               className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-95 ${
                 isSelected
-                  ? "bg-[#0A2540] text-white shadow-xs"
+                  ? "bg-navy text-white shadow-xs"
                   : "bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -445,9 +445,9 @@ export default function BiscuitAuditPage() {
           <CardHeader className="border-b border-slate-100 pb-3.5 px-4 sm:px-6 pt-4 sm:pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <CardTitle className="text-base sm:text-lg font-extrabold text-[#0A2540] flex items-center gap-2">
+                <CardTitle className="text-base sm:text-lg font-extrabold text-navy flex items-center gap-2">
                   <span>{currentProductObj?.name}</span>
-                  <span className="text-[11px] font-mono font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-mono font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md">
                     {currentProductObj?.code}
                   </span>
                 </CardTitle>
@@ -465,7 +465,7 @@ export default function BiscuitAuditPage() {
 
           <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-5">
             {/* LIVE 3-PILL BALANCE EQUATION STRIP */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-[#0A2540] text-white rounded-2xl p-3 sm:p-4">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-navy text-white rounded-2xl p-3 sm:p-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
                   Available
@@ -510,8 +510,8 @@ export default function BiscuitAuditPage() {
                 {/* 1. OPENING STOCK */}
                 <div className="bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
+                    <label className="text-xs font-bold text-navy flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-brand" />
                       <span>1. Opening Stock</span>
                     </label>
                     {currentAuditEntry?.hasPrevious ? (
@@ -546,7 +546,7 @@ export default function BiscuitAuditPage() {
                         <button
                           type="button"
                           onClick={() => setOpeningStock(currentAuditEntry.previousClosingStock)}
-                          className="text-[10px] text-[#0052CC] hover:underline font-bold cursor-pointer shrink-0 ml-2"
+                          className="text-[10px] text-brand hover:underline font-bold cursor-pointer shrink-0 ml-2"
                         >
                           Reset ({currentAuditEntry.previousClosingStock})
                         </button>
@@ -557,14 +557,14 @@ export default function BiscuitAuditPage() {
                 {/* 2. FRESH DELIVERIES */}
                 <div className="bg-blue-50/35 p-3.5 rounded-2xl border border-blue-200/70 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
-                      <Truck className="w-3.5 h-3.5 text-[#0052CC]" />
+                    <label className="text-xs font-bold text-navy flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-brand" />
                       <span>2. Fresh Deliveries</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setDeliveryModalOpen(true)}
-                      className="text-[11px] font-bold text-[#0052CC] bg-white hover:bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition cursor-pointer inline-flex items-center gap-1 active:scale-95 shrink-0"
+                      className="text-[11px] font-bold text-brand bg-white hover:bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition cursor-pointer inline-flex items-center gap-1 active:scale-95 shrink-0"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Add Batch</span>
@@ -578,7 +578,7 @@ export default function BiscuitAuditPage() {
                     value={newAddedStock}
                     onChange={(e) => setNewAddedStock(e.target.value)}
                     placeholder="e.g. 4000"
-                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-[#0052CC] text-lg border-blue-200 focus:border-[#0052CC] tabular-nums"
+                    className="h-11 rounded-xl bg-white font-mono font-extrabold text-brand text-lg border-blue-200 focus:border-brand tabular-nums"
                   />
 
                   {deliveries.length > 0 ? (
@@ -589,8 +589,8 @@ export default function BiscuitAuditPage() {
                       {deliveries.map((b, idx) => (
                         <div key={idx} className="flex items-center justify-between py-0.5 text-[11px] text-slate-700">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] shrink-0" />
-                            <span className="font-mono font-bold text-[#0A2540] tabular-nums">+{b.quantity}</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
+                            <span className="font-mono font-bold text-navy tabular-nums">+{b.quantity}</span>
                             <span className="text-slate-400 truncate">
                               {b.time || "Logged"}
                               {b.note ? ` • ${b.note}` : ""}
@@ -615,7 +615,7 @@ export default function BiscuitAuditPage() {
                 {/* 3. SHIFT 1 CONSUMED */}
                 <div className="bg-amber-50/40 p-3.5 rounded-2xl border border-amber-200/70 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0A2540]">3. Shift 1 Issued</label>
+                    <label className="text-xs font-bold text-navy">3. Shift 1 Issued</label>
                     <span className="text-[10px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">
                       Morning
                     </span>
@@ -635,7 +635,7 @@ export default function BiscuitAuditPage() {
                 {/* 4. SHIFT 2 CONSUMED */}
                 <div className="bg-amber-50/40 p-3.5 rounded-2xl border border-amber-200/70 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0A2540]">4. Shift 2 Issued</label>
+                    <label className="text-xs font-bold text-navy">4. Shift 2 Issued</label>
                     <span className="text-[10px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">
                       Evening
                     </span>
@@ -689,7 +689,7 @@ export default function BiscuitAuditPage() {
                 <Button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold shadow-xs"
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-brand hover:bg-primary-hover text-white font-bold shadow-xs"
                 >
                   {saving ? (
                     <>
@@ -712,14 +712,14 @@ export default function BiscuitAuditPage() {
         <div className="space-y-4">
           <Card className="hidden sm:block bg-white border-slate-200/90 rounded-2xl shadow-xs">
             <CardHeader className="pb-2.5 border-b border-slate-100">
-              <CardTitle className="text-sm font-bold text-[#0A2540] flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#0052CC]" />
+              <CardTitle className="text-sm font-bold text-navy flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-brand" />
                 <span>Floor Inventory Rules</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-3.5 space-y-2.5 text-xs text-slate-600">
               <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-100 space-y-1">
-                <span className="font-bold text-[#0A2540] block">Automatic Roll-Over</span>
+                <span className="font-bold text-navy block">Automatic Roll-Over</span>
                 <p className="text-slate-600 text-[11px] leading-relaxed">
                   Closing Balance = Opening + Deliveries &minus; Shift Issues. Remaining packets carry forward to next day.
                 </p>
@@ -742,7 +742,7 @@ export default function BiscuitAuditPage() {
           {/* ALL 5 PRODUCTS GROUPED LIST */}
           <Card className="bg-white border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
             <CardHeader className="pb-2.5 border-b border-slate-100 px-4 pt-3.5">
-              <CardTitle className="text-sm font-bold text-[#0A2540] flex items-center justify-between">
+              <CardTitle className="text-sm font-bold text-navy flex items-center justify-between">
                 <span>All 5 Products</span>
                 <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">{selectedDate}</span>
               </CardTitle>
@@ -763,8 +763,8 @@ export default function BiscuitAuditPage() {
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#0A2540] flex items-center gap-1.5">
-                        {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] shrink-0" />}
+                      <div className="text-xs font-bold text-navy flex items-center gap-1.5">
+                        {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />}
                         <span className="truncate">{entry.productName}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
@@ -792,8 +792,8 @@ export default function BiscuitAuditPage() {
         <CardHeader className="border-b border-slate-100 px-4 sm:px-6 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold text-[#0A2540] flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#0052CC]" />
+              <CardTitle className="text-sm sm:text-base font-bold text-navy flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-brand" />
                 <span>Ledger History: {currentProductObj?.name}</span>
               </CardTitle>
               <p className="text-[11px] text-slate-500 mt-0.5">Daily opening, additions, shift issues &amp; roll-over</p>
@@ -820,7 +820,7 @@ export default function BiscuitAuditPage() {
                   className={`p-3.5 space-y-2 ${row.date === selectedDate ? "bg-blue-50/40" : ""}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#0A2540] font-mono tabular-nums flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-navy font-mono tabular-nums flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       {row.date}
                     </span>
@@ -834,8 +834,8 @@ export default function BiscuitAuditPage() {
                       <p className="text-xs font-bold text-slate-800">{row.openingStock}</p>
                     </div>
                     <div className="bg-blue-50/70 rounded-xl py-1 px-1">
-                      <p className="text-[9px] font-sans uppercase text-[#0052CC] font-semibold">Added</p>
-                      <p className="text-xs font-bold text-[#0052CC]">+{row.newAddedStock || 0}</p>
+                      <p className="text-[9px] font-sans uppercase text-brand font-semibold">Added</p>
+                      <p className="text-xs font-bold text-brand">+{row.newAddedStock || 0}</p>
                     </div>
                     <div className="bg-slate-50 rounded-xl py-1 px-1">
                       <p className="text-[9px] font-sans uppercase text-slate-400 font-semibold">S1/S2</p>
@@ -898,7 +898,7 @@ export default function BiscuitAuditPage() {
                         <TableCell className="font-semibold text-slate-900 font-mono tabular-nums">
                           {row.openingStock}
                         </TableCell>
-                        <TableCell className="text-[#0052CC] font-semibold font-mono tabular-nums">
+                        <TableCell className="text-brand font-semibold font-mono tabular-nums">
                           {row.newAddedStock > 0 ? `+${row.newAddedStock}` : "0"}
                         </TableCell>
                         <TableCell className="text-slate-700 font-mono tabular-nums">{row.shift1Consumption}</TableCell>
@@ -925,8 +925,8 @@ export default function BiscuitAuditPage() {
       <Dialog open={deliveryModalOpen} onOpenChange={setDeliveryModalOpen}>
         <DialogContent className="max-w-md bg-white rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#0A2540] flex items-center gap-2">
-              <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+            <DialogTitle className="text-base font-bold text-navy flex items-center gap-2">
+              <span className="w-7 h-7 rounded-xl bg-blue-50 text-brand flex items-center justify-center">
                 <Truck className="w-4 h-4" />
               </span>
               <span>Add Delivery Batch ({currentProductObj?.name})</span>
@@ -944,7 +944,7 @@ export default function BiscuitAuditPage() {
                 value={batchQuantity}
                 onChange={(e) => setBatchQuantity(e.target.value)}
                 autoFocus
-                className="h-11 rounded-xl text-lg font-mono font-extrabold text-[#0A2540] tabular-nums"
+                className="h-11 rounded-xl text-lg font-mono font-extrabold text-navy tabular-nums"
               />
 
               <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
@@ -953,7 +953,7 @@ export default function BiscuitAuditPage() {
                     key={num}
                     type="button"
                     onClick={() => setBatchQuantity(String(num))}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-[#0052CC] text-[11px] font-mono font-bold text-slate-700 border border-slate-200 transition cursor-pointer tabular-nums"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-brand text-[11px] font-mono font-bold text-slate-700 border border-slate-200 transition cursor-pointer tabular-nums"
                   >
                     +{num}
                   </button>
@@ -986,7 +986,7 @@ export default function BiscuitAuditPage() {
               <Button
                 type="submit"
                 disabled={!batchQuantity || Number(batchQuantity) <= 0}
-                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold cursor-pointer"
+                className="rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add to Stock</span>

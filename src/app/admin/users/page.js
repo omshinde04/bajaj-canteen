@@ -230,7 +230,7 @@ export default function UsersPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
         <div>
           <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <Users className="w-5 h-5" />
             </span>
             <span>User Access Management</span>
@@ -341,7 +341,7 @@ export default function UsersPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-slate-900 truncate">{u.name}</div>
-                  <div className="text-[11px] font-mono text-[#0052CC]">{u.employeeId}</div>
+                  <div className="text-[11px] font-mono text-brand">{u.employeeId}</div>
                   <div className="text-xs text-slate-500 truncate mt-0.5">{u.email}</div>
                 </div>
                 {u.isActive ? (
@@ -546,7 +546,7 @@ export default function UsersPage() {
                 <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider block">
                   Corporate / Outlook Email Address *
                 </label>
-                <span className="text-[10px] text-[#0052CC] font-medium">Used for login &amp; OTP</span>
+                <span className="text-[10px] text-brand font-medium">Used for login &amp; OTP</span>
               </div>
               <Input
                 type="email"

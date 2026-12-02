@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useSidebar } from "@/components/SidebarContext";
 import { logoutSession } from "@/lib/client-session";
+import { BrandMark } from "@/components/ui/app-ui";
 
 export default function AdminSidebar() {
   const pathname = usePathname();
@@ -96,20 +97,7 @@ export default function AdminSidebar() {
       <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-2 pt-1 pb-1">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-600 flex items-center justify-center font-bold text-white shadow-xs">
-              B
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm tracking-tight text-slate-900">BAJAJ CANTEEN</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
-                  ADMIN
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">Operations &amp; Governance</p>
-            </div>
-          </div>
+          <BrandMark title="SAVORA" badge="ADMIN" subtitle="Bajaj Auto Plant II" />
 
           {isMobile && (
             <button
@@ -142,7 +130,7 @@ export default function AdminSidebar() {
                   }}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isActive
-                      ? "bg-indigo-50 text-indigo-700 font-semibold shadow-2xs border-r-2 border-indigo-600"
+                      ? "bg-primary-soft text-brand font-semibold shadow-2xs border-r-2 border-brand"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   }`}
                 >
@@ -150,7 +138,7 @@ export default function AdminSidebar() {
                     <Icon
                       className={`w-4 h-4 ${
                         isActive
-                          ? "text-indigo-600"
+                          ? "text-brand"
                           : item.highlight
                           ? "text-amber-500"
                           : "text-slate-400"
@@ -163,7 +151,7 @@ export default function AdminSidebar() {
                     <span
                       className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                         isActive
-                          ? "bg-indigo-600 text-white"
+                          ? "bg-brand text-white"
                           : item.highlight
                           ? "bg-amber-50 text-amber-700 border border-amber-200"
                           : "bg-slate-100 text-slate-600"
@@ -217,7 +205,7 @@ export default function AdminSidebar() {
       <div className="p-3 border-t border-slate-200 bg-slate-50/90 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-navy flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-xs">
               {user.name ? user.name[0] : "A"}
             </div>
             <div className="min-w-0">
@@ -225,7 +213,7 @@ export default function AdminSidebar() {
                 {user.name}
               </div>
               <div className="text-[10px] text-slate-500 font-mono truncate flex items-center gap-1">
-                <span className="text-indigo-700 font-semibold">{user.role?.name || "Administrator"}</span>
+                <span className="text-brand font-semibold">{user.role?.name || "Administrator"}</span>
               </div>
             </div>
           </div>

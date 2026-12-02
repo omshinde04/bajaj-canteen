@@ -558,11 +558,11 @@ export default function ReportDispatchPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 sm:pb-4">
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <MailCheck className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate">
                 Report Dispatch
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
@@ -583,7 +583,7 @@ export default function ReportDispatchPage() {
           >
             <RefreshCw
               className={`w-4 h-4 ${
-                loading || cronLoading ? "animate-spin text-[#0052CC]" : ""
+                loading || cronLoading ? "animate-spin text-brand" : ""
               }`}
             />
           </button>
@@ -597,7 +597,7 @@ export default function ReportDispatchPage() {
                 variant="default"
                 size="sm"
                 onClick={openCreateModal}
-                className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs"
+                className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold shadow-xs"
               >
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>Add Recipient</span>
@@ -629,7 +629,7 @@ export default function ReportDispatchPage() {
               size="sm"
               onClick={handleExecuteCronNow}
               disabled={cronExecuting}
-              className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs"
+              className="flex-1 md:flex-none h-10 px-4 rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold shadow-xs"
             >
               <Zap
                 className={`w-4 h-4 shrink-0 ${
@@ -686,7 +686,7 @@ export default function ReportDispatchPage() {
           >
             <RefreshCw
               className={`w-4 h-4 ${
-                loading || cronLoading ? "animate-spin text-[#0052CC]" : ""
+                loading || cronLoading ? "animate-spin text-brand" : ""
               }`}
             />
           </Button>
@@ -700,7 +700,7 @@ export default function ReportDispatchPage() {
           onClick={() => setActiveTab("recipients")}
           className={`h-9 rounded-xl px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             activeTab === "recipients"
-              ? "bg-white text-[#0A2540] shadow-xs"
+              ? "bg-white text-navy shadow-xs"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -713,7 +713,7 @@ export default function ReportDispatchPage() {
           onClick={() => setActiveTab("schedule")}
           className={`h-9 rounded-xl px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             activeTab === "schedule"
-              ? "bg-white text-[#0A2540] shadow-xs"
+              ? "bg-white text-navy shadow-xs"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -777,7 +777,7 @@ export default function ReportDispatchPage() {
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
                         WhatsApp
                       </span>
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#0052CC] text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-brand text-[10px] font-bold">
                         Outlook SMTP
                       </span>
                     </div>
@@ -790,7 +790,7 @@ export default function ReportDispatchPage() {
 
                 <Link
                   href="/admin/notifications"
-                  className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0052CC] hover:underline shrink-0"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-bold text-brand hover:underline shrink-0"
                 >
                   <span>Logs</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -810,7 +810,7 @@ export default function ReportDispatchPage() {
                       onClick={() => setDispatchPeriodType(p.key)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                         dispatchPeriodType === p.key
-                          ? "bg-white text-[#0A2540] shadow-2xs"
+                          ? "bg-white text-navy shadow-2xs"
                           : "text-slate-600"
                       }`}
                     >
@@ -824,7 +824,7 @@ export default function ReportDispatchPage() {
                     type="month"
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono font-bold text-[#0A2540]"
+                    className="h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono font-bold text-navy"
                   />
                 )}
 
@@ -836,7 +836,7 @@ export default function ReportDispatchPage() {
                       onClick={() => setChannelMode(m.key)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                         channelMode === m.key
-                          ? "bg-[#0052CC] text-white shadow-2xs"
+                          ? "bg-brand text-white shadow-2xs"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -891,7 +891,7 @@ export default function ReportDispatchPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, department, Outlook email, or number..."
-                className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0052CC] transition"
+                className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-brand transition"
               />
             </div>
 
@@ -905,7 +905,7 @@ export default function ReportDispatchPage() {
                     onClick={() => setFrequencyFilter(f.key)}
                     className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                       active
-                        ? "bg-[#0A2540] text-white shadow-xs"
+                        ? "bg-navy text-white shadow-xs"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
@@ -933,7 +933,7 @@ export default function ReportDispatchPage() {
                   <Button
                     size="sm"
                     onClick={openCreateModal}
-                    className="rounded-xl bg-[#0052CC] text-white"
+                    className="rounded-xl bg-brand text-white"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add First Recipient</span>
@@ -966,7 +966,7 @@ export default function ReportDispatchPage() {
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-[#0A2540] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-navy text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {getInitials(r.name)}
                           </div>
                           <div className="min-w-0">
@@ -979,7 +979,7 @@ export default function ReportDispatchPage() {
                         </div>
                         <Badge
                           variant="outline"
-                          className="font-mono text-[10px] font-bold bg-blue-50 text-[#0052CC] border-blue-200/80 shrink-0"
+                          className="font-mono text-[10px] font-bold bg-blue-50 text-brand border-blue-200/80 shrink-0"
                         >
                           {formatFrequencyLabel(r.frequency)}
                         </Badge>
@@ -989,7 +989,7 @@ export default function ReportDispatchPage() {
                       <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-1.5 text-[11px] font-mono">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-slate-700 min-w-0">
-                            <Mail className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                            <Mail className="w-3.5 h-3.5 text-brand shrink-0" />
                             <span className="truncate">{r.email || "No Outlook email"}</span>
                           </div>
                           {r.email && (
@@ -1039,7 +1039,7 @@ export default function ReportDispatchPage() {
                             onClick={() => handleQuickPreferenceToggle(r, "sendEmail")}
                             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-[10px] font-bold border transition cursor-pointer ${
                               emailEnabled
-                                ? "bg-blue-50 text-[#0052CC] border-blue-200"
+                                ? "bg-blue-50 text-brand border-blue-200"
                                 : "bg-slate-50 text-slate-400 border-slate-200 line-through"
                             }`}
                             title="Tap to toggle Outlook Email"
@@ -1111,7 +1111,7 @@ export default function ReportDispatchPage() {
                         type="button"
                         onClick={() => handleSendTestReport(r)}
                         disabled={testSending === r._id}
-                        className="h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0052CC] text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-60"
+                        className="h-9 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand text-xs font-bold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-60"
                       >
                         <Send
                           className={`w-3.5 h-3.5 shrink-0 ${
@@ -1191,11 +1191,11 @@ export default function ReportDispatchPage() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
                       Next Daily Run
                     </span>
-                    <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                       <Clock className="w-4 h-4" />
                     </span>
                   </div>
-                  <div className="text-base sm:text-xl font-extrabold text-[#0052CC] font-mono tabular-nums truncate">
+                  <div className="text-base sm:text-xl font-extrabold text-brand font-mono tabular-nums truncate">
                     {timeRemaining || "Scheduled"}
                   </div>
                   <p className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
@@ -1253,7 +1253,7 @@ export default function ReportDispatchPage() {
               <Card className="p-4 sm:p-6 rounded-2xl border-slate-200/80 shadow-xs space-y-5 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-xl bg-blue-50 text-brand flex items-center justify-center shrink-0">
                       <Settings className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
@@ -1299,7 +1299,7 @@ export default function ReportDispatchPage() {
                         Daily Execution Time (IST)
                       </label>
                       <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                        <Clock className="w-4 h-4 text-[#0052CC] shrink-0" />
+                        <Clock className="w-4 h-4 text-brand shrink-0" />
                         <input
                           type="time"
                           value={cronSettings.dispatchTime || "18:00"}
@@ -1328,15 +1328,15 @@ export default function ReportDispatchPage() {
                               }
                               className={`p-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 ${
                                 isSelected
-                                  ? "border-[#0052CC] bg-blue-50/70 text-[#0A2540]"
+                                  ? "border-brand bg-blue-50/70 text-navy"
                                   : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wide text-[#0052CC]">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-brand">
                                   {preset.tag}
                                 </span>
-                                {isSelected && <Check className="w-3.5 h-3.5 text-[#0052CC]" />}
+                                {isSelected && <Check className="w-3.5 h-3.5 text-brand" />}
                               </div>
                               <div className="font-mono font-extrabold text-xs mt-0.5 tabular-nums">
                                 {preset.label}
@@ -1365,7 +1365,7 @@ export default function ReportDispatchPage() {
                               title={d.full}
                               className={`h-10 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition cursor-pointer active:scale-95 ${
                                 isActive
-                                  ? "bg-[#0052CC] text-white shadow-xs"
+                                  ? "bg-brand text-white shadow-xs"
                                   : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/80"
                               }`}
                             >
@@ -1396,7 +1396,7 @@ export default function ReportDispatchPage() {
                             onChange={(e) =>
                               setCronSettings({ ...cronSettings, enableEmailCron: e.target.checked })
                             }
-                            className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                            className="w-4 h-4 accent-brand rounded cursor-pointer"
                           />
                           <span className="font-bold text-slate-900 text-xs truncate">Outlook Email</span>
                         </label>
@@ -1435,7 +1435,7 @@ export default function ReportDispatchPage() {
                             onChange={(e) =>
                               setCronSettings({ ...cronSettings, autoAttachPdf: e.target.checked })
                             }
-                            className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                            className="w-4 h-4 accent-brand rounded cursor-pointer"
                           />
                           <span className="font-bold text-slate-900 text-xs truncate">Attach PDF</span>
                         </label>
@@ -1466,11 +1466,11 @@ export default function ReportDispatchPage() {
                 <div className="rounded-2xl border border-blue-200/80 bg-blue-50/30 p-3.5 sm:p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                      <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                         <Calendar className="w-3.5 h-3.5" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-xs sm:text-sm font-bold text-[#0A2540] truncate">
+                        <h3 className="text-xs sm:text-sm font-bold text-navy truncate">
                           Monthly Consolidated Cron
                         </h3>
                         <p className="text-[11px] text-slate-500 truncate">
@@ -1489,7 +1489,7 @@ export default function ReportDispatchPage() {
                         })
                       }
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                        cronSettings.monthlyEnabled !== false ? "bg-[#0052CC]" : "bg-slate-300"
+                        cronSettings.monthlyEnabled !== false ? "bg-brand" : "bg-slate-300"
                       }`}
                     >
                       <span
@@ -1538,7 +1538,7 @@ export default function ReportDispatchPage() {
                       variant="outline"
                       disabled={monthlyCronExecuting}
                       onClick={handleExecuteMonthlyCronNow}
-                      className="h-9 rounded-xl border-blue-200 bg-white text-[#0052CC] hover:bg-blue-50 font-bold text-xs"
+                      className="h-9 rounded-xl border-blue-200 bg-white text-brand hover:bg-blue-50 font-bold text-xs"
                     >
                       <Zap className={`w-3.5 h-3.5 ${monthlyCronExecuting ? "animate-spin" : ""}`} />
                       <span>{monthlyCronExecuting ? "Sending..." : `Run Monthly (${selectedMonth})`}</span>
@@ -1574,7 +1574,7 @@ export default function ReportDispatchPage() {
                       size="sm"
                       onClick={handleSaveCronSettings}
                       disabled={cronSaving}
-                      className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-semibold shadow-xs text-xs"
+                      className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-brand hover:bg-primary-hover text-white font-semibold shadow-xs text-xs"
                     >
                       <Check className="w-4 h-4 shrink-0" />
                       <span>{cronSaving ? "Saving..." : "Save Schedule"}</span>
@@ -1620,7 +1620,7 @@ export default function ReportDispatchPage() {
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {item.triggerType === "SCHEDULED_CRON" ? (
-                                <Clock className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                                <Clock className="w-3.5 h-3.5 text-brand shrink-0" />
                               ) : (
                                 <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                               )}
@@ -1657,7 +1657,7 @@ export default function ReportDispatchPage() {
                             <div className="flex items-center gap-1 flex-wrap">
                               <span className="font-mono text-slate-400">{item.targetDate}</span>
                               {item.channels?.includes("EMAIL") && (
-                                <span className="px-1.5 py-0.5 rounded font-bold bg-blue-50 text-[#0052CC]">
+                                <span className="px-1.5 py-0.5 rounded font-bold bg-blue-50 text-brand">
                                   OUTLOOK
                                 </span>
                               )}
@@ -1712,7 +1712,7 @@ export default function ReportDispatchPage() {
                               <td className="py-2.5 px-3">
                                 <span className="inline-flex items-center gap-1.5 font-sans font-semibold text-slate-700">
                                   {item.triggerType === "SCHEDULED_CRON" ? (
-                                    <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
+                                    <Clock className="w-3.5 h-3.5 text-brand" />
                                   ) : (
                                     <Zap className="w-3.5 h-3.5 text-amber-600" />
                                   )}
@@ -1724,7 +1724,7 @@ export default function ReportDispatchPage() {
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center gap-1">
                                   {item.channels?.includes("EMAIL") && (
-                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-50 text-[#0052CC]">
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-50 text-brand">
                                       OUTLOOK
                                     </span>
                                   )}
@@ -1770,8 +1770,8 @@ export default function ReportDispatchPage() {
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent onClose={() => setModalOpen(false)}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-[#0A2540]">
-              <span className="w-7 h-7 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center">
+            <DialogTitle className="flex items-center gap-2 text-navy">
+              <span className="w-7 h-7 rounded-xl bg-blue-50 text-brand flex items-center justify-center">
                 <MailCheck className="w-4 h-4" />
               </span>
               <span>{editingItem ? "Edit Recipient" : "Add Report Recipient"}</span>
@@ -1828,7 +1828,7 @@ export default function ReportDispatchPage() {
                   <select
                     value={formData.frequency}
                     onChange={(e) => handleFrequencyChange(e.target.value)}
-                    className="w-full h-10 appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 text-slate-900 text-xs font-medium focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                    className="w-full h-10 appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 text-slate-900 text-xs font-medium focus:outline-none focus:border-brand focus:bg-white"
                   >
                     <option value="BOTH">Daily &amp; Monthly</option>
                     <option value="DAILY">Daily Only</option>
@@ -1869,9 +1869,9 @@ export default function ReportDispatchPage() {
                     type="checkbox"
                     checked={formData.sendEmail}
                     onChange={(e) => setFormData({ ...formData, sendEmail: e.target.checked })}
-                    className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                    className="w-4 h-4 accent-brand rounded cursor-pointer"
                   />
-                  <Mail className="w-4 h-4 text-[#0052CC] shrink-0" />
+                  <Mail className="w-4 h-4 text-brand shrink-0" />
                   <span className="font-semibold">Outlook Email</span>
                 </label>
 
@@ -1903,7 +1903,7 @@ export default function ReportDispatchPage() {
                     type="checkbox"
                     checked={formData.includePdf}
                     onChange={(e) => setFormData({ ...formData, includePdf: e.target.checked })}
-                    className="w-4 h-4 accent-[#0052CC] rounded cursor-pointer"
+                    className="w-4 h-4 accent-brand rounded cursor-pointer"
                   />
                   <FileText className="w-4 h-4 text-rose-500 shrink-0" />
                   <span className="font-semibold">Audit PDF</span>
@@ -1941,7 +1941,7 @@ export default function ReportDispatchPage() {
                 type="submit"
                 variant="default"
                 loading={formLoading}
-                className="rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white"
+                className="rounded-xl bg-brand hover:bg-primary-hover text-white"
               >
                 {formLoading ? "Saving..." : "Save Recipient"}
               </Button>

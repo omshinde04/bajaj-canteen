@@ -315,20 +315,20 @@ export default function TeaDeliveryOperatorPage() {
         {/* 3. Total Consumption (Formula: Delivered - Returned) */}
         <Card className="p-3.5 sm:p-4 space-y-1.5 shadow-2xs bg-blue-50/40 border-blue-100">
           <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-bold text-[#0052CC] uppercase tracking-wider truncate">
+            <span className="text-[11px] font-bold text-brand uppercase tracking-wider truncate">
               Consumed
             </span>
-            <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
           <div className="flex items-baseline gap-1">
-            <span className="text-2xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+            <span className="text-2xl font-extrabold text-brand font-mono tabular-nums">
               {summary.totalConsumedLiters}
             </span>
-            <span className="text-xs text-[#0052CC]">L</span>
+            <span className="text-xs text-brand">L</span>
           </div>
-          <span className="text-[10px] text-[#0052CC] block truncate">
+          <span className="text-[10px] text-brand block truncate">
             Net intake
           </span>
         </Card>
@@ -446,7 +446,7 @@ export default function TeaDeliveryOperatorPage() {
                               <span className="truncate">{log.departmentName}</span>
                             </div>
                             <div className="text-xs text-slate-500 font-mono mt-1 tabular-nums">
-                              Sent <strong className="text-[#0052CC]">{log.deliveredLiters}L</strong> • Ret{" "}
+                              Sent <strong className="text-brand">{log.deliveredLiters}L</strong> • Ret{" "}
                               <strong className="text-rose-600">{log.returnedLiters}L</strong> • Net{" "}
                               <strong className="text-emerald-700">{log.consumedLiters}L</strong>
                             </div>
@@ -463,7 +463,7 @@ export default function TeaDeliveryOperatorPage() {
                               href={log.deliveryPhoto}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs text-[#0052CC] font-semibold"
+                              className="inline-flex items-center gap-1.5 text-xs text-brand font-semibold"
                             >
                               <img
                                 src={log.deliveryPhoto}

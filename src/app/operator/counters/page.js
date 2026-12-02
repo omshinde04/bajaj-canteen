@@ -84,7 +84,7 @@ const SHIFT_META = {
     window: "06:00 – 14:00",
     schedule: "Breakfast 07:30 • Lunch 11:30",
     icon: Clock,
-    iconTone: "bg-blue-100 text-[#0052CC]",
+    iconTone: "bg-blue-100 text-brand",
     meals: [
       { mealType: "BREAKFAST", title: "Breakfast Counter", subtitle: "Morning Service (07:30 – 09:30)", badge: "Shift 1 • Breakfast" },
       { mealType: "LUNCH", title: "Lunch Counter", subtitle: "Afternoon Meal Service (11:30 – 13:30)", badge: "Shift 1 • Lunch" },
@@ -117,7 +117,7 @@ const SHIFT_META = {
     window: "22:00 – 06:00",
     schedule: "Night Snacks • Midnight Dinner",
     icon: Moon,
-    iconTone: "bg-slate-200 text-[#0A2540]",
+    iconTone: "bg-slate-200 text-navy",
     meals: [
       { mealType: "SNACKS", title: "Night Snacks Counter", subtitle: "Night Shift Refreshments", badge: "Shift 3 • Night Snacks" },
       { mealType: "DINNER", title: "Night Dinner Counter", subtitle: "Late Night Meal Service", badge: "Shift 3 • Night Dinner" },
@@ -469,10 +469,10 @@ export default function OperatorCountersPage() {
 
     const borderTone =
       tone === "cobalt"
-        ? "border-blue-300 hover:border-[#0052CC] bg-blue-50/30"
+        ? "border-blue-300 hover:border-brand bg-blue-50/30"
         : "border-emerald-300 hover:border-emerald-600 bg-emerald-50/30";
     const iconTone =
-      tone === "cobalt" ? "bg-blue-100 text-[#0052CC]" : "bg-emerald-100 text-emerald-700";
+      tone === "cobalt" ? "bg-blue-100 text-brand" : "bg-emerald-100 text-emerald-700";
 
     return (
       <label
@@ -530,13 +530,13 @@ export default function OperatorCountersPage() {
           <div className="min-w-0">
             <span
               className={`text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 ${
-                isVip ? "text-amber-700" : "text-[#0052CC]"
+                isVip ? "text-amber-700" : "text-brand"
               }`}
             >
               {isVip && <Crown className="w-3 h-3 shrink-0" />}
               {badgeText}
             </span>
-            <h3 className="text-base sm:text-lg font-extrabold text-[#0A2540] truncate mt-0.5">
+            <h3 className="text-base sm:text-lg font-extrabold text-navy truncate mt-0.5">
               {title}
             </h3>
             <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>
@@ -556,7 +556,7 @@ export default function OperatorCountersPage() {
               </span>
             )}
             {isClosed && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0052CC] text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-brand text-[11px] font-bold">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Closed</span>
               </span>
@@ -584,7 +584,7 @@ export default function OperatorCountersPage() {
               <button
                 type="button"
                 onClick={() => updateMealField(shift, mealType, "isEditingOpening", !form.isEditingOpening)}
-                className="text-[11px] text-[#0052CC] font-bold inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+                className="text-[11px] text-brand font-bold inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
               >
                 <Edit2 className="w-3 h-3" />
                 <span>{form.isEditingOpening ? "Cancel" : "Edit"}</span>
@@ -621,7 +621,7 @@ export default function OperatorCountersPage() {
                     placeholder="e.g. 500"
                     value={form.totalPlates || ""}
                     onChange={(e) => updateMealField(shift, mealType, "totalPlates", e.target.value)}
-                    className="h-11 rounded-xl font-mono text-base font-extrabold text-[#0A2540] bg-white tabular-nums"
+                    className="h-11 rounded-xl font-mono text-base font-extrabold text-navy bg-white tabular-nums"
                   />
                 </div>
 
@@ -691,9 +691,9 @@ export default function OperatorCountersPage() {
               <span
                 className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
                   isOpen
-                    ? "bg-[#0052CC] text-white"
+                    ? "bg-brand text-white"
                     : isClosed
-                    ? "bg-blue-100 text-[#0052CC]"
+                    ? "bg-blue-100 text-brand"
                     : "bg-slate-200 text-slate-500"
                 }`}
               >
@@ -705,7 +705,7 @@ export default function OperatorCountersPage() {
             </div>
 
             {isClosed ? (
-              <span className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-full">
                 Reconciled
               </span>
             ) : isOpen ? (
@@ -751,7 +751,7 @@ export default function OperatorCountersPage() {
                     placeholder="0"
                     value={form.remainingPlates}
                     onChange={(e) => updateMealField(shift, mealType, "remainingPlates", e.target.value)}
-                    className="h-11 rounded-xl font-mono text-base font-extrabold text-[#0A2540] bg-white tabular-nums"
+                    className="h-11 rounded-xl font-mono text-base font-extrabold text-navy bg-white tabular-nums"
                   />
                 </div>
 
@@ -796,7 +796,7 @@ export default function OperatorCountersPage() {
                 onClick={() => handleCloseMeal(shift, mealType, form)}
                 loading={isSavingClose}
                 disabled={isSavingClose || uploadingSlot === closeSlot}
-                className="w-full h-11 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white font-bold shadow-xs"
+                className="w-full h-11 rounded-xl bg-brand hover:bg-primary-hover text-white font-bold shadow-xs"
               >
                 <Save className="w-4 h-4 shrink-0" />
                 <span>Close Counter &amp; Reconcile</span>
@@ -847,8 +847,8 @@ export default function OperatorCountersPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-bold uppercase text-[#0052CC]">Balance</p>
-                  <p className="text-sm font-extrabold text-[#0052CC] font-mono tabular-nums">
+                  <p className="text-[9px] font-bold uppercase text-brand">Balance</p>
+                  <p className="text-sm font-extrabold text-brand font-mono tabular-nums">
                     {form.remainingPlates}
                   </p>
                 </div>
@@ -861,7 +861,7 @@ export default function OperatorCountersPage() {
                 <button
                   type="button"
                   onClick={() => updateMealField(shift, mealType, "status", "OPEN")}
-                  className="text-[#0052CC] font-bold hover:underline cursor-pointer shrink-0"
+                  className="text-brand font-bold hover:underline cursor-pointer shrink-0"
                 >
                   Adjust Closing
                 </button>
@@ -879,7 +879,7 @@ export default function OperatorCountersPage() {
         <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-[#0A2540]">Operator 1 Module Restricted</h2>
+        <h2 className="text-lg font-bold text-navy">Operator 1 Module Restricted</h2>
         <p className="text-xs text-slate-600">
           Meal counter setups and plate counts are managed exclusively by <b>Operator 1</b>. You are signed in as{" "}
           <b>
@@ -896,7 +896,7 @@ export default function OperatorCountersPage() {
               : "/operator/overtime"
           }
         >
-          <Button className="mt-2 rounded-xl bg-[#0052CC] hover:bg-[#0041A3] text-white text-xs">
+          <Button className="mt-2 rounded-xl bg-brand hover:bg-primary-hover text-white text-xs">
             Go to Your Assigned Workspace
           </Button>
         </Link>
@@ -912,11 +912,11 @@ export default function OperatorCountersPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
               <UtensilsCrossed className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0A2540] truncate">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate">
                 Meal Counters
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 truncate">
@@ -932,14 +932,14 @@ export default function OperatorCountersPage() {
             aria-label="Refresh counter logs"
             className="md:hidden h-9 w-9 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           </button>
         </div>
 
         {/* Date Picker Pill & Desktop Refresh */}
         <div className="flex items-center gap-2 w-full md:w-auto">
           <div className="flex-1 md:flex-none flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl px-3 h-10 shadow-2xs">
-            <Calendar className="w-4 h-4 text-[#0052CC] shrink-0" />
+            <Calendar className="w-4 h-4 text-brand shrink-0" />
             <input
               type="date"
               value={date}
@@ -950,7 +950,7 @@ export default function OperatorCountersPage() {
               <button
                 type="button"
                 onClick={() => setDate(todayStr)}
-                className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
+                className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
               >
                 Today
               </button>
@@ -964,7 +964,7 @@ export default function OperatorCountersPage() {
             title="Refresh Counter Logs"
             className="hidden md:flex h-10 w-10 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 items-center justify-center shrink-0 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
           </button>
         </div>
       </div>
@@ -1015,7 +1015,7 @@ export default function OperatorCountersPage() {
               onClick={() => setActiveTab(tab.key)}
               className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-95 ${
                 isActive
-                  ? "bg-[#0A2540] text-white shadow-xs"
+                  ? "bg-navy text-white shadow-xs"
                   : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200/90"
               }`}
             >
@@ -1028,7 +1028,7 @@ export default function OperatorCountersPage() {
                     : st.closed === st.total && st.total > 0
                     ? "bg-emerald-50 text-emerald-700"
                     : st.open > 0
-                    ? "bg-blue-50 text-[#0052CC]"
+                    ? "bg-blue-50 text-brand"
                     : "bg-slate-100 text-slate-500"
                 }`}
               >
@@ -1054,7 +1054,7 @@ export default function OperatorCountersPage() {
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-[#0A2540] truncate">
+                      <span className="text-xs font-extrabold text-navy truncate">
                         {activeShiftMeta.title}
                       </span>
                       <span className="text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
@@ -1070,7 +1070,7 @@ export default function OperatorCountersPage() {
                     st.closed === st.total
                       ? "bg-emerald-50 text-emerald-700"
                       : st.open > 0
-                      ? "bg-blue-50 text-[#0052CC]"
+                      ? "bg-blue-50 text-brand"
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
@@ -1110,7 +1110,7 @@ export default function OperatorCountersPage() {
                   <Crown className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[#0A2540] font-mono tabular-nums">
+              <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
                 {vipSummary.totalPrepared}
               </div>
             </Card>
@@ -1134,11 +1134,11 @@ export default function OperatorCountersPage() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Leftover
                 </span>
-                <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-blue-100 text-brand flex items-center justify-center shrink-0">
                   <Sparkles className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[#0052CC] font-mono tabular-nums">
+              <div className="text-xl font-extrabold text-brand font-mono tabular-nums">
                 {vipSummary.totalBalance}
               </div>
             </Card>
@@ -1170,7 +1170,7 @@ export default function OperatorCountersPage() {
                   onClick={() => setActiveVipTab(m.key)}
                   className={`h-9 rounded-xl px-1.5 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                     isSelected
-                      ? "bg-white text-[#0A2540] shadow-xs"
+                      ? "bg-white text-navy shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -1179,7 +1179,7 @@ export default function OperatorCountersPage() {
                       mealState === "CLOSED"
                         ? "bg-emerald-500"
                         : mealState === "OPEN"
-                        ? "bg-[#0052CC] animate-pulse"
+                        ? "bg-brand animate-pulse"
                         : "bg-slate-300"
                     }`}
                   />

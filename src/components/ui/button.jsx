@@ -5,16 +5,17 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-xs font-semibold ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer select-none active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-xs font-semibold ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer select-none active:scale-[0.98]",
   {
     variants: {
       variant: {
-        default: "bg-[#0052CC] text-white shadow-xs hover:bg-[#0041A3]",
+        default: "bg-brand text-white shadow-xs hover:bg-primary-hover",
+        navy: "bg-navy text-white shadow-xs hover:bg-navy-hover",
         destructive: "bg-rose-600 text-white shadow-xs hover:bg-rose-700",
         outline: "border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900",
         secondary: "bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200",
         ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-        link: "text-[#0052CC] underline-offset-4 hover:underline",
+        link: "text-brand underline-offset-4 hover:underline",
         success: "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700",
       },
       size: {

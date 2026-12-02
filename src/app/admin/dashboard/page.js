@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Spinner, LoaderBlock } from "@/components/ui/loader";
+import { PageHeader } from "@/components/ui/app-ui";
 import {
   FileSpreadsheet,
   Coffee,
@@ -116,57 +117,53 @@ export default function AdminDashboardPage() {
   const deptLitersSummary = teaDeliveryData?.deptSummary || [];
 
   return (
-    <div className="space-y-6 sm:space-y-8 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
-      {/* TOP HEADER & QUICK ACTIONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4 sm:pb-5">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0A2540] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <PieChart className="w-5 h-5" />
-            </span>
-            <span>Operations Dashboard</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Live checksheet compliance, kettle tea logistics &amp; shift dispatch.
-          </p>
-        </div>
+    <div className="space-y-5 sm:space-y-6 w-full min-w-0 max-w-7xl mx-auto pb-2 font-sans">
+      <PageHeader
+        icon={PieChart}
+        eyebrow={
+          <span className="text-[10px] font-bold uppercase tracking-wider text-brand bg-primary-soft px-2 py-0.5 rounded-full border border-primary-border inline-flex items-center gap-1">
+            Plant II &bull; Executive Console
+          </span>
+        }
+        title="Operations Dashboard"
+        subtitle="Live checksheet compliance, kettle tea logistics & shift dispatch"
+        actions={
+          <>
+            <Button
+              variant="default"
+              size="default"
+              onClick={() => setQuickTeaModal(true)}
+              className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs flex-1 sm:flex-none"
+            >
+              <Coffee className="w-4 h-4 text-white shrink-0" />
+              <span>Dispatch Tea</span>
+            </Button>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="default"
-            size="default"
-            onClick={() => setQuickTeaModal(true)}
-            className="bg-amber-600 hover:bg-amber-700 text-white shadow-2xs flex-1 sm:flex-none"
-          >
-            <Coffee className="w-4 h-4 text-white shrink-0" />
-            <span>Dispatch Tea</span>
-          </Button>
+            <Button
+              variant="outline"
+              size="default"
+              asChild
+              className="flex-1 sm:flex-none"
+            >
+              <Link href="/admin/reports">
+                <FileDown className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Reports</span>
+              </Link>
+            </Button>
 
-          <Button
-            variant="outline"
-            size="default"
-            asChild
-            className="flex-1 sm:flex-none"
-          >
-            <Link href="/admin/reports">
-              <FileDown className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Reports</span>
-            </Link>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={fetchDashboardData}
-            disabled={loading}
-            title="Refresh Data"
-            className="h-9 w-9 shrink-0"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[#0052CC]" : ""}`} />
-          </Button>
-        </div>
-      </div>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={fetchDashboardData}
+              disabled={loading}
+              title="Refresh Data"
+              className="h-9 w-9 shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
       {/* TOP KPI CARDS (2-COL GRID ON MOBILE, 4-COL ON DESKTOP) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
@@ -237,7 +234,7 @@ export default function AdminDashboardPage() {
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
               Departments
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#0052CC] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-brand flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
           </div>

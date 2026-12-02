@@ -16,6 +16,7 @@ import {
 import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
 import { logoutSession } from "@/lib/client-session";
+import { BrandMark } from "@/components/ui/app-ui";
 
 export default function OperatorHeader() {
   const router = useRouter();
@@ -61,42 +62,34 @@ export default function OperatorHeader() {
         </button>
 
         {/* Mobile App Title (< md) */}
-        <div className="flex items-center gap-2 md:hidden min-w-0">
-          <img
-            src="/logos/savora-logo.svg"
-            alt="Savora Canteen"
-            className="w-7 h-7 rounded-lg shadow-2xs shrink-0"
-          />
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-[#0A2540] leading-tight truncate tracking-tight">Savora Floor</div>
-            <div className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1 leading-tight">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Plant II &bull; Shift Active</span>
-            </div>
-          </div>
-        </div>
+        <BrandMark
+          compact
+          title="Savora Floor"
+          subtitle="Plant II • Shift Active"
+          className="md:hidden"
+        />
 
         <div className="relative w-48 sm:w-64 md:w-80 hidden md:block">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search checklists, machines, logs..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition"
+            className="w-full bg-surface-subtle border border-slate-200 rounded-xl py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand focus:ring-1 focus:ring-brand transition"
           />
         </div>
       </div>
 
       {/* Center: Active Shift Execution Status Pill (Responsive) */}
-      <div className="hidden md:flex items-center gap-2 sm:gap-3 px-3 py-1 rounded-full bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-700 font-mono">
+      <div className="hidden md:flex items-center gap-2 sm:gap-3 px-3 py-1 rounded-full bg-primary-soft border border-primary-border text-xs text-brand font-mono">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span className="text-indigo-950 font-bold">Shift 1 &amp; Gen</span>
-          <span className="text-indigo-300 hidden sm:inline">•</span>
-          <span className="text-indigo-700 hidden sm:inline">06:00 – 14:00</span>
+          <span className="text-navy font-bold">Shift 1 &amp; Gen</span>
+          <span className="text-brand/40 hidden sm:inline">•</span>
+          <span className="text-brand hidden sm:inline">06:00 – 14:00</span>
         </div>
-        <div className="w-px h-3.5 bg-indigo-200 hidden lg:block" />
-        <div className="hidden lg:flex items-center gap-1.5 text-indigo-600">
-          <Clock className="w-3.5 h-3.5 text-indigo-500" />
+        <div className="w-px h-3.5 bg-primary-border hidden lg:block" />
+        <div className="hidden lg:flex items-center gap-1.5 text-brand">
+          <Clock className="w-3.5 h-3.5 text-brand" />
           <span>{currentTime || "08:30:00"} IST</span>
         </div>
       </div>
