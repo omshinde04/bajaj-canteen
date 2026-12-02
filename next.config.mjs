@@ -3,6 +3,13 @@ const nextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "pdfkit"],
+  outputFileTracingIncludes: {
+    "/api/**": [
+      "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/pdfkit/js/data/**/*",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

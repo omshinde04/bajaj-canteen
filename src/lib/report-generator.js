@@ -9,6 +9,7 @@ import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
 import StockAudit from "@/models/StockAudit";
 import puppeteer from "puppeteer-core";
+import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
 
 function normalizePhotoUrl(rawUrl) {
@@ -1473,19 +1474,29 @@ export async function generatePdfBuffer(reportData) {
 </body>
 </html>`;
 
-  const chromePath =
-    process.env.CHROME_PATH ||
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-
+  let browser = null;
   try {
-    const browser = await puppeteer.launch({
-      executablePath: chromePath,
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
-    });
-
+    browser = await launchHeadlessBrowser();
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0", timeout: 12000 });
+    await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 15000 });
+    // Wait briefly for external Cloudinary photo thumbnails without hanging PDF dispatch
+    await page.evaluate(
+      () =>
+        Promise.race([
+          Promise.all(
+            Array.from(document.images || []).map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((res) => {
+                    img.addEventListener("load", res, { once: true });
+                    img.addEventListener("error", res, { once: true });
+                  })
+            )
+          ),
+          new Promise((res) => setTimeout(res, 3500)),
+        ])
+    );
+
     const pdfBuffer = await page.pdf({
       format: "A4",
       printBackground: true,
@@ -1497,12 +1508,276 @@ export async function generatePdfBuffer(reportData) {
       },
     });
 
-    await browser.close();
     return Buffer.from(pdfBuffer);
   } catch (err) {
-    console.error("Puppeteer PDF generation error, creating minimal PDF fallback:", err);
-    // Minimal fallback PDF if chrome executable is unavailable
-    const fallbackText = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\nxref\n0 4\n0000000000 65535 f\n0000000010 00000 n\n0000000060 00000 n\n0000000117 00000 n\ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n201\n%%EOF`;
-    return Buffer.from(fallbackText, "utf-8");
+    console.warn("Puppeteer Chromium PDF unavailable, using rich PDFKit renderer:", err.message);
+    return await generatePdfKitReportBuffer(reportData, pdfPhotos);
+  } finally {
+    if (browser) {
+      await browser.close().catch(() => {});
+    }
   }
+}
+
+async function launchHeadlessBrowser() {
+  const isLinuxServer = process.platform === "linux" || Boolean(process.env.VERCEL);
+
+  if (isLinuxServer && !process.env.CHROME_PATH) {
+    const chromium = (await import("@sparticuz/chromium")).default;
+    chromium.setGraphicsMode = false;
+    const executablePath = await chromium.executablePath();
+    return await puppeteer.launch({
+      args: chromium.args,
+      defaultViewport: chromium.defaultViewport,
+      executablePath,
+      headless: chromium.headless ?? true,
+    });
+  }
+
+  const localChromePath =
+    process.env.CHROME_PATH ||
+    (process.platform === "win32"
+      ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+      : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+
+  return await puppeteer.launch({
+    executablePath: localChromePath,
+    headless: true,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  });
+}
+
+/**
+ * Full-content PDFKit audit report builder (serverless-safe fallback if Chromium cannot launch).
+ */
+export async function generatePdfKitReportBuffer(reportData = {}, pdfPhotos = []) {
+  const {
+    date = new Date().toISOString().split("T")[0],
+    summary = {},
+    submissions = [],
+    defectRecords = [],
+    teaLogs = [],
+    counterLogs = [],
+    overtimeLogs = [],
+    stockAuditLogs = [],
+    stockProductSummary = [],
+  } = reportData;
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: "A4",
+      margin: 40,
+      info: {
+        Title: `Bajaj Auto Plant II Canteen Audit - ${date}`,
+        Author: "Savora Canteen Operations OS 2.0",
+      },
+    });
+
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    const ensureSpace = (needed = 80) => {
+      if (doc.y + needed > doc.page.height - 45) {
+        doc.addPage();
+      }
+    };
+
+    const drawSectionHeading = (title) => {
+      ensureSpace(45);
+      doc.moveDown(0.6);
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(11)
+        .fillColor("#0A2540")
+        .text(title);
+      doc
+        .moveTo(40, doc.y + 2)
+        .lineTo(555, doc.y + 2)
+        .lineWidth(1)
+        .strokeColor("#CBD5E1")
+        .stroke();
+      doc.moveDown(0.5);
+    };
+
+    // Header
+    doc.font("Helvetica-Bold").fontSize(16).fillColor("#0A2540").text("BAJAJ AUTO LIMITED");
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(10.5)
+      .fillColor("#0052CC")
+      .text("Bajaj Auto Plant II  •  Savora Canteen Operations OS 2.0");
+    doc
+      .font("Helvetica")
+      .fontSize(9)
+      .fillColor("#475569")
+      .text(`Audit Period: ${date}   |   Generated: ${new Date().toLocaleTimeString("en-IN")} IST`);
+    doc
+      .moveTo(40, doc.y + 6)
+      .lineTo(555, doc.y + 6)
+      .lineWidth(2)
+      .strokeColor("#0A2540")
+      .stroke();
+    doc.moveDown(0.9);
+
+    // Executive KPI Strip
+    drawSectionHeading("Executive KPI Summary");
+    const kpis = [
+      `Checksheets SLA: ${summary.fillupPercentage || 0}% (${summary.filledChecksheets || 0}/${summary.totalChecksheets || 0} executed)`,
+      `Defects Flagged: ${summary.totalDefectsCount || 0} (${defectRecords.length} affected sheets)`,
+      `Tea Logistics: ${summary.totalDeliveredLiters || 0}L Sent  |  ${summary.totalConsumedLiters || 0}L Net Consumed  |  Waste: ${summary.totalWasteLiters || 0}L (${summary.teaWastageRate || 0}%)`,
+      `Meal Counters: ${summary.totalConsumedPlates || 0} Plates Consumed  |  Balance: ${summary.totalBalancePlates || 0} Plates`,
+      `Factory Overtime: ${summary.totalOvertimeCount || 0} Workers Logged`,
+      `Biscuit Pantry: ${summary.totalStockConsumed || 0} Pkts Used  |  Closing Balance: ${summary.totalStockClosing || 0} Pkts`,
+    ];
+    doc.font("Helvetica").fontSize(9.5).fillColor("#0F172A");
+    kpis.forEach((line) => {
+      doc.text(`•  ${line}`, { indent: 6 });
+    });
+
+    // Section 1: Quality Audit & Defects
+    drawSectionHeading("1. Checksheet Quality Audit & Defect Register (CAPA)");
+    if (defectRecords.length > 0) {
+      defectRecords.forEach((rec) => {
+        ensureSpace(45);
+        doc
+          .font("Helvetica-Bold")
+          .fontSize(9.5)
+          .fillColor("#B91C1C")
+          .text(`${rec.checksheetCode} — ${rec.checksheetTitle} (Score: ${rec.complianceScore}%)`);
+        doc
+          .font("Helvetica")
+          .fontSize(8.5)
+          .fillColor("#475569")
+          .text(`   Dept: ${rec.departmentName} | Shift: ${rec.shiftName} | Operator: ${rec.operatorName}`);
+        (rec.failedItems || []).forEach((item) => {
+          doc
+            .font("Helvetica")
+            .fontSize(8.5)
+            .fillColor("#7F1D1D")
+            .text(`   - ${item.label}: ${item.value} (${item.remarks || "Action required"})`);
+        });
+      });
+    } else {
+      doc
+        .font("Helvetica")
+        .fontSize(9)
+        .fillColor("#166534")
+        .text(`Zero Defects Flagged across ${submissions.length} executed checksheet submission(s).`);
+    }
+
+    // Section 2: Tea Distribution
+    drawSectionHeading("2. Shop Floor Tea Distribution & Wastage Log");
+    if (teaLogs.length > 0) {
+      teaLogs.forEach((t) => {
+        ensureSpace(22);
+        doc
+          .font("Helvetica")
+          .fontSize(9)
+          .fillColor("#0F172A")
+          .text(
+            `• ${t.departmentName || "Bay"} (${t.shift || "Shift 1"}) — Sent: ${t.deliveredLiters || 0}L | Returned: ${t.returnedLiters || 0}L | Net: ${t.consumedLiters || 0}L | Waste: ${t.wasteLiters || 0}L`
+          );
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No tea delivery records logged for this period.");
+    }
+
+    // Section 3: Meal Counters
+    drawSectionHeading("3. Canteen Meal Counter Service & Balance");
+    if (counterLogs.length > 0) {
+      counterLogs.forEach((c) => {
+        ensureSpace(22);
+        doc
+          .font("Helvetica")
+          .fontSize(9)
+          .fillColor("#0F172A")
+          .text(
+            `• ${c.counterName || c.mealType || "Counter"} (${c.shift || "Shift 1"}) — Prepared: ${c.totalPlates || 0} | Consumed: ${c.consumedPlates || 0} | Balance: ${c.balancePlates || 0} | Status: ${c.status || "Ready"}`
+          );
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No counter service records logged for this period.");
+    }
+
+    // Section 4: Factory Overtime
+    drawSectionHeading("4. Factory Overtime (OT) Participant Headcount");
+    if (overtimeLogs.length > 0) {
+      overtimeLogs.forEach((o) => {
+        ensureSpace(22);
+        doc
+          .font("Helvetica")
+          .fontSize(9)
+          .fillColor("#0F172A")
+          .text(
+            `• ${o.departmentName || "Department"} (${o.shift || "General"}) — 2h OT: ${o.twoHourCount || 0} | 3h OT: ${o.threeHourCount || 0} | Total: ${o.totalCount || 0} workers`
+          );
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No factory overtime records logged for this period.");
+    }
+
+    // Section 5: Biscuit Pantry Stock
+    drawSectionHeading("5. Biscuit & Pantry Stock Audit Ledger (Packets)");
+    const stockRows = stockProductSummary.length > 0 ? stockProductSummary : stockAuditLogs;
+    if (stockRows.length > 0) {
+      stockRows.forEach((b) => {
+        ensureSpace(22);
+        doc
+          .font("Helvetica")
+          .fontSize(9)
+          .fillColor("#0F172A")
+          .text(
+            `• ${b.productName || b.productId || "Biscuit"} (${b.date || b.lastDate || date}) — Open: ${b.openingStock || 0} | Added: +${b.newAddedStock || 0} | Used: ${b.totalConsumption || 0} (S1: ${b.shift1Consumption || 0}, S2: ${b.shift2Consumption || 0}) | Close: ${b.closingStock || 0} pkts`
+          );
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No biscuit pantry stock audit records logged for this period.");
+    }
+
+    // Section 6: Visual Photo Evidence
+    drawSectionHeading(`6. Operator Visual Photo Evidence (${pdfPhotos.length} Photo${pdfPhotos.length === 1 ? "" : "s"})`);
+    if (pdfPhotos.length > 0) {
+      pdfPhotos.slice(0, 20).forEach((p, idx) => {
+        ensureSpace(32);
+        doc
+          .font("Helvetica-Bold")
+          .fontSize(8.5)
+          .fillColor("#0F172A")
+          .text(`${idx + 1}. [${p.module} • ${p.stage}] ${p.reference} — ${p.caption}`);
+        if (p.url) {
+          doc
+            .font("Helvetica")
+            .fontSize(8)
+            .fillColor("#0052CC")
+            .text(`   Photo URL: ${p.url}`, { link: p.url, underline: true });
+        }
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No operator evidence photos captured for this period.");
+    }
+
+    // Section 7: 3-Tier Sign-Off
+    drawSectionHeading("7. Official 3-Tier Governance Sign-Off (SOP-OPS-04)");
+    ensureSpace(55);
+    doc
+      .font("Helvetica")
+      .fontSize(8.5)
+      .fillColor("#334155")
+      .text("1. Prepared & Reconciled By: Suresh Gaikwad (Floor Operations In-charge)")
+      .text("2. Verified & Audited By: Kavita Joshi (Food Safety & HACCP Quality Officer • HACCP-8842)")
+      .text("3. Authorized & Dispatched By: Super Administrator (Head of Plant Administration)");
+
+    doc.moveDown(0.8);
+    doc
+      .font("Helvetica")
+      .fontSize(8)
+      .fillColor("#94A3B8")
+      .text("Savora Canteen Operations OS 2.0 • Bajaj Auto Plant II • Confidential Internal Record", {
+        align: "center",
+      });
+
+    doc.end();
+  });
 }
