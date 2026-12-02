@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/loader";
-import { clearCachedUser, setCachedUser } from "@/lib/client-session";
+import {
+  clearCachedUser,
+  setCachedUser,
+  fetchCurrentUser,
+  getRoleHomePath,
+} from "@/lib/client-session";
 import {
   Lock,
   Mail,
@@ -163,7 +168,30 @@ function LoginForm() {
   const [activePresetTab, setActivePresetTab] = useState("OPERATIONS"); // "OPERATIONS" or "OT"
 
   useEffect(() => {
-    clearCachedUser();
+    let active = true;
+
+    const redirectIfAuthenticated = async () => {
+      const activeUser = await fetchCurrentUser({ force: true });
+      if (!active) return;
+      if (activeUser?.role?.code) {
+        window.location.replace(getRoleHomePath(activeUser.role.code));
+        return;
+      }
+      clearCachedUser();
+    };
+
+    redirectIfAuthenticated();
+
+    const handlePageShow = (event) => {
+      if (event.persisted) {
+        window.location.reload();
+        return;
+      }
+      redirectIfAuthenticated();
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+
     const emailParam = searchParams.get("email");
     if (emailParam) {
       setEmail(emailParam);
@@ -174,6 +202,11 @@ function LoginForm() {
       else if (emailParam.startsWith("ot.")) setPassword("OTSupervisor@2026");
       else setPassword("AdminPassword@2026");
     }
+
+    return () => {
+      active = false;
+      window.removeEventListener("pageshow", handlePageShow);
+    };
   }, [searchParams]);
 
   const performLogin = async (targetEmail, targetPassword) => {
@@ -200,21 +233,9 @@ function LoginForm() {
 
       setSuccess(true);
       setTimeout(() => {
-        const code = data.user?.role?.code || "";
-        let targetPath = "/admin/dashboard";
-        if (code === "OPERATOR_1") {
-          targetPath = "/operator/counters";
-        } else if (code === "OPERATOR_2") {
-          targetPath = "/operator/checksheets";
-        } else if (code === "OPERATOR_3") {
-          targetPath = "/operator/tea-delivery";
-        } else if (code === "OT_SUPERVISOR") {
-          targetPath = "/operator/overtime";
-        } else if (code === "OPERATOR") {
-          targetPath = "/operator";
-        }
-        window.location.href = targetPath;
-      }, 250);
+        const targetPath = getRoleHomePath(data.user?.role?.code);
+        window.location.replace(targetPath);
+      }, 200);
     } catch (err) {
       setError(err.message);
     } finally {

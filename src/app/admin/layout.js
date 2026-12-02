@@ -3,6 +3,7 @@ import AdminSidebar from "@/components/AdminSidebar";
 import AdminHeader from "@/components/AdminHeader";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { SidebarProvider } from "@/components/SidebarContext";
+import AuthSessionGuard from "@/components/AuthSessionGuard";
 
 export const metadata = {
   title: "Bajaj Operations Admin Console 2.0",
@@ -12,6 +13,9 @@ export const metadata = {
 export default function AdminLayout({ children }) {
   return (
     <SidebarProvider>
+      <Suspense fallback={null}>
+        <AuthSessionGuard scope="admin" />
+      </Suspense>
       <div className="h-[100dvh] w-full bg-canvas text-slate-900 flex font-sans overflow-hidden selection:bg-primary-soft selection:text-navy print:h-auto print:overflow-visible print:bg-white print:block">
         {/* Responsive Admin Sidebar (Permanent on desktop >= lg, slide-out drawer on mobile < lg) */}
         <AdminSidebar />

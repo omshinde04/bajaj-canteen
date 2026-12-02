@@ -17,20 +17,60 @@ function decodeJwt(token) {
   }
 }
 
+function withNoStore(res) {
+  res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.headers.set("Pragma", "no-cache");
+  res.headers.set("Expires", "0");
+  return res;
+}
+
+function getRoleHome(roleCode = "") {
+  if (roleCode === "OPERATOR_1") return "/operator/counters";
+  if (roleCode === "OPERATOR_2") return "/operator/checksheets";
+  if (roleCode === "OPERATOR_3") return "/operator/tea-delivery";
+  if (roleCode === "OT_SUPERVISOR") return "/operator/overtime";
+  if (roleCode === "OPERATOR") return "/operator";
+  return "/admin/dashboard";
+}
+
+function isRouteAllowedForOperator(roleCode, pathname) {
+  if (roleCode === "OT_SUPERVISOR") {
+    return pathname.startsWith("/operator/overtime");
+  }
+  if (roleCode === "OPERATOR_1") {
+    return (
+      pathname === "/operator" ||
+      pathname.startsWith("/operator/counters") ||
+      pathname.startsWith("/operator/biscuit-audit")
+    );
+  }
+  if (roleCode === "OPERATOR_2") {
+    return (
+      pathname === "/operator" ||
+      pathname.startsWith("/operator/checksheets") ||
+      pathname.startsWith("/operator/execute") ||
+      pathname.startsWith("/operator/biscuit-audit")
+    );
+  }
+  if (roleCode === "OPERATOR_3") {
+    return pathname === "/operator" || pathname.startsWith("/operator/tea-delivery");
+  }
+  return true;
+}
+
 export function middleware(request) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get("bajaj_token")?.value;
   const payload = token ? decodeJwt(token) : null;
   const roleCode = payload?.roleCode || "";
   const isOperator = roleCode.startsWith("OPERATOR") || roleCode === "OT_SUPERVISOR";
-  const isOTSupervisor = roleCode === "OT_SUPERVISOR";
 
   // If cookie exists but token is invalid or expired, clear it and route to /login
   if (token && !payload) {
     const isLogin = pathname === "/login";
     const res = isLogin
       ? NextResponse.next()
-      : NextResponse.redirect(new URL("/login", request.url));
+      : NextResponse.redirect(new URL("/login?expired=1", request.url));
     res.cookies.delete("bajaj_token");
     res.cookies.set("bajaj_token", "", {
       httpOnly: true,
@@ -40,48 +80,39 @@ export function middleware(request) {
       expires: new Date(0),
       path: "/",
     });
-    return res;
+    return withNoStore(res);
   }
 
   // Require authentication for all protected routes
   if (pathname.startsWith("/admin") || pathname.startsWith("/operator")) {
     if (!token || !payload) {
-      const loginUrl = new URL("/login", request.url);
+      const loginUrl = new URL("/login?nosplash=1", request.url);
       loginUrl.searchParams.set("callbackUrl", pathname);
-      return NextResponse.redirect(loginUrl);
+      return withNoStore(NextResponse.redirect(loginUrl));
     }
   }
 
   // Strict RBAC boundary: Operators & OT Supervisors cannot access /admin console routes
   if (pathname.startsWith("/admin") && isOperator) {
-    if (isOTSupervisor) return NextResponse.redirect(new URL("/operator/overtime", request.url));
-    if (roleCode === "OPERATOR_1") return NextResponse.redirect(new URL("/operator/counters", request.url));
-    if (roleCode === "OPERATOR_2") return NextResponse.redirect(new URL("/operator/checksheets", request.url));
-    if (roleCode === "OPERATOR_3") return NextResponse.redirect(new URL("/operator/tea-delivery", request.url));
-    return NextResponse.redirect(new URL("/operator", request.url));
+    return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
   }
 
-  // OT Supervisor is locked strictly to /operator/overtime
-  if (isOTSupervisor && pathname.startsWith("/operator") && !pathname.startsWith("/operator/overtime")) {
-    return NextResponse.redirect(new URL("/operator/overtime", request.url));
+  // Enforce per-operator workspace isolation across /operator/* sub-routes
+  if (isOperator && pathname.startsWith("/operator") && !isRouteAllowedForOperator(roleCode, pathname)) {
+    return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
   }
 
-  // Route / and /login to role-appropriate home
+  // Route / and /login to role-appropriate home when already authenticated
   if (pathname === "/" || pathname === "/login") {
     if (token && payload) {
-      if (roleCode === "OPERATOR_1") return NextResponse.redirect(new URL("/operator/counters", request.url));
-      if (roleCode === "OPERATOR_2") return NextResponse.redirect(new URL("/operator/checksheets", request.url));
-      if (roleCode === "OPERATOR_3") return NextResponse.redirect(new URL("/operator/tea-delivery", request.url));
-      if (isOTSupervisor) return NextResponse.redirect(new URL("/operator/overtime", request.url));
-      if (isOperator) return NextResponse.redirect(new URL("/operator", request.url));
-      return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+      return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
     }
     if (pathname === "/") {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return withNoStore(NextResponse.redirect(new URL("/login", request.url)));
     }
   }
 
-  return NextResponse.next();
+  return withNoStore(NextResponse.next());
 }
 
 export const config = {

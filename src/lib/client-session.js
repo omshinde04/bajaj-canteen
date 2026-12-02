@@ -6,6 +6,19 @@ let lastResolvedAt = 0;
 let lastResolvedUser = null;
 
 /**
+ * Returns the canonical home path for any authenticated role code.
+ */
+export function getRoleHomePath(roleCode = "") {
+  if (roleCode === "OPERATOR_1") return "/operator/counters";
+  if (roleCode === "OPERATOR_2") return "/operator/checksheets";
+  if (roleCode === "OPERATOR_3") return "/operator/tea-delivery";
+  if (roleCode === "OT_SUPERVISOR") return "/operator/overtime";
+  if (roleCode === "OPERATOR") return "/operator";
+  if (roleCode === "SUPER_ADMIN" || roleCode === "ADMIN") return "/admin/dashboard";
+  return "/login?nosplash=1";
+}
+
+/**
  * Reads cached user profile from sessionStorage (safe during SSR).
  */
 export function getCachedUser() {
@@ -87,17 +100,17 @@ export async function fetchCurrentUser({ force = false } = {}) {
 }
 
 /**
- * Clears session cache, calls `/api/auth/logout`, and navigates cleanly to `/login`.
+ * Clears session cache, calls `/api/auth/logout`, and replaces history with `/login?nosplash=1`.
  */
 export async function logoutSession() {
   clearCachedUser();
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
   } catch (e) {
     console.error("Logout error:", e);
   } finally {
     if (typeof window !== "undefined") {
-      window.location.href = "/login";
+      window.location.replace("/login?nosplash=1");
     }
   }
 }

@@ -3,6 +3,7 @@ import OperatorSidebar from "@/components/OperatorSidebar";
 import OperatorHeader from "@/components/OperatorHeader";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { SidebarProvider } from "@/components/SidebarContext";
+import AuthSessionGuard from "@/components/AuthSessionGuard";
 
 export const metadata = {
   title: "Bajaj Floor Operations Terminal",
@@ -12,6 +13,9 @@ export const metadata = {
 export default function OperatorLayout({ children }) {
   return (
     <SidebarProvider>
+      <Suspense fallback={null}>
+        <AuthSessionGuard scope="operator" />
+      </Suspense>
       <div className="h-[100dvh] w-full bg-canvas text-slate-900 flex font-sans overflow-hidden selection:bg-brand selection:text-white">
         {/* Responsive Operator Sidebar (Permanent on desktop >= lg, slide-out drawer on mobile < lg) */}
         <Suspense fallback={<div className="hidden lg:flex w-64 bg-white border-r border-slate-200 shrink-0 h-[100dvh]" />}>
