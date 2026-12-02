@@ -23,7 +23,7 @@ export const metadata = {
   applicationName: "Savora Canteen",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Savora Canteen",
   },
   formatDetection: {
@@ -45,7 +45,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#0A2540",
+  themeColor: "#FFFFFF",
 };
 
 export default function RootLayout({ children }) {

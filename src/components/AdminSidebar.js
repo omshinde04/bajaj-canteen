@@ -257,7 +257,7 @@ export default function AdminSidebar() {
           />
 
           {/* Slide-in Drawer Container */}
-          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200 border-r border-slate-200">
+          <div className="relative w-72 max-w-[85vw] bg-white h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200 border-r border-slate-200">
             {renderSidebarContent(true)}
           </div>
         </div>

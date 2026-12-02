@@ -47,9 +47,10 @@ export default function OperatorHeader() {
   };
 
   return (
-    <header className="h-14 lg:h-16 pt-safe border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 font-sans shadow-2xs">
-      {/* Left: Mobile Brand + Hamburger menu on mobile + Quick Search Bar */}
-      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+    <header className="pt-[env(safe-area-inset-top)] border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-40 font-sans shadow-2xs shrink-0">
+      <div className="h-14 lg:h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
+        {/* Left: Mobile Brand + Hamburger menu on mobile + Quick Search Bar */}
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {/* Mobile Hamburger Menu Toggle Button (visible on < lg) */}
         <button
           type="button"
@@ -115,6 +116,7 @@ export default function OperatorHeader() {
         >
           <LogOut className="w-4 h-4" />
         </button>
+        </div>
       </div>
     </header>
   );

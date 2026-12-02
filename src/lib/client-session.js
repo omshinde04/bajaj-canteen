@@ -1,24 +1,14 @@
 "use client";
 
 import { unbindPushOnLogout } from "@/lib/browser-push";
+import { getRoleHomePath } from "@/lib/roles";
+
+export { getRoleHomePath };
 
 const SESSION_USER_KEY = "savora_session_user";
 let inFlightMePromise = null;
 let lastResolvedAt = 0;
 let lastResolvedUser = null;
-
-/**
- * Returns the canonical home path for any authenticated role code.
- */
-export function getRoleHomePath(roleCode = "") {
-  if (roleCode === "OPERATOR_1") return "/operator/counters";
-  if (roleCode === "OPERATOR_2") return "/operator/checksheets";
-  if (roleCode === "OPERATOR_3") return "/operator/tea-delivery";
-  if (roleCode === "OT_SUPERVISOR") return "/operator/overtime";
-  if (roleCode === "OPERATOR") return "/operator";
-  if (roleCode === "SUPER_ADMIN" || roleCode === "ADMIN") return "/admin/dashboard";
-  return "/login?nosplash=1";
-}
 
 /**
  * Reads cached user profile from sessionStorage (safe during SSR).

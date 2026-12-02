@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { authenticateRequest } from "@/lib/rbac";
-import { getRoleHomePath } from "@/lib/client-session";
+import { getRoleHomePath } from "@/lib/roles";
 import { sendPushToTargets, getVapidConfig } from "@/lib/web-push";
 
 export async function POST(req) {

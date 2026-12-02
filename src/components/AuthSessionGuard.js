@@ -4,39 +4,14 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   fetchCurrentUser,
-  getRoleHomePath,
   clearCachedUser,
 } from "@/lib/client-session";
+import {
+  getRoleHomePath,
+  isOperatorRole,
+  isOperatorPathAllowed,
+} from "@/lib/roles";
 import { syncExistingPushSubscription } from "@/lib/browser-push";
-
-function isOperatorRole(roleCode = "") {
-  return roleCode.startsWith("OPERATOR") || roleCode === "OT_SUPERVISOR";
-}
-
-function isOperatorPathAllowed(roleCode, pathname = "") {
-  if (roleCode === "OT_SUPERVISOR") {
-    return pathname.startsWith("/operator/overtime");
-  }
-  if (roleCode === "OPERATOR_1") {
-    return (
-      pathname === "/operator" ||
-      pathname.startsWith("/operator/counters") ||
-      pathname.startsWith("/operator/biscuit-audit")
-    );
-  }
-  if (roleCode === "OPERATOR_2") {
-    return (
-      pathname === "/operator" ||
-      pathname.startsWith("/operator/checksheets") ||
-      pathname.startsWith("/operator/execute") ||
-      pathname.startsWith("/operator/biscuit-audit")
-    );
-  }
-  if (roleCode === "OPERATOR_3") {
-    return pathname === "/operator" || pathname.startsWith("/operator/tea-delivery");
-  }
-  return true;
-}
 
 /**
  * Runtime session & history guard preventing BFCache leaks or cross-role
