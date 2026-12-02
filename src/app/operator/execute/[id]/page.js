@@ -19,6 +19,12 @@ import {
   Info,
   Fingerprint,
 } from "lucide-react";
+import { uploadEvidencePhoto } from "@/lib/image-upload";
+import {
+  UploadSpinner,
+  UploadSuccessBadge,
+  getUploadStageText,
+} from "@/components/PhotoUploadStatus";
 
 export default function CheckSheetExecutionWizard({ params }) {
   const unwrappedParams = use(params);
@@ -37,6 +43,8 @@ export default function CheckSheetExecutionWizard({ params }) {
   const [photos, setPhotos] = useState([]);
   const [operatorNotes, setOperatorNotes] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadStage, setUploadStage] = useState("uploading");
+  const [lastUploadMeta, setLastUploadMeta] = useState(null);
   const [digitalSignChecked, setDigitalSignChecked] = useState(false);
 
   useEffect(() => {
@@ -126,26 +134,19 @@ export default function CheckSheetExecutionWizard({ params }) {
     }));
   };
 
-  // Handle Photo Upload
+  // Handle Photo Upload (auto-compressed for iOS/camera clarity)
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
       setUploadingPhoto(true);
+      setUploadStage("compressing");
       setErrorMessage("");
-      const formData = new FormData();
-      formData.append("file", file);
 
-      const res = await fetch("/api/uploads", {
-        method: "POST",
-        body: formData,
+      const data = await uploadEvidencePhoto(file, {
+        onStage: (stage) => setUploadStage(stage),
       });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to upload photo");
-      }
 
       setPhotos((prev) => [
         ...prev,
@@ -153,14 +154,20 @@ export default function CheckSheetExecutionWizard({ params }) {
           url: data.url,
           caption: file.name,
           fileSizeKb: data.sizeKb,
+          savedPercent: data.savedPercent,
           mimeType: data.mimeType,
           uploadedAt: new Date().toISOString(),
         },
       ]);
+      setLastUploadMeta({
+        sizeKb: data.sizeKb,
+        savedPercent: data.savedPercent,
+      });
     } catch (err) {
       setErrorMessage(err.message);
     } finally {
       setUploadingPhoto(false);
+      e.target.value = "";
     }
   };
 
@@ -635,7 +642,13 @@ export default function CheckSheetExecutionWizard({ params }) {
             </div>
 
             {/* Dropzone Button */}
-            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-200 hover:border-indigo-600 rounded-xl bg-slate-50 cursor-pointer transition-all group text-center">
+            <label
+              className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl transition-all group text-center ${
+                uploadingPhoto
+                  ? "border-indigo-400 bg-indigo-50/60 cursor-wait"
+                  : "border-slate-200 hover:border-indigo-600 bg-slate-50 cursor-pointer"
+              }`}
+            >
               <input
                 type="file"
                 accept="image/*"
@@ -645,13 +658,28 @@ export default function CheckSheetExecutionWizard({ params }) {
                 className="hidden"
               />
               <div className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-all mb-1.5">
-                <Upload className="w-4 h-4" />
+                {uploadingPhoto ? (
+                  <UploadSpinner size="default" />
+                ) : (
+                  <Upload className="w-4 h-4" />
+                )}
               </div>
               <span className="text-xs font-bold text-slate-900">
-                {uploadingPhoto ? "Uploading photograph..." : "Snap Photo or Upload"}
+                {uploadingPhoto ? getUploadStageText(uploadStage) : "Snap Photo or Upload"}
               </span>
-              <p className="text-[10px] text-slate-500 mt-0.5">Mobile camera / gallery (Max 8MB)</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">
+                {uploadingPhoto
+                  ? "Auto-optimizing camera photo for fast upload"
+                  : "Mobile camera / gallery (Auto-compressed)"}
+              </p>
             </label>
+
+            {lastUploadMeta && !uploadingPhoto && photos.length > 0 && (
+              <UploadSuccessBadge
+                sizeKb={lastUploadMeta.sizeKb}
+                savedPercent={lastUploadMeta.savedPercent}
+              />
+            )}
 
             {/* Photo Thumbnails */}
             {photos.length > 0 && (
@@ -659,13 +687,16 @@ export default function CheckSheetExecutionWizard({ params }) {
                 {photos.map((photo, pIdx) => (
                   <div
                     key={pIdx}
-                    className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video flex items-center justify-center shadow-xs"
+                    className="relative group rounded-xl overflow-hidden border border-emerald-200 bg-slate-100 aspect-video flex items-center justify-center shadow-xs"
                   >
                     <img
                       src={photo.url}
                       alt={photo.caption || "Evidence"}
                       className="w-full h-full object-cover group-hover:scale-105 transition-all"
                     />
+                    <div className="absolute top-1.5 left-1.5">
+                      <UploadSuccessBadge overlay sizeKb={photo.fileSizeKb} />
+                    </div>
                     <button
                       type="button"
                       onClick={() => removePhoto(pIdx)}

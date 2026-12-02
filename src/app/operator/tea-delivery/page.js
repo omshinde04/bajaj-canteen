@@ -40,6 +40,12 @@ import {
   Trash2,
   ShieldCheck,
 } from "lucide-react";
+import { uploadEvidencePhoto } from "@/lib/image-upload";
+import {
+  UploadSpinner,
+  UploadSuccessBadge,
+  getUploadStageText,
+} from "@/components/PhotoUploadStatus";
 
 export default function TeaDeliveryOperatorPage() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -51,6 +57,10 @@ export default function TeaDeliveryOperatorPage() {
   // Delivery Modal State (Stage 1)
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [delivering, setDelivering] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadStage, setUploadStage] = useState("uploading");
+  const [photoUploadMeta, setPhotoUploadMeta] = useState(null);
+  const [photoError, setPhotoError] = useState("");
   const [deliveryForm, setDeliveryForm] = useState({
     departmentId: "",
     deliveredLiters: 15,
@@ -106,21 +116,29 @@ export default function TeaDeliveryOperatorPage() {
     fetchData();
   }, [date]);
 
-  // Handle Photo Upload
+  // Handle Photo Upload (auto-compressed for mobile camera clarity)
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: formData });
-      const d = await res.json();
-      if (d.success && d.url) {
-        setDeliveryForm((p) => ({ ...p, deliveryPhoto: d.url }));
-      }
+      setUploadingPhoto(true);
+      setUploadStage("compressing");
+      setPhotoError("");
+      const data = await uploadEvidencePhoto(file, {
+        onStage: (stage) => setUploadStage(stage),
+      });
+      setDeliveryForm((p) => ({ ...p, deliveryPhoto: data.url }));
+      setPhotoUploadMeta({
+        sizeKb: data.sizeKb,
+        savedPercent: data.savedPercent,
+      });
     } catch (err) {
       console.error("Photo upload failed:", err);
+      setPhotoError(err.message || "Failed to upload photo. Please retry.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
     }
   };
 
@@ -148,6 +166,8 @@ export default function TeaDeliveryOperatorPage() {
       const json = await res.json();
       if (json.success) {
         setDeliveryModalOpen(false);
+        setPhotoUploadMeta(null);
+        setPhotoError("");
         setDeliveryForm({
           departmentId: departments[0]?._id || "",
           deliveredLiters: 15,
@@ -656,23 +676,62 @@ export default function TeaDeliveryOperatorPage() {
                 Submit Live Photo Proof (Mandatory)
               </label>
               {deliveryForm.deliveryPhoto ? (
-                <div className="relative aspect-video rounded-xl overflow-hidden border border-slate-200">
-                  <img src={deliveryForm.deliveryPhoto} alt="Delivery Proof" className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryForm({ ...deliveryForm, deliveryPhoto: "" })}
-                    className="absolute top-1 right-1 p-1 bg-black/70 text-white rounded-md text-[10px]"
-                  >
-                    ✕
-                  </button>
+                <div className="space-y-2">
+                  <div className="relative aspect-video rounded-xl overflow-hidden border border-emerald-200">
+                    <img src={deliveryForm.deliveryPhoto} alt="Delivery Proof" className="w-full h-full object-cover" />
+                    <div className="absolute top-2 left-2">
+                      <UploadSuccessBadge overlay sizeKb={photoUploadMeta?.sizeKb} />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeliveryForm({ ...deliveryForm, deliveryPhoto: "" });
+                        setPhotoUploadMeta(null);
+                      }}
+                      className="absolute top-2 right-2 w-7 h-7 bg-black/75 hover:bg-black text-white rounded-full text-xs flex items-center justify-center cursor-pointer"
+                      aria-label="Remove photo"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <UploadSuccessBadge
+                    sizeKb={photoUploadMeta?.sizeKb}
+                    savedPercent={photoUploadMeta?.savedPercent}
+                  />
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-200 hover:border-amber-500 rounded-xl bg-slate-50 cursor-pointer transition-all text-center">
-                  <Camera className="w-6 h-6 text-amber-600 mb-1" />
-                  <span className="text-xs font-semibold text-slate-800">Capture Live Delivery Photo</span>
-                  <span className="text-[10px] text-slate-500">Camera click showing tea kettle at department</span>
-                  <input type="file" accept="image/*" capture="environment" onChange={handlePhotoUpload} className="hidden" />
+                <label
+                  className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl transition-all text-center ${
+                    uploadingPhoto
+                      ? "border-amber-400 bg-amber-50/70 cursor-wait"
+                      : "border-slate-200 hover:border-amber-500 bg-slate-50 cursor-pointer"
+                  }`}
+                >
+                  {uploadingPhoto ? (
+                    <UploadSpinner size="default" className="text-amber-600 mb-1.5" />
+                  ) : (
+                    <Camera className="w-6 h-6 text-amber-600 mb-1" />
+                  )}
+                  <span className="text-xs font-semibold text-slate-800">
+                    {uploadingPhoto ? getUploadStageText(uploadStage) : "Capture Live Delivery Photo"}
+                  </span>
+                  <span className="text-[10px] text-slate-500 mt-0.5">
+                    {uploadingPhoto
+                      ? "Compressing camera image for faster upload"
+                      : "Camera click showing tea kettle at department"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={uploadingPhoto}
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
                 </label>
+              )}
+              {photoError && (
+                <p className="text-[11px] font-medium text-rose-600">{photoError}</p>
               )}
             </div>
 
@@ -680,8 +739,13 @@ export default function TeaDeliveryOperatorPage() {
               <Button type="button" variant="outline" onClick={() => setDeliveryModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" loading={delivering} className="bg-amber-600 hover:bg-amber-700 text-white">
-                Submit Delivery
+              <Button
+                type="submit"
+                loading={delivering}
+                disabled={uploadingPhoto}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                {uploadingPhoto ? "Uploading Photo..." : "Submit Delivery"}
               </Button>
             </DialogFooter>
           </form>

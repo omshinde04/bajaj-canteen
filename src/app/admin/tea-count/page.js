@@ -45,6 +45,12 @@ import {
   Camera,
   AlertTriangle,
 } from "lucide-react";
+import { uploadEvidencePhoto } from "@/lib/image-upload";
+import {
+  UploadSpinner,
+  UploadSuccessBadge,
+  getUploadStageText,
+} from "@/components/PhotoUploadStatus";
 
 export default function TeaLogisticsAdminPage() {
   const [activeTab, setActiveTab] = useState("DAILY"); // "DAILY" or "MONTHLY"
@@ -58,6 +64,10 @@ export default function TeaLogisticsAdminPage() {
   // Modal for Direct Tea Dispatch (Liters)
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [submittingDispatch, setSubmittingDispatch] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadStage, setUploadStage] = useState("uploading");
+  const [photoUploadMeta, setPhotoUploadMeta] = useState(null);
+  const [photoError, setPhotoError] = useState("");
   const [dispatchForm, setDispatchForm] = useState({
     departmentId: "",
     shift: "SHIFT_1",
@@ -163,6 +173,8 @@ export default function TeaLogisticsAdminPage() {
       });
       if (res.ok) {
         setDispatchModalOpen(false);
+        setPhotoUploadMeta(null);
+        setPhotoError("");
         setDispatchForm((p) => ({ ...p, deliveredLiters: 20, deliveryPhoto: "", notes: "" }));
         fetchDailyData();
       }
@@ -187,20 +199,28 @@ export default function TeaLogisticsAdminPage() {
     }
   };
 
-  // Handle Photo Upload
+  // Handle Photo Upload (auto-compressed for camera clarity)
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: formData });
-      const d = await res.json();
-      if (d.success && d.url) {
-        setDispatchForm((p) => ({ ...p, deliveryPhoto: d.url }));
-      }
+      setUploadingPhoto(true);
+      setUploadStage("compressing");
+      setPhotoError("");
+      const d = await uploadEvidencePhoto(file, {
+        onStage: (stage) => setUploadStage(stage),
+      });
+      setDispatchForm((p) => ({ ...p, deliveryPhoto: d.url }));
+      setPhotoUploadMeta({
+        sizeKb: d.sizeKb,
+        savedPercent: d.savedPercent,
+      });
     } catch (err) {
       console.error("Photo upload failed:", err);
+      setPhotoError(err.message || "Photo upload failed. Please retry.");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
     }
   };
 
@@ -1118,24 +1138,63 @@ export default function TeaLogisticsAdminPage() {
               <label className="font-semibold text-slate-700 block mb-1">
                 Delivery Photo Proof (Optional)
               </label>
-              <div className="flex items-center gap-2">
+              <label
+                className={`flex items-center gap-2.5 p-2.5 border-2 border-dashed rounded-xl transition ${
+                  uploadingPhoto
+                    ? "border-amber-400 bg-amber-50/70 cursor-wait"
+                    : "border-slate-200 hover:border-amber-500 bg-slate-50 cursor-pointer"
+                }`}
+              >
+                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  {uploadingPhoto ? (
+                    <UploadSpinner size="sm" className="text-amber-700" />
+                  ) : (
+                    <Camera className="w-4 h-4" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-slate-800 block">
+                    {uploadingPhoto ? getUploadStageText(uploadStage) : "Upload or Capture Photo"}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    Auto-compressed for fast upload
+                  </span>
+                </div>
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingPhoto}
                   onChange={handlePhotoUpload}
-                  className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100"
+                  className="hidden"
                 />
-              </div>
+              </label>
+              {photoError && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">{photoError}</p>
+              )}
               {dispatchForm.deliveryPhoto && (
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex items-center gap-2.5 p-2 rounded-xl bg-emerald-50 border border-emerald-200">
                   <img
                     src={dispatchForm.deliveryPhoto}
                     alt="Upload Preview"
-                    className="w-12 h-12 rounded object-cover border"
+                    className="w-12 h-12 rounded-lg object-cover border border-emerald-200 shrink-0"
                   />
-                  <span className="text-[11px] text-emerald-600 font-semibold">
-                    ✓ Photo attached
-                  </span>
+                  <div className="flex-1 min-w-0">
+                    <UploadSuccessBadge
+                      sizeKb={photoUploadMeta?.sizeKb}
+                      savedPercent={photoUploadMeta?.savedPercent}
+                      className="border-0 p-0 bg-transparent"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDispatchForm((p) => ({ ...p, deliveryPhoto: "" }));
+                      setPhotoUploadMeta(null);
+                    }}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-rose-600 px-1.5 py-0.5 cursor-pointer"
+                  >
+                    Remove
+                  </button>
                 </div>
               )}
             </div>
@@ -1161,10 +1220,14 @@ export default function TeaLogisticsAdminPage() {
               </Button>
               <Button
                 type="submit"
-                disabled={submittingDispatch}
+                disabled={submittingDispatch || uploadingPhoto}
                 className="bg-amber-600 hover:bg-amber-700 text-white"
               >
-                {submittingDispatch ? "Dispatching..." : "Confirm Tea Dispatch"}
+                {uploadingPhoto
+                  ? "Uploading Photo..."
+                  : submittingDispatch
+                  ? "Dispatching..."
+                  : "Confirm Tea Dispatch"}
               </Button>
             </DialogFooter>
           </form>

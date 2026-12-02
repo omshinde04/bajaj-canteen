@@ -28,6 +28,12 @@ import {
   Maximize2,
   Edit2,
 } from "lucide-react";
+import { uploadEvidencePhoto } from "@/lib/image-upload";
+import {
+  UploadSpinner,
+  UploadSuccessBadge,
+  getUploadStageText,
+} from "@/components/PhotoUploadStatus";
 
 const createEmptyMeal = () => ({
   status: "PENDING", // "PENDING", "OPEN", "CLOSED"
@@ -216,6 +222,8 @@ export default function OperatorCountersPage() {
   const [loading, setLoading] = useState(true);
   const [savingMeal, setSavingMeal] = useState("");
   const [uploadingSlot, setUploadingSlot] = useState("");
+  const [uploadStage, setUploadStage] = useState("uploading");
+  const [uploadedMetaBySlot, setUploadedMetaBySlot] = useState({});
   const [feedback, setFeedback] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [photoPreviewModal, setPhotoPreviewModal] = useState(null);
@@ -292,20 +300,23 @@ export default function OperatorCountersPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingSlot(slotKey);
+    setUploadStage("compressing");
     setErrorMsg("");
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: formData });
-      const data = await res.json();
-      if (data.success && data.url) {
-        onUploaded(data.url);
-      } else {
-        showError(data.error || "Photo upload failed. Please retry.");
-      }
+      const data = await uploadEvidencePhoto(file, {
+        onStage: (stage) => setUploadStage(stage),
+      });
+      setUploadedMetaBySlot((prev) => ({
+        ...prev,
+        [slotKey]: {
+          sizeKb: data.sizeKb,
+          savedPercent: data.savedPercent,
+        },
+      }));
+      onUploaded(data.url);
     } catch (err) {
       console.error("Photo upload failed:", err);
-      showError("Network error while uploading photo.");
+      showError(err.message || "Network error while uploading photo.");
     } finally {
       setUploadingSlot("");
       e.target.value = "";
@@ -441,28 +452,47 @@ export default function OperatorCountersPage() {
 
   const renderPhotoBox = ({ photoUrl, slotKey, altText, emptyLabel, emptyHint, tone, onRemove, onUpload }) => {
     const isUploading = uploadingSlot === slotKey;
+    const uploadMeta = uploadedMetaBySlot[slotKey];
     if (photoUrl) {
       return (
-        <div className="relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs">
-          <img src={photoUrl} alt={altText} className="w-full h-full object-cover" />
-          {onRemove && (
+        <div className="space-y-1.5">
+          <div className="relative aspect-video rounded-xl overflow-hidden border border-emerald-200 bg-slate-100 shadow-2xs">
+            <img src={photoUrl} alt={altText} className="w-full h-full object-cover" />
+            <div className="absolute top-2 left-2">
+              <UploadSuccessBadge overlay sizeKb={uploadMeta?.sizeKb} />
+            </div>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadedMetaBySlot((prev) => {
+                    const next = { ...prev };
+                    delete next[slotKey];
+                    return next;
+                  });
+                  onRemove();
+                }}
+                aria-label="Remove photo"
+                className="absolute top-2 right-2 w-7 h-7 bg-black/75 hover:bg-black text-white rounded-full flex items-center justify-center cursor-pointer transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={onRemove}
-              aria-label="Remove photo"
-              className="absolute top-2 right-2 w-7 h-7 bg-black/75 hover:bg-black text-white rounded-full flex items-center justify-center cursor-pointer transition"
+              onClick={() => setPhotoPreviewModal(photoUrl)}
+              className="absolute bottom-2 right-2 px-2.5 py-1 bg-black/75 hover:bg-black text-white text-[10px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
             >
-              <X className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3 h-3" />
+              <span>Preview</span>
             </button>
+          </div>
+          {uploadMeta && (
+            <UploadSuccessBadge
+              sizeKb={uploadMeta.sizeKb}
+              savedPercent={uploadMeta.savedPercent}
+            />
           )}
-          <button
-            type="button"
-            onClick={() => setPhotoPreviewModal(photoUrl)}
-            className="absolute bottom-2 right-2 px-2.5 py-1 bg-black/75 hover:bg-black text-white text-[10px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
-          >
-            <Maximize2 className="w-3 h-3" />
-            <span>Preview</span>
-          </button>
         </div>
       );
     }
@@ -476,20 +506,26 @@ export default function OperatorCountersPage() {
 
     return (
       <label
-        className={`flex items-center gap-3 p-3.5 border-2 border-dashed rounded-xl cursor-pointer bg-white transition active:scale-[0.99] ${borderTone}`}
+        className={`flex items-center gap-3 p-3.5 border-2 border-dashed rounded-xl bg-white transition ${
+          isUploading
+            ? "border-indigo-400 bg-indigo-50/40 cursor-wait"
+            : `cursor-pointer active:scale-[0.99] ${borderTone}`
+        }`}
       >
         <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconTone}`}>
           {isUploading ? (
-            <RefreshCw className="w-5 h-5 animate-spin" />
+            <UploadSpinner size="default" />
           ) : (
             <Camera className="w-5 h-5" />
           )}
         </span>
         <div className="min-w-0">
           <span className="text-xs font-bold text-slate-900 block">
-            {isUploading ? "Uploading photo..." : emptyLabel}
+            {isUploading ? getUploadStageText(uploadStage) : emptyLabel}
           </span>
-          <span className="text-[11px] text-slate-500 block truncate">{emptyHint}</span>
+          <span className="text-[11px] text-slate-500 block truncate">
+            {isUploading ? "Auto-compressing for faster mobile upload" : emptyHint}
+          </span>
         </div>
         <input
           type="file"

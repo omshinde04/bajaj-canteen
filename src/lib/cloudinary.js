@@ -39,6 +39,7 @@ export async function uploadToCloudinary(buffer, options = {}) {
         public_id: publicId,
         resource_type: "image",
         transformation: [
+          { width: 1280, height: 1280, crop: "limit" },
           { quality: "auto:good" },
           { fetch_format: "auto" },
         ],

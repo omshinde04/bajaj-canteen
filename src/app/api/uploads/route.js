@@ -157,7 +157,9 @@ export async function POST(req) {
       "image/heic": ".heic",
       "image/heif": ".heif",
     };
-    const safeExt = extMap[mimeType] || ".jpg";
+    const safeExt =
+      extMap[mimeType] ||
+      (buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp" ? ".heic" : ".jpg");
     const filename = `evidence_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${safeExt}`;
 
     // 6. Cloudinary Production Upload with Graceful Fallback
@@ -174,7 +176,7 @@ export async function POST(req) {
           url: cloudResult.secure_url,
           publicId: cloudResult.public_id,
           filename,
-          sizeKb: Math.round(cloudResult.bytes / 1024),
+          sizeKb: Math.max(1, Math.round(cloudResult.bytes / 1024)),
           width: cloudResult.width,
           height: cloudResult.height,
           format: cloudResult.format,
@@ -199,7 +201,7 @@ export async function POST(req) {
       success: true,
       url: `/uploads/evidence/${filename}`,
       filename,
-      sizeKb: Math.round(buffer.length / 1024),
+      sizeKb: Math.max(1, Math.round(buffer.length / 1024)),
       mimeType: file.type || "image/jpeg",
       provider: "local",
     });
