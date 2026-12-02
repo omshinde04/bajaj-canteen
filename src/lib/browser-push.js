@@ -93,16 +93,32 @@ export async function syncExistingPushSubscription() {
     .catch(() => ({}));
 
   if (!statusRes?.configured) {
-    return { configured: false, subscribed: false, deviceCount: 0, ...caps };
+    return { configured: false, subscribed: false, deviceCount: 0, platforms: [], ...caps };
   }
 
-  // If browser permission is granted & endpoint exists (or auto-resubscribe), sync to active user
-  if (caps.permission === "granted" && existingSub && !statusRes.subscribed) {
+  let activeSub = existingSub;
+  // If permission was already granted on this device but SW has no subscription yet, re-subscribe silently
+  if (caps.permission === "granted" && !activeSub && statusRes.publicKey) {
+    try {
+      const reg = await getReadyRegistration();
+      if (reg?.pushManager) {
+        activeSub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(statusRes.publicKey),
+        });
+      }
+    } catch {
+      // Fall back cleanly to manual button click
+    }
+  }
+
+  // If browser permission is granted & endpoint exists, bind it to active user
+  if (caps.permission === "granted" && activeSub && !statusRes.subscribed) {
     const saveRes = await fetch("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        subscription: existingSub.toJSON(),
+        subscription: activeSub.toJSON(),
         platform: caps.isIos ? "ios" : /Android/i.test(navigator.userAgent || "") ? "android" : "desktop",
       }),
     })
@@ -114,6 +130,7 @@ export async function syncExistingPushSubscription() {
         configured: true,
         subscribed: true,
         deviceCount: Math.max(1, statusRes.deviceCount || 1),
+        platforms: statusRes.platforms || [],
         ...caps,
       };
     }
@@ -121,8 +138,9 @@ export async function syncExistingPushSubscription() {
 
   return {
     configured: Boolean(statusRes.configured),
-    subscribed: Boolean(statusRes.subscribed),
+    subscribed: Boolean(activeSub && statusRes.subscribed),
     deviceCount: statusRes.deviceCount || 0,
+    platforms: statusRes.platforms || [],
     ...caps,
   };
 }
@@ -180,10 +198,36 @@ export async function enableBrowserPush() {
 
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    } catch (subErr) {
+      return {
+        success: false,
+        error: subErr?.message || "Failed to create browser push subscription.",
+      };
+    }
+  } else {
+    // Verify key matches or recreate seamlessly if needed
+    try {
+      const existingKey = sub.options?.applicationServerKey;
+      const expectedKey = urlBase64ToUint8Array(publicKey);
+      if (
+        existingKey &&
+        existingKey.byteLength === expectedKey.byteLength &&
+        !new Uint8Array(existingKey).every((b, idx) => b === expectedKey[idx])
+      ) {
+        await sub.unsubscribe();
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: expectedKey,
+        });
+      }
+    } catch {
+      // Keep existing sub if browser doesn't expose options.applicationServerKey
+    }
   }
 
   const saveRes = await fetch("/api/push/subscribe", {
@@ -249,5 +293,10 @@ export async function unbindPushOnLogout() {
 }
 
 export async function sendTestPush() {
-  return await fetch("/api/push/test", { method: "POST" }).then((r) => r.json());
+  const sub = await getCurrentPushSubscription();
+  return await fetch("/api/push/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint: sub?.endpoint || "" }),
+  }).then((r) => r.json());
 }

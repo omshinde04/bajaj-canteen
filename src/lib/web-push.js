@@ -64,6 +64,7 @@ export async function sendPushToTargets({
   tag = "savora-canteen-alert",
   targetRoles = [],
   targetUserIds = [],
+  endpoints = [],
   excludeUserId = null,
   metadata = {},
   pushClient = webpush,
@@ -77,13 +78,16 @@ export async function sendPushToTargets({
       sentCount: 0,
       failedCount: 0,
       removedCount: 0,
+      sentPlatforms: [],
     };
   }
 
   const query = { isActive: true };
   const orTargets = [];
 
-  if (targetRoles === "ALL") {
+  if (Array.isArray(endpoints) && endpoints.length > 0) {
+    query.endpoint = { $in: endpoints };
+  } else if (targetRoles === "ALL") {
     // Match every active subscribed device
   } else {
     if (Array.isArray(targetRoles) && targetRoles.length > 0) {
@@ -100,6 +104,7 @@ export async function sendPushToTargets({
         sentCount: 0,
         failedCount: 0,
         removedCount: 0,
+        sentPlatforms: [],
       };
     }
     query.$or = orTargets;
@@ -140,6 +145,7 @@ export async function sendPushToTargets({
   let failedCount = 0;
   const expiredIds = [];
   const successIds = [];
+  const sentPlatforms = [];
 
   await Promise.allSettled(
     subscriptions.map(async (sub) => {
@@ -154,6 +160,7 @@ export async function sendPushToTargets({
         );
         sentCount += 1;
         successIds.push(sub._id);
+        if (sub.platform) sentPlatforms.push(sub.platform);
       } catch (err) {
         failedCount += 1;
         const code = err?.statusCode || err?.code;
@@ -186,6 +193,7 @@ export async function sendPushToTargets({
     failedCount,
     removedCount: expiredIds.length,
     targetedSubscriptions: subscriptions.length,
+    sentPlatforms: Array.from(new Set(sentPlatforms)),
   };
 }
 

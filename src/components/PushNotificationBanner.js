@@ -253,7 +253,11 @@ export default function PushNotificationBanner({
                   : "bg-slate-100 text-slate-600 border-slate-200"
               }`}
             >
-              {state.subscribed ? `Active (${state.deviceCount} device)` : "Not Enabled Here"}
+              {state.subscribed
+                ? `Active on This Device (${state.deviceCount} total)`
+                : state.deviceCount > 0
+                ? `${state.deviceCount} Other Device Active — Enable Here`
+                : "Not Enabled Here"}
             </span>
           </div>
           <p className="text-[11px] text-slate-600 mt-0.5">

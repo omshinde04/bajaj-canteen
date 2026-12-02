@@ -89,7 +89,7 @@ self.addEventListener("push", (event) => {
     }
   }
 
-  const options = {
+  const richOptions = {
     body: payload.body,
     icon: payload.icon || "/icons/savora-192.png",
     badge: payload.badge || "/icons/savora-192.png",
@@ -107,7 +107,20 @@ self.addEventListener("push", (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(
+    (async () => {
+      try {
+        await self.registration.showNotification(payload.title, richOptions);
+      } catch {
+        // Fallback for Safari/iOS WebKit if any extended NotificationOptions key is rejected
+        await self.registration.showNotification(payload.title, {
+          body: payload.body,
+          icon: payload.icon || "/icons/savora-192.png",
+          data: richOptions.data,
+        });
+      }
+    })()
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

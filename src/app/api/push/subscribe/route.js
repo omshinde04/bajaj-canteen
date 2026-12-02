@@ -29,19 +29,22 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const endpoint = searchParams.get("endpoint");
 
-    const [deviceCount, endpointMatch] = await Promise.all([
-      PushSubscription.countDocuments({ userId, isActive: true }),
+    const [allUserSubs, endpointMatch] = await Promise.all([
+      PushSubscription.find({ userId, isActive: true }).select("platform").lean(),
       endpoint
         ? PushSubscription.findOne({ endpoint, userId, isActive: true }).lean()
         : Promise.resolve(null),
     ]);
 
+    const platforms = Array.from(new Set(allUserSubs.map((s) => s.platform).filter(Boolean)));
+
     return NextResponse.json({
       success: true,
       configured: vapid.configured,
       publicKey: vapid.publicKey || null,
-      subscribed: endpoint ? Boolean(endpointMatch) : deviceCount > 0,
-      deviceCount,
+      subscribed: Boolean(endpoint && endpointMatch),
+      deviceCount: allUserSubs.length,
+      platforms,
     });
   } catch (error) {
     console.error("GET /api/push/subscribe error:", error);
