@@ -21,6 +21,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/loader";
+import { hasModuleAccess, getRoleHomePath } from "@/lib/roles";
 import {
   CheckCircle2,
   Calendar,
@@ -236,7 +237,7 @@ export default function BiscuitAuditPage() {
     }
   };
 
-  if (user && ["OPERATOR_3", "OT_SUPERVISOR"].includes(user.role?.code)) {
+  if (user && !hasModuleAccess(user, "biscuit-audit")) {
     return (
       <div className="max-w-xl mx-auto my-10 p-6 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
         <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
@@ -244,14 +245,13 @@ export default function BiscuitAuditPage() {
         </div>
         <h2 className="text-lg font-bold text-navy">Biscuit Audit Restricted</h2>
         <p className="text-xs text-slate-600">
-          Biscuit inventory audit is managed jointly by <b>Operator 1 and Operator 2</b>. You are currently signed in
-          as{" "}
+          Your account does not have permission to access <b>Biscuit Stock Audit</b>. Signed in as{" "}
           <b>
             {user.name} ({user.role?.name})
           </b>
           .
         </p>
-        <Link href={user.role?.code === "OPERATOR_3" ? "/operator/tea-delivery" : "/operator/overtime"}>
+        <Link href={getRoleHomePath(user)}>
           <Button className="mt-2 rounded-xl bg-brand hover:bg-primary-hover text-white text-xs">
             Go to Your Assigned Workspace
           </Button>

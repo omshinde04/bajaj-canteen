@@ -6,6 +6,8 @@ import User from "@/models/User";
 import { hashPassword } from "@/lib/auth";
 import { requirePermission } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
+import { OPERATOR_MODULE_KEYS, sanitizeModuleList, isAdminRole } from "@/lib/roles";
+import Role from "@/models/Role";
 
 const createUserSchema = z.object({
   employeeId: z.string().min(2, "Employee ID is required").toUpperCase(),
@@ -16,6 +18,7 @@ const createUserSchema = z.object({
   departmentId: z.string().optional().nullable(),
   shiftId: z.string().optional().nullable(),
   phoneNumber: z.string().optional().default(""),
+  assignedModules: z.array(z.string()).optional(),
 });
 
 // GET: Filterable users list
@@ -66,8 +69,17 @@ export const POST = requirePermission("manage_users")(async (req, { user }) => {
     }
 
     await connectDB();
-    const { employeeId, name, email, password, roleId, departmentId, shiftId, phoneNumber } =
-      parsed.data;
+    const {
+      employeeId,
+      name,
+      email,
+      password,
+      roleId,
+      departmentId,
+      shiftId,
+      phoneNumber,
+      assignedModules,
+    } = parsed.data;
 
     const existing = await User.findOne({
       $or: [{ email: email.toLowerCase() }, { employeeId }],
@@ -79,6 +91,13 @@ export const POST = requirePermission("manage_users")(async (req, { user }) => {
       );
     }
 
+    const roleDoc = await Role.findById(roleId).lean();
+    const cleanModules = isAdminRole(roleDoc?.code)
+      ? [...OPERATOR_MODULE_KEYS]
+      : Array.isArray(assignedModules)
+      ? sanitizeModuleList(assignedModules)
+      : undefined;
+
     const hashedPassword = await hashPassword(password);
 
     const newUser = await User.create({
@@ -89,6 +108,7 @@ export const POST = requirePermission("manage_users")(async (req, { user }) => {
       role: roleId,
       department: departmentId || null,
       assignedShift: shiftId || null,
+      assignedModules: cleanModules,
       phoneNumber: phoneNumber || "",
       isActive: true,
     });

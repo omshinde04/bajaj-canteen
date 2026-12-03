@@ -9,6 +9,7 @@ const ResponseFieldSchema = new mongoose.Schema(
     unit: { type: String, default: "" },
     isConforming: { type: Boolean, default: true },
     remarks: { type: String, default: "" },
+    photoUrl: { type: String, default: "" },
   },
   { _id: false }
 );

@@ -23,6 +23,9 @@ function getTransporter() {
       port,
       secure: port === 465,
       requireTLS: port === 587,
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100,
       auth: { user, pass },
     });
   }
@@ -223,7 +226,6 @@ export async function sendOperationsReportEmail({
   const stockProductSummary = reportData?.stockProductSummary || [];
   const stockAuditLogs = reportData?.stockAuditLogs || [];
   const biscuitRows = stockProductSummary.length > 0 ? stockProductSummary : stockAuditLogs;
-  const photoEvidence = reportData?.photoEvidence || [];
 
   const titleBadge = isMonthly ? "Monthly Consolidated Operations Audit" : "Daily EOD Operations Audit";
   const subject = `[Bajaj Auto Plant II] ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit — ${periodLabel}`;
@@ -356,69 +358,6 @@ export async function sendOperationsReportEmail({
         </tr>`
           )
           .join("")}
-      </table>`
-      : "";
-
-  const displayPhotos = photoEvidence.slice(0, 12);
-  const photoPairs = [];
-  for (let i = 0; i < displayPhotos.length; i += 2) {
-    photoPairs.push([displayPhotos[i], displayPhotos[i + 1] || null]);
-  }
-
-  const renderEmailPhotoCard = (p) => {
-    if (!p) {
-      return `<td width="49%" valign="top"></td>`;
-    }
-    const safeUrl = escapeHtml(p.url);
-    const safeThumb = escapeHtml(p.thumbUrl || p.url);
-    return `
-      <td width="49%" valign="top" style="border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;background-color:#FFFFFF;">
-        <a href="${safeUrl}" target="_blank" style="text-decoration:none;display:block;">
-          <img src="${safeThumb}" alt="${escapeHtml(p.caption)}" style="display:block;width:100%;height:145px;object-fit:cover;background-color:#F1F5F9;border-bottom:1px solid #E2E8F0;" />
-        </a>
-        <div style="padding:10px 12px;">
-          <span style="display:inline-block;padding:2px 7px;border-radius:4px;background-color:#EFF6FF;color:#0052CC;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;">${escapeHtml(p.module)} &bull; ${escapeHtml(p.stage)}</span>
-          <div style="font-size:12px;font-weight:700;color:#0F172A;margin-top:5px;">${escapeHtml(p.reference)}</div>
-          <div style="font-size:11px;color:#475569;margin-top:2px;">${escapeHtml(p.caption)}</div>
-          <div style="font-size:10px;color:#64748B;margin-top:4px;">${escapeHtml(p.capturedBy)} &bull; ${escapeHtml(p.capturedAt)}</div>
-          <div style="margin-top:6px;">
-            <a href="${safeUrl}" target="_blank" style="font-size:11px;font-weight:700;color:#0052CC;text-decoration:underline;">View Full Photo &rarr;</a>
-          </div>
-        </div>
-      </td>`;
-  };
-
-  const photoGalleryHtml =
-    photoEvidence.length > 0
-      ? `
-      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;margin-bottom:20px;background-color:#F8FAFC;">
-        <tr>
-          <td style="background-color:#0A2540;padding:10px 14px;font-size:11px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;color:#FFFFFF;">
-            Operator Visual Photo Evidence (${photoEvidence.length} Photo${photoEvidence.length === 1 ? "" : "s"})
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:12px;">
-            <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-              ${photoPairs
-                .map(
-                  ([left, right], rowIdx) => `
-              <tr>
-                ${renderEmailPhotoCard(left)}
-                <td width="2%"></td>
-                ${renderEmailPhotoCard(right)}
-              </tr>
-              ${rowIdx < photoPairs.length - 1 ? `<tr><td colspan="3" height="10"></td></tr>` : ""}`
-                )
-                .join("")}
-            </table>
-            ${
-              photoEvidence.length > 12
-                ? `<div style="margin-top:10px;font-size:11px;font-weight:600;color:#1E3A8A;">+ ${photoEvidence.length - 12} additional photo(s) available in the attached PDF &amp; Excel <strong>Photo Evidence</strong> tab.</div>`
-                : ""
-            }
-          </td>
-        </tr>
       </table>`
       : "";
 
@@ -591,9 +530,6 @@ export async function sendOperationsReportEmail({
               <!-- DEFECT ALERT OR COMPLIANCE BANNER -->
               ${defectsHtml}
 
-              <!-- OPERATOR VISUAL PHOTO EVIDENCE -->
-              ${photoGalleryHtml}
-
               <!-- ATTACHMENTS BOX -->
               <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;margin-bottom:20px;">
                 <tr>
@@ -658,8 +594,8 @@ export async function sendOperationsReportEmail({
 
 /**
  * Instant Email Dispatcher on Overtime (OT) Submit:
- *  - category = "BAL": sent to Canteen + Transport recipients with latest entry + all today's BAL records.
- *  - category = "CONTRACT": sent to Canteen recipients with latest entry + all today's Contract Labour records.
+ *  - category = "BAL": sent to Canteen recipients with latest entry + all today's BAL records.
+ *  - category = "CONTRACT": sent to Transport recipients with latest entry + all today's Contract Labour records.
  */
 export async function sendOvertimeCategoryEmail({
   to,

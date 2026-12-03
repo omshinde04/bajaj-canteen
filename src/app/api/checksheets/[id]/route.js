@@ -5,14 +5,25 @@ import CheckSheet from "@/models/CheckSheet";
 import Department from "@/models/Department";
 import Shift from "@/models/Shift";
 import { recordAuditLog } from "@/lib/audit";
-import { authenticateRequest, requirePermission } from "@/lib/rbac";
+import {
+  authenticateRequest,
+  requirePermission,
+  checkModuleAuthorization,
+  checkDepartmentChecksheetAuthorization,
+} from "@/lib/rbac";
+import cache from "@/lib/cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET(req, { params }) {
+  const ctx = createApiContext("/api/checksheets/[id]", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
+    const modDenied = checkModuleAuthorization(auth.user, "checksheets");
+    if (modDenied) return modDenied;
+    ctx.user = auth.user;
 
     await connectDB();
     const { id } = await params;
@@ -26,14 +37,17 @@ export async function GET(req, { params }) {
       return NextResponse.json({ success: false, error: "Check sheet not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, checkSheet });
+    const deptDenied = checkDepartmentChecksheetAuthorization(auth.user, checkSheet);
+    if (deptDenied) return deptDenied;
+
+    return apiSuccess({ success: true, checkSheet }, ctx);
   } catch (error) {
-    console.error("Error fetching check sheet:", error);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load checksheet details.");
   }
 }
 
 export const DELETE = requirePermission("manage_checksheets")(async (req, { params, user }) => {
+  const ctx = createApiContext("/api/checksheets/[id]", "DELETE", user);
   try {
     await connectDB();
     const { id } = await params;
@@ -43,6 +57,8 @@ export const DELETE = requirePermission("manage_checksheets")(async (req, { para
     if (!deleted) {
       return NextResponse.json({ success: false, error: "Check sheet not found" }, { status: 404 });
     }
+
+    await cache.delPattern("master:checksheets*");
 
     await recordAuditLog({
       actorId: user._id,
@@ -54,14 +70,14 @@ export const DELETE = requirePermission("manage_checksheets")(async (req, { para
       req,
     });
 
-    return NextResponse.json({ success: true, message: "Check sheet deleted successfully" });
+    return apiSuccess({ success: true, message: "Check sheet deleted successfully" }, ctx);
   } catch (error) {
-    console.error("Error deleting check sheet:", error);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to delete checksheet.");
   }
 });
 
 export const PUT = requirePermission("manage_checksheets")(async (req, { params, user }) => {
+  const ctx = createApiContext("/api/checksheets/[id]", "PUT", user);
   try {
     await connectDB();
     const { id } = await params;
@@ -83,6 +99,8 @@ export const PUT = requirePermission("manage_checksheets")(async (req, { params,
       return NextResponse.json({ success: false, error: "Check sheet not found" }, { status: 404 });
     }
 
+    await cache.delPattern("master:checksheets*");
+
     await recordAuditLog({
       actorId: user._id,
       actorName: user.name,
@@ -93,10 +111,9 @@ export const PUT = requirePermission("manage_checksheets")(async (req, { params,
       req,
     });
 
-    return NextResponse.json({ success: true, checkSheet: updated });
+    return apiSuccess({ success: true, checkSheet: updated }, ctx);
   } catch (error) {
-    console.error("Error updating check sheet:", error);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to update checksheet.");
   }
 });
 

@@ -2,16 +2,22 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import Department from "@/models/Department";
-import { authenticateRequest } from "@/lib/rbac";
+import { authenticateRequest, checkModuleAuthorization } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDateStr } from "@/lib/ist-date";
+import { getCachedMasterDepartments } from "@/lib/master-cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/tea-delivery", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "tea-delivery");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const { searchParams } = new URL(req.url);
@@ -37,7 +43,7 @@ export async function GET(req) {
         .populate("department", "name code plantLocation")
         .sort({ date: -1, createdAt: -1 })
         .lean(),
-      Department.find({ isActive: true }).select("name code plantLocation").lean(),
+      getCachedMasterDepartments(),
     ]);
 
     // Calculate totals & department-wise breakdown
@@ -133,7 +139,7 @@ export async function GET(req) {
     const totalPages = Math.max(1, Math.ceil(totalRecords / limitNum));
     const paginatedLogs = logs.slice((pageNum - 1) * limitNum, pageNum * limitNum);
 
-    return NextResponse.json({
+    return apiSuccess({
       success: true,
       period: isMonthly ? month : (date || getISTDateStr()),
       isMonthly,
@@ -163,10 +169,9 @@ export async function GET(req) {
         hasPrevPage: pageNum > 1,
       },
       departments,
-    });
+    }, ctx);
   } catch (error) {
-    console.error("GET /api/tea-delivery error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load tea delivery records.");
   }
 }
 
@@ -177,6 +182,8 @@ export async function POST(req) {
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "tea-delivery");
+    if (denied) return denied;
 
     await connectDB();
     const body = await req.json();
@@ -258,6 +265,13 @@ export async function POST(req) {
 // 2. Return Tea (Stage 2)
 export async function PATCH(req) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const denied = checkModuleAuthorization(auth.user, "tea-delivery");
+    if (denied) return denied;
+
     await connectDB();
     const body = await req.json();
 

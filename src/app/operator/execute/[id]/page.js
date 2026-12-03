@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
-  Upload,
   CheckCircle2,
   AlertTriangle,
   XCircle,
@@ -18,13 +17,15 @@ import {
   Sparkles,
   Info,
   Fingerprint,
+  RotateCcw,
 } from "lucide-react";
-import { uploadEvidencePhoto } from "@/lib/image-upload";
+import LivePhotoCapture from "@/components/LivePhotoCapture";
+import { UploadSuccessBadge } from "@/components/PhotoUploadStatus";
 import {
-  UploadSpinner,
-  UploadSuccessBadge,
-  getUploadStageText,
-} from "@/components/PhotoUploadStatus";
+  hasModuleAccess,
+  getRoleHomePath,
+  canAccessDepartmentChecksheet,
+} from "@/lib/roles";
 
 export default function CheckSheetExecutionWizard({ params }) {
   const unwrappedParams = use(params);
@@ -40,11 +41,9 @@ export default function CheckSheetExecutionWizard({ params }) {
 
   // Dynamic responses mapping: fieldId -> { value, isConforming, remarks }
   const [responses, setResponses] = useState({});
-  const [photos, setPhotos] = useState([]);
+  // Per-point single live photo: fieldId -> { url, caption, fieldId, fileSizeKb, savedPercent, mimeType, uploadedAt }
+  const [fieldPhotos, setFieldPhotos] = useState({});
   const [operatorNotes, setOperatorNotes] = useState("");
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [uploadStage, setUploadStage] = useState("uploading");
-  const [lastUploadMeta, setLastUploadMeta] = useState(null);
   const [digitalSignChecked, setDigitalSignChecked] = useState(false);
 
   useEffect(() => {
@@ -134,46 +133,35 @@ export default function CheckSheetExecutionWizard({ params }) {
     }));
   };
 
-  // Handle Photo Upload (auto-compressed for iOS/camera clarity)
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setUploadingPhoto(true);
-      setUploadStage("compressing");
-      setErrorMessage("");
-
-      const data = await uploadEvidencePhoto(file, {
-        onStage: (stage) => setUploadStage(stage),
-      });
-
-      setPhotos((prev) => [
-        ...prev,
-        {
-          url: data.url,
-          caption: file.name,
-          fileSizeKb: data.sizeKb,
-          savedPercent: data.savedPercent,
-          mimeType: data.mimeType,
-          uploadedAt: new Date().toISOString(),
-        },
-      ]);
-      setLastUploadMeta({
-        sizeKb: data.sizeKb,
-        savedPercent: data.savedPercent,
-      });
-    } catch (err) {
-      setErrorMessage(err.message);
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = "";
-    }
+  const handleFieldPhotoUploaded = (field, photoData) => {
+    setErrorMessage("");
+    setFieldPhotos((prev) => ({
+      ...prev,
+      [field.fieldId]: {
+        url: photoData.url,
+        caption: `${field.label} — Live Photo`,
+        fieldId: field.fieldId,
+        fileSizeKb: photoData.sizeKb,
+        savedPercent: photoData.savedPercent,
+        mimeType: photoData.mimeType || "image/jpeg",
+        uploadedAt: new Date().toISOString(),
+      },
+    }));
   };
 
-  const removePhoto = (idx) => {
-    setPhotos((prev) => prev.filter((_, i) => i !== idx));
+  const handleRemoveFieldPhoto = (fieldId) => {
+    setFieldPhotos((prev) => {
+      const next = { ...prev };
+      delete next[fieldId];
+      return next;
+    });
   };
+
+  // Per-point live photo list for evidence counts & submission
+  const pointPhotoList = (checkSheet?.fields || [])
+    .map((f) => fieldPhotos[f.fieldId])
+    .filter((p) => Boolean(p?.url));
+  const totalAttachedPhotosCount = pointPhotoList.length;
 
   // Calculate live compliance score
   const responseList = Object.values(responses);
@@ -189,10 +177,23 @@ export default function CheckSheetExecutionWizard({ params }) {
     e.preventDefault();
     setErrorMessage("");
 
-    // Validate mandatory photo requirement
-    if (checkSheet.mandatoryPhotoCount > 0 && photos.length < checkSheet.mandatoryPhotoCount) {
+    // 1. Validate per-point mandatory photos
+    const missingPointPhotos = (checkSheet.fields || []).filter(
+      (f) => f.requiresPhoto && !fieldPhotos[f.fieldId]?.url
+    );
+    if (missingPointPhotos.length > 0) {
       setErrorMessage(
-        `This check sheet requires at least ${checkSheet.mandatoryPhotoCount} photograph(s) as evidence before dispatch.`
+        `Please capture a live photo for required point(s): ${missingPointPhotos
+          .map((f) => f.label)
+          .join(", ")}`
+      );
+      return;
+    }
+
+    // 2. Validate overall mandatory photo count across checkpoints
+    if (checkSheet.mandatoryPhotoCount > 0 && pointPhotoList.length < checkSheet.mandatoryPhotoCount) {
+      setErrorMessage(
+        `Please capture at least ${checkSheet.mandatoryPhotoCount} live checkpoint photograph(s) before submitting.`
       );
       return;
     }
@@ -216,6 +217,7 @@ export default function CheckSheetExecutionWizard({ params }) {
           unit: f.unit || "",
           isConforming: resp.isConforming !== false,
           remarks: resp.remarks || "",
+          photoUrl: fieldPhotos[f.fieldId]?.url || "",
         };
       });
 
@@ -228,9 +230,10 @@ export default function CheckSheetExecutionWizard({ params }) {
           currentUser?.shift ||
           "67431c3c983d5a2d12345678", // Fallback Shift A
         responses: payloadResponses,
-        photos: photos.map((p) => ({
+        photos: pointPhotoList.map((p) => ({
           url: p.url,
           caption: p.caption,
+          fieldId: p.fieldId || "",
           fileSizeKb: p.fileSizeKb,
           mimeType: p.mimeType,
         })),
@@ -302,7 +305,9 @@ export default function CheckSheetExecutionWizard({ params }) {
           </div>
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-500">Evidence Uploads</span>
-            <span className="text-slate-900 font-medium">{photos.length} photograph(s) attached</span>
+            <span className="text-slate-900 font-medium">
+              {(submittedSuccess.photos?.length ?? totalAttachedPhotosCount)} live photograph(s) attached
+            </span>
           </div>
         </div>
 
@@ -314,6 +319,48 @@ export default function CheckSheetExecutionWizard({ params }) {
             Back to Shift Taskboard
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (!loading && currentUser && !hasModuleAccess(currentUser, "checksheets")) {
+    return (
+      <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
+        <ShieldCheck className="w-10 h-10 text-indigo-600 mx-auto" />
+        <h3 className="text-lg font-bold text-slate-900">Checksheets Module Restricted</h3>
+        <p className="text-xs text-slate-600">
+          Your account does not have permission to execute checksheets.
+        </p>
+        <Link
+          href={getRoleHomePath(currentUser)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs"
+        >
+          <span>Go to Assigned Workspace →</span>
+        </Link>
+      </div>
+    );
+  }
+
+  if (
+    !loading &&
+    currentUser &&
+    checkSheet &&
+    !canAccessDepartmentChecksheet(currentUser, checkSheet)
+  ) {
+    return (
+      <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
+        <ShieldCheck className="w-10 h-10 text-amber-600 mx-auto" />
+        <h3 className="text-lg font-bold text-slate-900">Department Checksheet Restricted</h3>
+        <p className="text-xs text-slate-600">
+          This checksheet belongs to another department. Your account is scoped exclusively to{" "}
+          <b>{currentUser.department?.name || "your assigned department"}</b>.
+        </p>
+        <Link
+          href="/operator/checksheets"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs"
+        >
+          <span>Back to Department Checksheets →</span>
+        </Link>
       </div>
     );
   }
@@ -553,6 +600,49 @@ export default function CheckSheetExecutionWizard({ params }) {
                       </div>
                     </div>
 
+                    {/* Per-Point Single Live Photo Capture (Remove & Retake Supported) */}
+                    <div className="mt-3 pt-2.5 border-t border-slate-200/70 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-slate-600 flex items-center gap-1.5">
+                          <Camera className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>Checkpoint Live Photo (1 per point)</span>
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            fieldPhotos[field.fieldId]?.url
+                              ? "bg-emerald-100 text-emerald-700"
+                              : field.requiresPhoto
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {fieldPhotos[field.fieldId]?.url
+                            ? "Captured"
+                            : field.requiresPhoto
+                            ? "Required"
+                            : "Optional"}
+                        </span>
+                      </div>
+
+                      <LivePhotoCapture
+                        compact
+                        tone="indigo"
+                        photoUrl={fieldPhotos[field.fieldId]?.url || ""}
+                        meta={
+                          fieldPhotos[field.fieldId]
+                            ? {
+                                sizeKb: fieldPhotos[field.fieldId].fileSizeKb,
+                                savedPercent: fieldPhotos[field.fieldId].savedPercent,
+                              }
+                            : null
+                        }
+                        label={field.requiresPhoto ? "Capture Required Live Photo" : "Capture Live Photo"}
+                        onUploaded={(data) => handleFieldPhotoUploaded(field, data)}
+                        onRemove={() => handleRemoveFieldPhoto(field.fieldId)}
+                        onError={(msg) => setErrorMessage(msg)}
+                      />
+                    </div>
+
                     {/* Non-conformance breach alert & defect explanation */}
                     {isNonConforming && (
                       <div className="mt-2.5 pt-2.5 border-t border-rose-200 space-y-1.5 animate-fadeIn">
@@ -623,7 +713,7 @@ export default function CheckSheetExecutionWizard({ params }) {
             </div>
           </div>
 
-          {/* 2. Photo Evidence & Camera Capture Card */}
+          {/* 2. Read-only Checkpoint Photo Evidence Summary */}
           <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
@@ -632,85 +722,48 @@ export default function CheckSheetExecutionWizard({ params }) {
               </h3>
               <span
                 className={`text-[10px] font-mono font-bold ${
-                  photos.length >= (checkSheet.mandatoryPhotoCount || 0)
+                  totalAttachedPhotosCount >= (checkSheet.mandatoryPhotoCount || 0)
                     ? "text-emerald-600"
                     : "text-amber-600"
                 }`}
               >
-                {photos.length} / {checkSheet.mandatoryPhotoCount || 0} Attached
+                {totalAttachedPhotosCount} / {checkSheet.mandatoryPhotoCount || 0} Minimum
               </span>
             </div>
 
-            {/* Dropzone Button */}
-            <label
-              className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl transition-all group text-center ${
-                uploadingPhoto
-                  ? "border-indigo-400 bg-indigo-50/60 cursor-wait"
-                  : "border-slate-200 hover:border-indigo-600 bg-slate-50 cursor-pointer"
+            <div
+              className={`p-3 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${
+                pointPhotoList.length > 0
+                  ? "bg-emerald-50/70 border-emerald-200 text-emerald-800"
+                  : "bg-slate-50 border-slate-200 text-slate-600"
               }`}
             >
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handlePhotoUpload}
-                disabled={uploadingPhoto}
-                className="hidden"
-              />
-              <div className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:scale-105 transition-all mb-1.5">
-                {uploadingPhoto ? (
-                  <UploadSpinner size="default" />
-                ) : (
-                  <Upload className="w-4 h-4" />
-                )}
-              </div>
-              <span className="text-xs font-bold text-slate-900">
-                {uploadingPhoto ? getUploadStageText(uploadStage) : "Snap Photo or Upload"}
+              <span>Checkpoint Live Photos</span>
+              <span className="font-mono">
+                {pointPhotoList.length} / {checkSheet.fields?.length || 0} Captured
               </span>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                {uploadingPhoto
-                  ? "Auto-optimizing camera photo for fast upload"
-                  : "Mobile camera / gallery (Auto-compressed)"}
-              </p>
-            </label>
+            </div>
 
-            {lastUploadMeta && !uploadingPhoto && photos.length > 0 && (
-              <UploadSuccessBadge
-                sizeKb={lastUploadMeta.sizeKb}
-                savedPercent={lastUploadMeta.savedPercent}
-              />
-            )}
-
-            {/* Photo Thumbnails */}
-            {photos.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {photos.map((photo, pIdx) => (
+            {pointPhotoList.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {pointPhotoList.map((p, idx) => (
                   <div
-                    key={pIdx}
-                    className="relative group rounded-xl overflow-hidden border border-emerald-200 bg-slate-100 aspect-video flex items-center justify-center shadow-xs"
+                    key={p.fieldId || idx}
+                    className="rounded-lg overflow-hidden border border-emerald-200 aspect-square bg-slate-100"
+                    title={p.caption}
                   >
                     <img
-                      src={photo.url}
-                      alt={photo.caption || "Evidence"}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-all"
+                      src={p.url}
+                      alt={p.caption || "Point photo"}
+                      className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-1.5 left-1.5">
-                      <UploadSuccessBadge overlay sizeKb={photo.fileSizeKb} />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(pIdx)}
-                      className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-white/95 hover:bg-rose-600 hover:text-white text-slate-700 transition-all opacity-100 lg:opacity-0 lg:group-hover:opacity-100 shadow-xs cursor-pointer"
-                      title="Remove Photo"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="absolute bottom-0 inset-x-0 p-1 bg-white/90 backdrop-blur-xs text-[9px] text-slate-700 truncate border-t border-slate-200">
-                      {photo.caption || "Inspection Evidence"}
-                    </div>
                   </div>
                 ))}
               </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Capture live photos directly on each inspection point on the left. Wrong photos can be removed or retaken anytime.
+              </p>
             )}
           </div>
 

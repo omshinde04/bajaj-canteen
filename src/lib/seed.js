@@ -305,6 +305,7 @@ export async function seedDatabase() {
       deptCode: "DEPT_KITCHEN",
       shiftCode: "SHIFT_A",
       phoneNumber: "+91 98000 00000",
+      assignedModules: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime"],
     },
   ];
 
@@ -324,6 +325,7 @@ export async function seedDatabase() {
         role: roleMap[s.roleCode],
         department: deptMap[s.deptCode],
         assignedShift: shiftMap[s.shiftCode],
+        assignedModules: Array.isArray(s.assignedModules) ? s.assignedModules : undefined,
         phoneNumber: s.phoneNumber,
         isActive: true,
       });

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { LoaderBlock, Spinner } from "@/components/ui/loader";
 import Pagination from "@/components/Pagination";
+import { hasModuleAccess, getRoleHomePath } from "@/lib/roles";
 import {
   Coffee,
   Plus,
@@ -40,6 +41,7 @@ import {
   Trash2,
   ShieldCheck,
 } from "lucide-react";
+import LivePhotoCapture from "@/components/LivePhotoCapture";
 import { uploadEvidencePhoto } from "@/lib/image-upload";
 import {
   UploadSpinner,
@@ -232,18 +234,18 @@ export default function TeaDeliveryOperatorPage() {
     totalDepartmentsServed: 0,
   };
 
-  if (currentUser && ["OPERATOR_1", "OPERATOR_2", "OT_SUPERVISOR"].includes(currentUser.role?.code)) {
+  if (currentUser && !hasModuleAccess(currentUser, "tea-delivery")) {
     return (
       <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
         <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Operator 3 Module Restricted</h2>
+        <h2 className="text-lg font-bold text-slate-900">Tea Logistics Module Restricted</h2>
         <p className="text-xs text-slate-600">
-          Shop floor tea distribution and wastage are managed exclusively by <b>Operator 3</b>.
-          You are currently signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
+          Your account does not have permission to access <b>Tea Logistics (Kettle Liters)</b>. Signed in as{" "}
+          <b>{currentUser.name} ({currentUser.role?.name})</b>.
         </p>
-        <Link href={currentUser.role?.code === "OPERATOR_1" ? "/operator/counters" : currentUser.role?.code === "OPERATOR_2" ? "/operator/checksheets" : "/operator/overtime"}>
+        <Link href={getRoleHomePath(currentUser)}>
           <Button className="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
             Go to Your Assigned Workspace →
           </Button>
@@ -680,61 +682,26 @@ export default function TeaDeliveryOperatorPage() {
               <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px] block">
                 Submit Live Photo Proof (Mandatory)
               </label>
-              {deliveryForm.deliveryPhoto ? (
-                <div className="space-y-2">
-                  <div className="relative aspect-video rounded-xl overflow-hidden border border-emerald-200">
-                    <img src={deliveryForm.deliveryPhoto} alt="Delivery Proof" className="w-full h-full object-cover" />
-                    <div className="absolute top-2 left-2">
-                      <UploadSuccessBadge overlay sizeKb={photoUploadMeta?.sizeKb} />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeliveryForm({ ...deliveryForm, deliveryPhoto: "" });
-                        setPhotoUploadMeta(null);
-                      }}
-                      className="absolute top-2 right-2 w-7 h-7 bg-black/75 hover:bg-black text-white rounded-full text-xs flex items-center justify-center cursor-pointer"
-                      aria-label="Remove photo"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  <UploadSuccessBadge
-                    sizeKb={photoUploadMeta?.sizeKb}
-                    savedPercent={photoUploadMeta?.savedPercent}
-                  />
-                </div>
-              ) : (
-                <label
-                  className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl transition-all text-center ${
-                    uploadingPhoto
-                      ? "border-amber-400 bg-amber-50/70 cursor-wait"
-                      : "border-slate-200 hover:border-amber-500 bg-slate-50 cursor-pointer"
-                  }`}
-                >
-                  {uploadingPhoto ? (
-                    <UploadSpinner size="default" className="text-amber-600 mb-1.5" />
-                  ) : (
-                    <Camera className="w-6 h-6 text-amber-600 mb-1" />
-                  )}
-                  <span className="text-xs font-semibold text-slate-800">
-                    {uploadingPhoto ? getUploadStageText(uploadStage) : "Capture Live Delivery Photo"}
-                  </span>
-                  <span className="text-[10px] text-slate-500 mt-0.5">
-                    {uploadingPhoto
-                      ? "Compressing camera image for faster upload"
-                      : "Camera click showing tea kettle at department"}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    disabled={uploadingPhoto}
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                </label>
-              )}
+              <LivePhotoCapture
+                tone="amber"
+                photoUrl={deliveryForm.deliveryPhoto}
+                meta={photoUploadMeta}
+                label="Capture Live Delivery Photo"
+                hint="Live camera showing tea kettle at department • Retake or remove anytime"
+                onUploaded={(data) => {
+                  setPhotoError("");
+                  setDeliveryForm((p) => ({ ...p, deliveryPhoto: data.url }));
+                  setPhotoUploadMeta({
+                    sizeKb: data.sizeKb,
+                    savedPercent: data.savedPercent,
+                  });
+                }}
+                onRemove={() => {
+                  setDeliveryForm((p) => ({ ...p, deliveryPhoto: "" }));
+                  setPhotoUploadMeta(null);
+                }}
+                onError={(msg) => setPhotoError(msg)}
+              />
               {photoError && (
                 <p className="text-[11px] font-medium text-rose-600">{photoError}</p>
               )}

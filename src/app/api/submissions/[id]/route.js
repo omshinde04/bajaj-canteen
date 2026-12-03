@@ -2,11 +2,23 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import "@/models";
 import Submission from "@/models/Submission";
-import { requirePermission } from "@/lib/rbac";
+import {
+  authenticateRequest,
+  requirePermission,
+  checkModuleAuthorization,
+  checkDepartmentChecksheetAuthorization,
+} from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
 
 export async function GET(req, { params }) {
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const modDenied = checkModuleAuthorization(auth.user, "checksheets");
+    if (modDenied) return modDenied;
+
     await connectDB();
     const { id } = await params;
 
@@ -23,6 +35,9 @@ export async function GET(req, { params }) {
         { status: 404 }
       );
     }
+
+    const deptDenied = checkDepartmentChecksheetAuthorization(auth.user, submission);
+    if (deptDenied) return deptDenied;
 
     return NextResponse.json({ success: true, submission });
   } catch (error) {

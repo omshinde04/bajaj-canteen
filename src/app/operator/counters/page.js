@@ -28,7 +28,9 @@ import {
   Maximize2,
   Edit2,
 } from "lucide-react";
+import LivePhotoCapture from "@/components/LivePhotoCapture";
 import { uploadEvidencePhoto } from "@/lib/image-upload";
+import { hasModuleAccess, getRoleHomePath } from "@/lib/roles";
 import {
   UploadSpinner,
   UploadSuccessBadge,
@@ -453,92 +455,40 @@ export default function OperatorCountersPage() {
     return { totalPrepared, totalConsumed, totalBalance, openCount };
   }, [formsByShift]);
 
-  const renderPhotoBox = ({ photoUrl, slotKey, altText, emptyLabel, emptyHint, tone, onRemove, onUpload }) => {
-    const isUploading = uploadingSlot === slotKey;
+  const renderPhotoBox = ({ photoUrl, slotKey, emptyLabel, emptyHint, tone, onRemove, onUpload }) => {
     const uploadMeta = uploadedMetaBySlot[slotKey];
-    if (photoUrl) {
-      return (
-        <div className="space-y-1.5">
-          <div className="relative aspect-video rounded-xl overflow-hidden border border-emerald-200 bg-slate-100 shadow-2xs">
-            <img src={photoUrl} alt={altText} className="w-full h-full object-cover" />
-            <div className="absolute top-2 left-2">
-              <UploadSuccessBadge overlay sizeKb={uploadMeta?.sizeKb} />
-            </div>
-            {onRemove && (
-              <button
-                type="button"
-                onClick={() => {
-                  setUploadedMetaBySlot((prev) => {
-                    const next = { ...prev };
-                    delete next[slotKey];
-                    return next;
-                  });
-                  onRemove();
-                }}
-                aria-label="Remove photo"
-                className="absolute top-2 right-2 w-7 h-7 bg-black/75 hover:bg-black text-white rounded-full flex items-center justify-center cursor-pointer transition"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setPhotoPreviewModal(photoUrl)}
-              className="absolute bottom-2 right-2 px-2.5 py-1 bg-black/75 hover:bg-black text-white text-[10px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>Preview</span>
-            </button>
-          </div>
-          {uploadMeta && (
-            <UploadSuccessBadge
-              sizeKb={uploadMeta.sizeKb}
-              savedPercent={uploadMeta.savedPercent}
-            />
-          )}
-        </div>
-      );
-    }
-
-    const borderTone =
-      tone === "cobalt"
-        ? "border-blue-300 hover:border-brand bg-blue-50/30"
-        : "border-emerald-300 hover:border-emerald-600 bg-emerald-50/30";
-    const iconTone =
-      tone === "cobalt" ? "bg-blue-100 text-brand" : "bg-emerald-100 text-emerald-700";
-
     return (
-      <label
-        className={`flex items-center gap-3 p-3.5 border-2 border-dashed rounded-xl bg-white transition ${
-          isUploading
-            ? "border-indigo-400 bg-indigo-50/40 cursor-wait"
-            : `cursor-pointer active:scale-[0.99] ${borderTone}`
-        }`}
-      >
-        <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconTone}`}>
-          {isUploading ? (
-            <UploadSpinner size="default" />
-          ) : (
-            <Camera className="w-5 h-5" />
-          )}
-        </span>
-        <div className="min-w-0">
-          <span className="text-xs font-bold text-slate-900 block">
-            {isUploading ? getUploadStageText(uploadStage) : emptyLabel}
-          </span>
-          <span className="text-[11px] text-slate-500 block truncate">
-            {isUploading ? "Auto-compressing for faster mobile upload" : emptyHint}
-          </span>
-        </div>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          disabled={isUploading}
-          onChange={(e) => handlePhotoUpload(e, slotKey, onUpload)}
-          className="hidden"
-        />
-      </label>
+      <LivePhotoCapture
+        photoUrl={photoUrl}
+        meta={uploadMeta}
+        tone={tone === "cobalt" ? "cobalt" : "emerald"}
+        label={emptyLabel}
+        hint={emptyHint}
+        onUploaded={(data) => {
+          setErrorMsg("");
+          setUploadedMetaBySlot((prev) => ({
+            ...prev,
+            [slotKey]: {
+              sizeKb: data.sizeKb,
+              savedPercent: data.savedPercent,
+            },
+          }));
+          onUpload(data.url);
+        }}
+        onRemove={
+          onRemove
+            ? () => {
+                setUploadedMetaBySlot((prev) => {
+                  const next = { ...prev };
+                  delete next[slotKey];
+                  return next;
+                });
+                onRemove();
+              }
+            : undefined
+        }
+        onError={(msg) => showError(msg)}
+      />
     );
   };
 
@@ -912,29 +862,21 @@ export default function OperatorCountersPage() {
     );
   };
 
-  if (currentUser && ["OPERATOR_2", "OPERATOR_3", "OT_SUPERVISOR"].includes(currentUser.role?.code)) {
+  if (currentUser && !hasModuleAccess(currentUser, "counters")) {
     return (
       <div className="max-w-xl mx-auto my-10 p-6 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4">
         <div className="w-12 h-12 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-navy">Operator 1 Module Restricted</h2>
+        <h2 className="text-lg font-bold text-navy">Meal Counters Module Restricted</h2>
         <p className="text-xs text-slate-600">
-          Meal counter setups and plate counts are managed exclusively by <b>Operator 1</b>. You are signed in as{" "}
+          Your account does not have permission to access <b>Meal Counters</b>. Signed in as{" "}
           <b>
             {currentUser.name} ({currentUser.role?.name})
           </b>
           .
         </p>
-        <Link
-          href={
-            currentUser.role?.code === "OPERATOR_2"
-              ? "/operator/checksheets"
-              : currentUser.role?.code === "OPERATOR_3"
-              ? "/operator/tea-delivery"
-              : "/operator/overtime"
-          }
-        >
+        <Link href={getRoleHomePath(currentUser)}>
           <Button className="mt-2 rounded-xl bg-brand hover:bg-primary-hover text-white text-xs">
             Go to Your Assigned Workspace
           </Button>

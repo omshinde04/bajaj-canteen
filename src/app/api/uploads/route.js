@@ -4,9 +4,10 @@ import path from "path";
 import { uploadToCloudinary, isCloudinaryConfigured } from "@/lib/cloudinary";
 import { authenticateRequest } from "@/lib/rbac";
 
-// In-Memory Rate Limiter: max 30 uploads per minute per IP
+// In-Memory Rate Limiter: allow up to 120 uploads per minute per IP
+// so multi-point checksheets and retake/reclick flows are never throttled
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_UPLOADS_PER_WINDOW = 30;
+const MAX_UPLOADS_PER_WINDOW = 120;
 const ipUploadLog = new Map();
 
 function checkRateLimit(ip) {

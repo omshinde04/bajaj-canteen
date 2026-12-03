@@ -128,4 +128,42 @@ describe("Client-Side Image Compression & Upload Helper", () => {
 
     await expect(uploadEvidencePhoto(sampleFile)).rejects.toThrow("Rate limit exceeded");
   });
+
+  it("supports per-point single live photo URL and fieldId attribution in Submission model", async () => {
+    const Submission = (await import("@/models/Submission")).default;
+    const sub = new Submission({
+      checkSheet: "6b11707fa19af66adde0e5d9",
+      department: "6b1159e04b53ed611f6191bc",
+      shift: "6b0599a6fde0145b61b8ac3c",
+      submittedBy: "6b115a144b53ed611f6191be",
+      responses: [
+        {
+          fieldId: "f_cleanliness",
+          label: "Visual Cleanliness & Surface Hygiene Check",
+          fieldType: "boolean",
+          value: true,
+          isConforming: true,
+          photoUrl: "https://res.cloudinary.com/demo/image/upload/v1/pt1.jpg",
+        },
+      ],
+      photos: [
+        {
+          url: "https://res.cloudinary.com/demo/image/upload/v1/pt1.jpg",
+          caption: "Visual Cleanliness & Surface Hygiene Check — Live Photo",
+          fieldId: "f_cleanliness",
+          fileSizeKb: 140,
+        },
+        {
+          url: "https://res.cloudinary.com/demo/image/upload/v1/extra.jpg",
+          caption: "Floor Area — Live Photo",
+          fieldId: "",
+          fileSizeKb: 180,
+        },
+      ],
+    });
+
+    expect(sub.responses[0].photoUrl).toContain("pt1.jpg");
+    expect(sub.photos[0].fieldId).toBe("f_cleanliness");
+    expect(sub.photos).toHaveLength(2);
+  });
 });

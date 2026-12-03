@@ -3,17 +3,24 @@ import { connectDB } from "@/lib/db";
 import OvertimeLog from "@/models/OvertimeLog";
 import Department from "@/models/Department";
 import User from "@/models/User";
-import { authenticateRequest } from "@/lib/rbac";
+import { authenticateRequest, checkModuleAuthorization } from "@/lib/rbac";
+import { isAdminRole } from "@/lib/roles";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDateStr } from "@/lib/ist-date";
 import { dispatchOvertimeSubmissionEmails } from "@/lib/overtime-dispatch";
+import { getCachedMasterDepartments } from "@/lib/master-cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/overtime", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "overtime");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const currentUser = auth.user;
@@ -23,26 +30,13 @@ export async function GET(req) {
     const shift = searchParams.get("shift"); // optional: "GENERAL", "SHIFT_1", "SHIFT_2", "SHIFT_3"
     let departmentId = searchParams.get("departmentId");
 
-    // If OT Supervisor, strictly force their department
-    const isOTSupervisor = currentUser?.role?.code === "OT_SUPERVISOR";
+    // If department-assigned OT user/supervisor (non-Admin), strictly force their department
+    const isOTSupervisor =
+      !isAdminRole(currentUser) &&
+      (currentUser?.role?.code === "OT_SUPERVISOR" || Boolean(currentUser?.department));
     if (isOTSupervisor && currentUser?.department) {
       departmentId = currentUser.department._id ? currentUser.department._id.toString() : currentUser.department.toString();
     }
-
-    const deptCodes = [
-      "DEPT_ENG_ASSY",
-      "DEPT_VEH_ASSY",
-      "DEPT_MACHINE_SHOP",
-      "DEPT_PAINT_SHOP",
-      "DEPT_PRESS_SHOP",
-      "DEPT_QA",
-    ];
-
-    const departments = await Department.find({
-      $or: [{ code: { $in: deptCodes } }, { isActive: true }],
-    })
-      .sort({ name: 1 })
-      .lean();
 
     // Query filter for OvertimeLog
     const query = { date };
@@ -53,10 +47,13 @@ export async function GET(req) {
       query.department = departmentId;
     }
 
-    const logs = await OvertimeLog.find(query)
-      .populate("department")
-      .sort({ updatedAt: -1 })
-      .lean();
+    const [departments, logs] = await Promise.all([
+      getCachedMasterDepartments(),
+      OvertimeLog.find(query)
+        .populate("department")
+        .sort({ updatedAt: -1 })
+        .lean(),
+    ]);
 
     // Calculate aggregated BAL & Contract Labour metrics (3-Hr first, 2-Hr second)
     const totalThreeHour = logs.reduce((sum, l) => sum + (Number(l.threeHourCount) || 0), 0);
@@ -76,46 +73,54 @@ export async function GET(req) {
 
     const distinctDeptsLogged = new Set(logs.map((l) => l.department?._id?.toString() || l.department?.toString())).size;
 
-    return NextResponse.json({
-      success: true,
-      date,
-      shift: shift || "ALL",
-      logs,
-      summary: {
-        totalThreeHour,
-        totalTwoHour,
-        totalThreeHourCount: totalThreeHour,
-        totalTwoHourCount: totalTwoHour,
-        totalBalCount,
-        totalContractThreeHour,
-        totalContractTwoHour,
-        totalContractThreeHourCount: totalContractThreeHour,
-        totalContractTwoHourCount: totalContractTwoHour,
-        totalContractCount,
-        grandTotal,
-        departmentsLogged: distinctDeptsLogged,
-        totalDepartments: departments.length || 6,
+    return apiSuccess(
+      {
+        success: true,
+        date,
+        shift: shift || "ALL",
+        logs,
+        summary: {
+          totalThreeHour,
+          totalTwoHour,
+          totalThreeHourCount: totalThreeHour,
+          totalTwoHourCount: totalTwoHour,
+          totalBalCount,
+          totalContractThreeHour,
+          totalContractTwoHour,
+          totalContractThreeHourCount: totalContractThreeHour,
+          totalContractTwoHourCount: totalContractTwoHour,
+          totalContractCount,
+          grandTotal,
+          departmentsLogged: distinctDeptsLogged,
+          totalDepartments: departments.length || 6,
+        },
+        departments,
+        currentUserDepartment: currentUser?.department || null,
+        isOTSupervisor,
       },
-      departments,
-      currentUserDepartment: currentUser?.department || null,
-      isOTSupervisor,
-    });
+      ctx
+    );
   } catch (error) {
-    console.error("OT GET error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load overtime logs.");
   }
 }
 
 export async function POST(req) {
+  const ctx = createApiContext("/api/overtime", "POST");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "overtime");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const currentUser = auth.user;
-    const isOTSupervisor = currentUser?.role?.code === "OT_SUPERVISOR";
+    const isOTSupervisor =
+      !isAdminRole(currentUser) &&
+      (currentUser?.role?.code === "OT_SUPERVISOR" || Boolean(currentUser?.department));
     const body = await req.json();
 
     const {
@@ -259,14 +264,16 @@ export async function POST(req) {
       console.warn("Overtime notification error:", notifErr.message);
     }
 
-    return NextResponse.json({
-      success: true,
-      message: `Overtime record for ${deptDoc.name} saved successfully`,
-      log: updatedLog,
-      emailDispatch,
-    });
+    return apiSuccess(
+      {
+        success: true,
+        message: `Overtime record for ${deptDoc.name} saved successfully`,
+        log: updatedLog,
+        emailDispatch,
+      },
+      ctx
+    );
   } catch (error) {
-    console.error("OT POST error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to commit overtime entry. Please try again.");
   }
 }

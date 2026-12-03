@@ -27,6 +27,11 @@ import {
 import { getISTDateStr } from "@/lib/ist-date";
 import { useISTDateState } from "@/hooks/useIstDate";
 import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
+import {
+  hasModuleAccess,
+  getRoleHomePath,
+  canAccessDepartmentChecksheet,
+} from "@/lib/roles";
 
 export default function OperatorChecksheetsPage() {
   const {
@@ -41,7 +46,7 @@ export default function OperatorChecksheetsPage() {
   const [checkSheets, setCheckSheets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeGroup, setActiveGroup] = useState("MAIN"); // MAIN (0-25), JH (26-50), ALL
+  const [activeGroup, setActiveGroup] = useState("ALL"); // ALL, MAIN (0-25), JH (26-50)
   const [statusFilter, setStatusFilter] = useState("ALL"); // ALL, DUE, COMPLETED
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -82,8 +87,13 @@ export default function OperatorChecksheetsPage() {
     }
   }, [selectedDate]);
 
+  // Enforce department-level isolation client-side as well as server-side
+  const scopedCheckSheets = currentUser
+    ? checkSheets.filter((cs) => canAccessDepartmentChecksheet(currentUser, cs))
+    : checkSheets;
+
   // Map each checksheet with today's execution status
-  const mappedSheets = checkSheets.map((cs) => {
+  const mappedSheets = scopedCheckSheets.map((cs) => {
     const matchingSub = submissions.find(
       (s) => s.checkSheet?._id === cs._id || s.checkSheet?.code === cs.code
     );
@@ -177,18 +187,18 @@ export default function OperatorChecksheetsPage() {
     setCurrentPage(1);
   };
 
-  if (currentUser && ["OPERATOR_1", "OPERATOR_3", "OT_SUPERVISOR"].includes(currentUser.role?.code)) {
+  if (currentUser && !hasModuleAccess(currentUser, "checksheets")) {
     return (
       <div className="max-w-xl mx-auto my-16 p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
         <div className="w-12 h-12 bg-indigo-50 text-indigo-700 rounded-2xl flex items-center justify-center mx-auto">
           <ShieldCheck className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Operator 2 Module Restricted</h2>
+        <h2 className="text-lg font-bold text-slate-900">Checksheets Module Restricted</h2>
         <p className="text-xs text-slate-600">
-          Kitchen hygiene and autonomous machine checksheets are managed exclusively by <b>Operator 2</b>.
-          You are currently signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
+          Your account does not have permission to access <b>Checksheets</b>. Signed in as{" "}
+          <b>{currentUser.name} ({currentUser.role?.name})</b>.
         </p>
-        <Link href={currentUser.role?.code === "OPERATOR_1" ? "/operator/counters" : currentUser.role?.code === "OPERATOR_3" ? "/operator/tea-delivery" : "/operator/overtime"}>
+        <Link href={getRoleHomePath(currentUser)}>
           <Button className="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
             Go to Your Assigned Workspace →
           </Button>
@@ -206,10 +216,16 @@ export default function OperatorChecksheetsPage() {
             <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </span>
-            <span className="truncate">Daily Checksheets</span>
+            <span className="truncate">
+              {currentUser?.department?.name
+                ? `${currentUser.department.name} Checksheets`
+                : "Daily Checksheets"}
+            </span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Kitchen hygiene logs, cold chain telemetry &amp; machine maintenance with camera proof.
+            {currentUser?.department?.name
+              ? `Department-scoped inspection catalog & photo verification for ${currentUser.department.name}.`
+              : "Kitchen hygiene logs, cold chain telemetry & machine maintenance with camera proof."}
           </p>
         </div>
 
@@ -416,11 +432,17 @@ export default function OperatorChecksheetsPage() {
           <div className="text-sm text-slate-500 mt-2">Loading 50+ checksheets catalog...</div>
         </div>
       ) : paginated.length === 0 ? (
-        <div className="py-16 text-center bg-white rounded-xl border border-slate-200">
+        <div className="py-16 text-center bg-white rounded-xl border border-slate-200 px-4">
           <FileSpreadsheet className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-base font-semibold text-slate-800 mt-3">No checksheets matched</h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Try adjusting your search query or switching active tab filters.
+          <h3 className="text-base font-semibold text-slate-800 mt-3">
+            {currentUser && currentUser.role?.code !== "ADMIN" && currentUser.role?.code !== "SUPER_ADMIN" && !currentUser.department
+              ? "No Department Assigned Yet"
+              : "No checksheets matched"}
+          </h3>
+          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            {currentUser && currentUser.role?.code !== "ADMIN" && currentUser.role?.code !== "SUPER_ADMIN" && !currentUser.department
+              ? "Checksheets are isolated by department. Ask your Admin to assign your department in Users Access."
+              : "Try adjusting your search query or switching active tab filters."}
           </p>
         </div>
       ) : (

@@ -4,8 +4,15 @@ import { connectDB } from "@/lib/db";
 import CheckSheet from "@/models/CheckSheet";
 import Department from "@/models/Department";
 import Shift from "@/models/Shift";
-import { requirePermission } from "@/lib/rbac";
+import {
+  authenticateRequest,
+  requirePermission,
+  checkModuleAuthorization,
+} from "@/lib/rbac";
+import { getScopedDepartmentId, isAdminRole } from "@/lib/roles";
 import { recordAuditLog } from "@/lib/audit";
+import cache from "@/lib/cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 const checkSheetSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -35,18 +42,82 @@ const checkSheetSchema = z.object({
     .default([]),
 });
 
-// GET: Filterable and paginated check sheets
+// GET: Filterable and paginated check sheets (cache-backed when default catalog is loaded)
 export async function GET(req) {
+  const ctx = createApiContext("/api/checksheets", "GET");
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    const denied = checkModuleAuthorization(auth.user, "checksheets");
+    if (denied) return denied;
+    ctx.user = auth.user;
+
+    const isAdmin = isAdminRole(auth.user);
+    const scopedDeptId = getScopedDepartmentId(auth.user);
+
     await connectDB();
     const { searchParams } = new URL(req.url);
 
-    const department = searchParams.get("department");
+    const requestedDepartment = searchParams.get("department");
+    const page = parseInt(searchParams.get("page") || "1", 10);
+    const limit = Math.min(parseInt(searchParams.get("limit") || "100", 10), 200);
+
+    // Non-admin operators without an assigned department must see 0 checksheets
+    if (!isAdmin && !scopedDeptId) {
+      return apiSuccess(
+        {
+          success: true,
+          pagination: {
+            total: 0,
+            page: 1,
+            limit,
+            totalPages: 0,
+          },
+          checkSheets: [],
+        },
+        ctx
+      );
+    }
+
+    const department = scopedDeptId || requestedDepartment;
     const category = searchParams.get("category");
     const frequency = searchParams.get("frequency");
     const search = searchParams.get("search");
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = Math.min(parseInt(searchParams.get("limit") || "100", 10), 200);
+
+    const isDefaultUnfiltered = !requestedDepartment && !category && !frequency && !search && page === 1 && limit >= 100;
+    if (isDefaultUnfiltered) {
+      const allCheckSheets = await cache.remember("master:checksheets:full", 900, async () => {
+        return CheckSheet.find({ isDeleted: false, isActive: true })
+          .populate("department", "name code plantLocation")
+          .populate("allowedShifts", "name code startTime endTime")
+          .limit(limit)
+          .sort({ createdAt: -1 })
+          .lean();
+      });
+
+      const checkSheets = scopedDeptId
+        ? allCheckSheets.filter((cs) => {
+            const dId = cs.department?._id ? String(cs.department._id) : cs.department ? String(cs.department) : null;
+            return dId === scopedDeptId;
+          })
+        : allCheckSheets;
+
+      return apiSuccess(
+        {
+          success: true,
+          pagination: {
+            total: checkSheets.length,
+            page: 1,
+            limit,
+            totalPages: 1,
+          },
+          checkSheets,
+        },
+        ctx
+      );
+    }
 
     const filter = { isDeleted: false, isActive: true };
     if (department) filter.department = department;
@@ -96,23 +167,27 @@ export async function GET(req) {
         .lean(),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+    return apiSuccess(
+      {
+        success: true,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+        checkSheets,
       },
-      checkSheets,
-    });
+      ctx
+    );
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load checksheets.");
   }
 }
 
 // POST: Create new check sheet with RBAC check
 export const POST = requirePermission("manage_checksheets")(async (req, { user }) => {
+  const ctx = createApiContext("/api/checksheets", "POST", user);
   try {
     const body = await req.json();
     const parsed = checkSheetSchema.safeParse(body);
@@ -127,6 +202,8 @@ export const POST = requirePermission("manage_checksheets")(async (req, { user }
       createdBy: user.id || user._id,
     });
 
+    await cache.delPattern("master:checksheets*");
+
     await recordAuditLog({
       actorId: user.id || user._id,
       actorName: user.name,
@@ -137,11 +214,8 @@ export const POST = requirePermission("manage_checksheets")(async (req, { user }
       req,
     });
 
-    return NextResponse.json({ success: true, checkSheet }, { status: 201 });
+    return apiSuccess({ success: true, checkSheet }, ctx, { status: 201 });
   } catch (error) {
-    if (error.code === 11000) {
-      return NextResponse.json({ error: "CheckSheet code already exists" }, { status: 409 });
-    }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to create checksheet right now.");
   }
 });

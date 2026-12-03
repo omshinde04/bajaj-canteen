@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useISTDateState } from "@/hooks/useIstDate";
 import { HistoricalDateBanner } from "@/components/DateFilterControl";
+import { hasModuleAccess, getRoleHomePath, isAdminRole } from "@/lib/roles";
 
 const SHIFTS = [
   { id: "GENERAL", short: "General", name: "General Shift", hours: "08:00 – 17:00" },
@@ -192,7 +193,8 @@ export default function OvertimeOperatorPage() {
     const cached = getCachedUser();
     if (cached) {
       setCurrentUser(cached);
-      const isSupervisor = cached.role?.code === "OT_SUPERVISOR";
+      const isAdminUser = isAdminRole(cached);
+      const isSupervisor = !isAdminUser && (cached.role?.code === "OT_SUPERVISOR" || Boolean(cached.department?._id));
       setIsSupervisorLocked(isSupervisor);
       if (isSupervisor && cached.department?._id) {
         setSelectedDeptId(cached.department._id);
@@ -212,7 +214,8 @@ export default function OvertimeOperatorPage() {
       let lockedDeptId = "";
       if (resolvedUser) {
         setCurrentUser(resolvedUser);
-        const isSupervisor = resolvedUser.role?.code === "OT_SUPERVISOR";
+        const isAdminUser = isAdminRole(resolvedUser);
+        const isSupervisor = !isAdminUser && (resolvedUser.role?.code === "OT_SUPERVISOR" || Boolean(resolvedUser.department?._id));
         setIsSupervisorLocked(isSupervisor);
         if (isSupervisor && resolvedUser.department?._id) {
           lockedDeptId = resolvedUser.department._id;
@@ -352,7 +355,7 @@ export default function OvertimeOperatorPage() {
     }
   };
 
-  if (currentUser && ["OPERATOR_1", "OPERATOR_2", "OPERATOR_3"].includes(currentUser.role?.code)) {
+  if (currentUser && !hasModuleAccess(currentUser, "overtime")) {
     return (
       <div className="max-w-xl mx-auto my-12 p-6 sm:p-8 bg-white border border-slate-200 rounded-2xl shadow-xs text-center space-y-4 font-sans">
         <div className="w-12 h-12 bg-blue-50 text-brand rounded-2xl flex items-center justify-center mx-auto">
@@ -360,18 +363,10 @@ export default function OvertimeOperatorPage() {
         </div>
         <h2 className="text-lg font-extrabold text-navy">Overtime Register Restricted</h2>
         <p className="text-xs text-slate-600 leading-relaxed">
-          Department Overtime (OT) registration is managed exclusively by designated <b>OT Supervisors</b>.
+          Your account does not have permission to access <b>Department Overtime (OT)</b>.
           You are signed in as <b>{currentUser.name} ({currentUser.role?.name})</b>.
         </p>
-        <Link
-          href={
-            currentUser.role?.code === "OPERATOR_1"
-              ? "/operator/counters"
-              : currentUser.role?.code === "OPERATOR_2"
-              ? "/operator/checksheets"
-              : "/operator/tea-delivery"
-          }
-        >
+        <Link href={getRoleHomePath(currentUser)}>
           <Button className="mt-2 bg-brand hover:bg-primary-hover text-white text-xs rounded-xl">
             Go to Your Assigned Workspace &rarr;
           </Button>

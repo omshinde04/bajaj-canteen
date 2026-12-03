@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  getRoleHomePath,
+  isOperatorPathAllowed,
+  isOperatorRole,
+} from "@/lib/roles";
 
 function decodeJwt(token) {
   try {
@@ -24,46 +29,13 @@ function withNoStore(res) {
   return res;
 }
 
-function getRoleHome(roleCode = "") {
-  if (roleCode === "OPERATOR_1") return "/operator/counters";
-  if (roleCode === "OPERATOR_2") return "/operator/checksheets";
-  if (roleCode === "OPERATOR_3") return "/operator/tea-delivery";
-  if (roleCode === "OT_SUPERVISOR") return "/operator/overtime";
-  if (roleCode === "OPERATOR") return "/operator";
-  return "/admin/dashboard";
-}
-
-function isRouteAllowedForOperator(roleCode, pathname) {
-  if (roleCode === "OT_SUPERVISOR") {
-    return pathname.startsWith("/operator/overtime");
-  }
-  if (roleCode === "OPERATOR_1") {
-    return (
-      pathname === "/operator" ||
-      pathname.startsWith("/operator/counters") ||
-      pathname.startsWith("/operator/biscuit-audit")
-    );
-  }
-  if (roleCode === "OPERATOR_2") {
-    return (
-      pathname === "/operator" ||
-      pathname.startsWith("/operator/checksheets") ||
-      pathname.startsWith("/operator/execute") ||
-      pathname.startsWith("/operator/biscuit-audit")
-    );
-  }
-  if (roleCode === "OPERATOR_3") {
-    return pathname === "/operator" || pathname.startsWith("/operator/tea-delivery");
-  }
-  return true;
-}
-
 export function middleware(request) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get("bajaj_token")?.value;
   const payload = token ? decodeJwt(token) : null;
   const roleCode = payload?.roleCode || "";
-  const isOperator = roleCode.startsWith("OPERATOR") || roleCode === "OT_SUPERVISOR";
+  const modules = payload?.modules;
+  const isOperator = isOperatorRole(roleCode);
 
   // If cookie exists but token is invalid or expired, clear it and route to /login
   if (token && !payload) {
@@ -92,20 +64,30 @@ export function middleware(request) {
     }
   }
 
-  // Strict RBAC boundary: Operators & OT Supervisors cannot access /admin console routes
+  // Strict RBAC boundary: Operators & Supervisors cannot access /admin console routes
   if (pathname.startsWith("/admin") && isOperator) {
-    return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
+    return withNoStore(
+      NextResponse.redirect(new URL(getRoleHomePath(roleCode, modules), request.url))
+    );
   }
 
   // Enforce per-operator workspace isolation across /operator/* sub-routes
-  if (isOperator && pathname.startsWith("/operator") && !isRouteAllowedForOperator(roleCode, pathname)) {
-    return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
+  if (
+    isOperator &&
+    pathname.startsWith("/operator") &&
+    !isOperatorPathAllowed(roleCode, pathname, modules)
+  ) {
+    return withNoStore(
+      NextResponse.redirect(new URL(getRoleHomePath(roleCode, modules), request.url))
+    );
   }
 
   // Route / and /login to role-appropriate home when already authenticated
   if (pathname === "/" || pathname === "/login") {
     if (token && payload) {
-      return withNoStore(NextResponse.redirect(new URL(getRoleHome(roleCode), request.url)));
+      return withNoStore(
+        NextResponse.redirect(new URL(getRoleHomePath(roleCode, modules), request.url))
+      );
     }
     if (pathname === "/") {
       return withNoStore(NextResponse.redirect(new URL("/login", request.url)));

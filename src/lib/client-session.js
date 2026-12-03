@@ -59,6 +59,38 @@ export function clearCachedUser() {
 }
 
 /**
+ * Fetches `/api/auth/me` once across concurrent layout/page mounts on load,
+ * returning structured session status so guards distinguish true auth revocation
+ * (401/403) from transient restarts / 5xx connectivity blips.
+ */
+export async function fetchSessionState({ force = false } = {}) {
+  const now = Date.now();
+  if (!force && lastResolvedUser && now - lastResolvedAt < 2000) {
+    return { user: lastResolvedUser, invalidated: false, transientError: false };
+  }
+
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (res.status === 401 || res.status === 403) {
+      clearCachedUser();
+      return { user: null, invalidated: true, transientError: false };
+    }
+    if (!res.ok) {
+      // Transient 5xx during restart or DB reconnect: keep cached session without redirect loop
+      return { user: getCachedUser(), invalidated: false, transientError: true };
+    }
+    const data = await res.json().catch(() => ({}));
+    if (data?.user) {
+      setCachedUser(data.user);
+      return { user: data.user, invalidated: false, transientError: false };
+    }
+    return { user: getCachedUser(), invalidated: false, transientError: true };
+  } catch {
+    return { user: getCachedUser(), invalidated: false, transientError: true };
+  }
+}
+
+/**
  * Fetches `/api/auth/me` once across concurrent layout/page mounts on load.
  */
 export async function fetchCurrentUser({ force = false } = {}) {
@@ -76,12 +108,15 @@ export async function fetchCurrentUser({ force = false } = {}) {
         clearCachedUser();
         return null;
       }
+      if (!res.ok) {
+        return getCachedUser();
+      }
       const data = await res.json().catch(() => ({}));
       if (data?.user) {
         setCachedUser(data.user);
         return data.user;
       }
-      return null;
+      return getCachedUser();
     })
     .catch(() => getCachedUser())
     .finally(() => {

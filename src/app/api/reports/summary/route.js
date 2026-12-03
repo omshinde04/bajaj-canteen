@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import CheckSheet from "@/models/CheckSheet";
 import Submission from "@/models/Submission";
 import TeaCount from "@/models/TeaCount";
-import Department from "@/models/Department";
 import CounterLog from "@/models/CounterLog";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import StockAudit from "@/models/StockAudit";
@@ -16,13 +14,17 @@ import {
   getISTYearRange,
   getISTCustomRange,
 } from "@/lib/ist-date";
+import { getCachedMasterDepartments, getCachedActiveChecksheets } from "@/lib/master-cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/reports/summary", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    ctx.user = auth.user;
 
     await connectDB();
     const { searchParams } = new URL(req.url);
@@ -128,11 +130,10 @@ export async function GET(req) {
       overtimeLogs,
       teaRecords,
     ] = await Promise.all([
-      Department.find({ isActive: true }).sort({ name: 1 }).lean(),
-      CheckSheet.find({ isActive: true, isDeleted: false })
-        .select("title code category frequency slaHours department")
-        .lean(),
+      getCachedMasterDepartments(),
+      getCachedActiveChecksheets(),
       Submission.find(submissionQuery)
+        .select("-photos")
         .populate("department", "name code")
         .populate("submittedBy", "name employeeId")
         .sort({ createdAt: -1 })
@@ -314,7 +315,7 @@ export async function GET(req) {
       teaByDept[dName] = (teaByDept[dName] || 0) + (t.count || 0);
     });
 
-    return NextResponse.json({
+    return apiSuccess({
       success: true,
       reportType,
       period: periodLabel,
@@ -388,12 +389,8 @@ export async function GET(req) {
       submissions,
       checksheets,
       teaRecords,
-    });
+    }, ctx);
   } catch (error) {
-    console.error("Report Summary Error:", error);
-    return NextResponse.json(
-      { error: "Failed to compile summary metrics", details: error.message },
-      { status: 500 }
-    );
+    return handleApiException(error, ctx, "Unable to load summary analytics right now.");
   }
 }

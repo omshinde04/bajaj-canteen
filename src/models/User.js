@@ -43,6 +43,11 @@ const UserSchema = new mongoose.Schema(
       ref: "Shift",
       default: null,
     },
+    assignedModules: {
+      type: [String],
+      enum: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime"],
+      default: undefined,
+    },
     phoneNumber: {
       type: String,
       default: "",

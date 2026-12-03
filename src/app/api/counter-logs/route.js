@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import CounterLog from "@/models/CounterLog";
-import { authenticateRequest } from "@/lib/rbac";
+import { authenticateRequest, checkModuleAuthorization } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDateStr } from "@/lib/ist-date";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 function formatShiftTitle(shift) {
   if (shift === "SHIFT_1") return "Shift 1";
@@ -16,11 +17,15 @@ function formatShiftTitle(shift) {
 }
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/counter-logs", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "counters");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const { searchParams } = new URL(req.url);
@@ -50,16 +55,15 @@ export async function GET(req) {
       allCountersReady,
     };
 
-    return NextResponse.json({
+    return apiSuccess({
       success: true,
       date,
       shift,
       summary,
       logs,
-    });
+    }, ctx);
   } catch (error) {
-    console.error("GET /api/counter-logs error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load counter logs.");
   }
 }
 
@@ -69,6 +73,8 @@ export async function POST(req) {
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "counters");
+    if (denied) return denied;
 
     await connectDB();
     const body = await req.json();

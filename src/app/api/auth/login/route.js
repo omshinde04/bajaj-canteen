@@ -8,6 +8,7 @@ import Shift from "@/models/Shift";
 import { verifyPassword, signToken } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import cache from "@/lib/cache";
+import { resolveUserModules } from "@/lib/roles";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -99,11 +100,14 @@ export async function POST(req) {
     user.lastLoginAt = new Date();
     await user.save();
 
+    const effectiveModules = resolveUserModules(user);
+
     // Create session token
     const tokenPayload = {
       userId: user._id.toString(),
       email: user.email,
       roleCode: user.role?.code,
+      modules: effectiveModules,
     };
     const token = signToken(tokenPayload);
 
@@ -118,6 +122,8 @@ export async function POST(req) {
       role: user.role,
       department: user.department,
       assignedShift: user.assignedShift,
+      assignedModules: user.assignedModules,
+      effectiveModules,
     };
     await cache.set(sessionCacheKey, userSafe, 300);
 

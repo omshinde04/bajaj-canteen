@@ -27,6 +27,11 @@ import {
 } from "lucide-react";
 import { useISTDateState } from "@/hooks/useIstDate";
 import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
+import {
+  resolveUserModules,
+  isAdminRole,
+  canAccessDepartmentChecksheet,
+} from "@/lib/roles";
 
 function getCounterStatusMeta(log) {
   if (log?.status === "CLOSED") {
@@ -59,7 +64,7 @@ export default function OperatorTaskboard() {
   // Checksheets State (Op 2 & Admins)
   const [checkSheets, setCheckSheets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
-  const [checksheetGroup, setChecksheetGroup] = useState("MAIN"); // MAIN (0-25), JH (26-50+), ALL
+  const [checksheetGroup, setChecksheetGroup] = useState("ALL"); // ALL, MAIN (0-25), JH (26-50+)
   const [checksheetTab, setChecksheetTab] = useState("DUE"); // DUE, COMPLETED, ALL
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -98,16 +103,14 @@ export default function OperatorTaskboard() {
 
       const promises = [];
 
-      const needChecksheets =
-        !roleCode || ["OPERATOR_2", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
-      const needCounters =
-        !roleCode || ["OPERATOR_1", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
-      const needTea =
-        !roleCode || ["OPERATOR_3", "ADMIN", "SUPER_ADMIN", "OPERATOR"].includes(roleCode);
-      const needStock =
-        !roleCode || ["OPERATOR_1", "OPERATOR_2", "ADMIN", "SUPER_ADMIN"].includes(roleCode);
-      const needOT =
-        !roleCode || ["OT_SUPERVISOR", "ADMIN", "SUPER_ADMIN"].includes(roleCode);
+      const isAdminUser = isAdminRole(currentUser);
+      const allowedSet = new Set(resolveUserModules(currentUser));
+
+      const needChecksheets = Boolean(currentUser) && (isAdminUser || allowedSet.has("checksheets"));
+      const needCounters = Boolean(currentUser) && (isAdminUser || allowedSet.has("counters"));
+      const needTea = Boolean(currentUser) && (isAdminUser || allowedSet.has("tea-delivery"));
+      const needStock = Boolean(currentUser) && (isAdminUser || allowedSet.has("biscuit-audit"));
+      const needOT = Boolean(currentUser) && (isAdminUser || allowedSet.has("overtime"));
 
       if (needChecksheets) {
         promises.push(
@@ -186,14 +189,20 @@ export default function OperatorTaskboard() {
   }, [currentUser, activeDate]);
 
   const roleCode = currentUser?.role?.code || "GENERAL";
-  const isOp1 = roleCode === "OPERATOR_1";
-  const isOp2 = roleCode === "OPERATOR_2";
-  const isOp3 = roleCode === "OPERATOR_3";
-  const isOT = roleCode === "OT_SUPERVISOR";
-  const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
+  const isAdmin = isAdminRole(currentUser);
+  const allowedModules = resolveUserModules(currentUser);
+  const hasModule = (key) => isAdmin || allowedModules.includes(key);
+  const isOp1 = !isAdmin && hasModule("counters");
+  const isOp2 = !isAdmin && hasModule("checksheets");
+  const isOp3 = !isAdmin && hasModule("tea-delivery");
+  const isOT = !isAdmin && hasModule("overtime");
 
-  // Checksheets Mapping
-  const mappedTasks = checkSheets.map((cs) => {
+  // Checksheets Mapping (department-scoped for non-Admin department operators)
+  const scopedCheckSheets = currentUser
+    ? checkSheets.filter((cs) => canAccessDepartmentChecksheet(currentUser, cs))
+    : checkSheets;
+
+  const mappedTasks = scopedCheckSheets.map((cs) => {
     const matchingSub = submissions.find(
       (s) => s.checkSheet?._id === cs._id || s.checkSheet?.code === cs.code
     );
@@ -244,8 +253,8 @@ export default function OperatorTaskboard() {
   const completedCount = mappedTasks.filter(
     (t) => t.taskStatus === "COMPLETED" || t.taskStatus === "PENDING_REVIEW"
   ).length;
-  const compliancePct = checkSheets.length
-    ? Math.round((completedCount / checkSheets.length) * 100)
+  const compliancePct = scopedCheckSheets.length
+    ? Math.round((completedCount / scopedCheckSheets.length) * 100)
     : 0;
 
   const filteredTasks = mappedTasks.filter((t) => {
@@ -303,10 +312,14 @@ export default function OperatorTaskboard() {
       }
     : isOp2
     ? {
-        badge: "Operator 2",
+        badge: currentUser?.department?.name || "Checksheets",
         dot: "bg-brand",
-        title: "Checksheets & Hygiene",
-        subtitle: "Kitchen hygiene (0–25) & machine JH (26–50+)",
+        title: currentUser?.department?.name
+          ? `${currentUser.department.name} Checksheets`
+          : "Department Checksheets",
+        subtitle: currentUser?.department?.name
+          ? `Assigned checksheets & daily inspection tasks for ${currentUser.department.name}`
+          : "Assigned department checksheets & inspection verification",
         icon: ClipboardCheck,
       }
     : isOp3
@@ -335,9 +348,9 @@ export default function OperatorTaskboard() {
 
   const RoleIcon = roleHeader.icon;
 
-  // Assigned Modules Table
+  // Assigned Modules Table (driven strictly by Admin RBAC permissions)
   const modules = [];
-  if (isOp1 || isAdmin) {
+  if (hasModule("counters")) {
     modules.push({
       href: "/operator/counters",
       title: "Meal Counters & Plates",
@@ -347,17 +360,21 @@ export default function OperatorTaskboard() {
       iconTone: "bg-emerald-100 text-emerald-700",
     });
   }
-  if (isOp2 || isAdmin) {
+  if (hasModule("checksheets")) {
     modules.push({
       href: "/operator/checksheets",
-      title: "54 Operational Checksheets",
-      subtitle: "Main Kitchen (0–25) & Machine JH (26–50+)",
-      pill: `${completedCount}/${checkSheets.length} Done`,
+      title: currentUser?.department?.name
+        ? `${currentUser.department.name} Checksheets`
+        : "Operational Checksheets",
+      subtitle: currentUser?.department?.name
+        ? `Scoped strictly to ${currentUser.department.name} inspections`
+        : "Assign a department in Users Access to view sheets",
+      pill: `${completedCount}/${scopedCheckSheets.length} Done`,
       icon: ClipboardCheck,
       iconTone: "bg-blue-100 text-brand",
     });
   }
-  if (isOp1 || isOp2 || isAdmin) {
+  if (hasModule("biscuit-audit")) {
     modules.push({
       href: "/operator/biscuit-audit",
       title: "Biscuit Pantry Audit",
@@ -367,7 +384,7 @@ export default function OperatorTaskboard() {
       iconTone: "bg-amber-100 text-amber-700",
     });
   }
-  if (isOp3 || isAdmin) {
+  if (hasModule("tea-delivery")) {
     modules.push({
       href: "/operator/tea-delivery",
       title: "Tea Logistics & Wastage",
@@ -377,7 +394,7 @@ export default function OperatorTaskboard() {
       iconTone: "bg-amber-100 text-amber-700",
     });
   }
-  if (isOT || isAdmin) {
+  if (hasModule("overtime")) {
     modules.push({
       href: "/operator/overtime",
       title: "Department Overtime (OT)",
@@ -541,7 +558,7 @@ export default function OperatorTaskboard() {
             </div>
             <div className="text-xl font-extrabold text-navy font-mono tabular-nums">
               {completedCount}
-              <span className="text-xs font-normal text-slate-400 ml-1">/ {checkSheets.length}</span>
+              <span className="text-xs font-normal text-slate-400 ml-1">/ {scopedCheckSheets.length}</span>
             </div>
             <p className="text-[11px] font-semibold text-amber-700 truncate">{dueCount} action due</p>
           </Card>
@@ -681,6 +698,14 @@ export default function OperatorTaskboard() {
           </span>
         </div>
 
+        {modules.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-amber-200/80 bg-amber-50/40 p-6 text-center space-y-2 shadow-xs">
+            <p className="text-sm font-bold text-navy">No Workspace Modules Assigned Yet</p>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
+              Your account ({currentUser?.department?.name || "Floor Terminal"}) does not have any module permissions enabled yet. Please ask your Plant Administrator to enable the required workspace modules for your login.
+            </p>
+          </div>
+        ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden md:grid md:grid-cols-2 md:divide-y-0 md:gap-3 md:bg-transparent md:border-0 md:shadow-none">
           {modules.map((mod) => {
             const Icon = mod.icon;
@@ -710,6 +735,7 @@ export default function OperatorTaskboard() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* 4. ROLE-SCOPED WORKSPACE SNAPSHOT */}
@@ -884,7 +910,7 @@ export default function OperatorTaskboard() {
                   checksheetGroup === "ALL" ? "bg-white text-navy shadow-xs" : "text-slate-600"
                 }`}
               >
-                <span>All ({checkSheets.length})</span>
+                <span>All ({scopedCheckSheets.length})</span>
               </button>
             </div>
 

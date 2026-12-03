@@ -27,16 +27,22 @@ import {
 import { usePwa } from "@/components/PwaPlatformProvider";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 import PushNotificationBanner from "@/components/PushNotificationBanner";
+import { resolveUserModules, isAdminRole } from "@/lib/roles";
 
 export default function MobileBottomNav({ mode = "operator" }) {
   const pathname = usePathname();
   const router = useRouter();
   const { platform, setPlatform, isStandalone, promptInstall } = usePwa();
 
+  const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -75,8 +81,12 @@ export default function MobileBottomNav({ mode = "operator" }) {
   };
 
   const roleCode = user?.role?.code || "";
-  const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
-  const themeClass = platform === "ios" ? "k-ios" : "k-material";
+  const isAdmin = isAdminRole(user);
+  const allowedModules = resolveUserModules(user);
+  const allowedSet = new Set(allowedModules);
+  const effectivePlatform = mounted ? platform : "ios";
+  const effectiveStandalone = mounted ? isStandalone : false;
+  const themeClass = effectivePlatform === "ios" ? "k-ios" : "k-material";
   const isAuthPending = mode !== "admin" && !user;
 
   // Build bottom tab bar items
@@ -103,48 +113,50 @@ export default function MobileBottomNav({ mode = "operator" }) {
       },
       { label: "Switch to Floor View", subtitle: "Operator terminal workspace", href: "/operator", icon: ArrowLeftRight },
     ];
-  } else if (roleCode === "OPERATOR_1") {
-    tabs = [
-      { label: "Counters", href: "/operator/counters", icon: UtensilsCrossed },
-      { label: "Biscuits", href: "/operator/biscuit-audit", icon: PackageCheck },
-      { label: "Overview", href: "/operator", icon: LayoutDashboard },
-    ];
-  } else if (roleCode === "OPERATOR_2") {
-    tabs = [
-      { label: "Checksheets", href: "/operator/checksheets", icon: ClipboardCheck },
-      { label: "Biscuits", href: "/operator/biscuit-audit", icon: PackageCheck },
-      { label: "Overview", href: "/operator", icon: LayoutDashboard },
-    ];
-  } else if (roleCode === "OPERATOR_3") {
-    tabs = [
-      { label: "Tea Kettles", href: "/operator/tea-delivery", icon: Coffee },
-      { label: "Overview", href: "/operator", icon: LayoutDashboard },
-    ];
   } else if (isAuthPending) {
     tabs = [];
     moreLinks = [];
-  } else if (roleCode === "OT_SUPERVISOR") {
-    tabs = [
-      { label: "OT Roster", href: "/operator/overtime", icon: Clock },
-    ];
   } else {
-    tabs = [
-      { label: "Floor Hub", href: "/operator", icon: LayoutDashboard },
-      { label: "Counters", href: "/operator/counters", icon: UtensilsCrossed },
-      { label: "Checks", href: "/operator/checksheets", icon: ClipboardCheck },
-      { label: "Tea", href: "/operator/tea-delivery", icon: Coffee },
-    ];
-    moreLinks = [
-      { label: "Biscuit Stock Audit", subtitle: "Opening & closing balance", href: "/operator/biscuit-audit", icon: PackageCheck },
-      { label: "Overtime (OT) Log", subtitle: "All production shops", href: "/operator/overtime", icon: Clock },
-    ];
-    if (isAdmin) {
-      moreLinks.push({
-        label: "Return to Admin Console",
-        subtitle: "KPIs, Reports & Dispatch",
-        href: "/admin/dashboard",
-        icon: ArrowLeftRight,
-      });
+    const mobileModuleTabs = [
+      { moduleKey: "counters", label: "Counters", subtitle: "Shifts & VIP plates", href: "/operator/counters", icon: UtensilsCrossed },
+      { moduleKey: "checksheets", label: "Checksheets", subtitle: "Daily inspections", href: "/operator/checksheets", icon: ClipboardCheck },
+      { moduleKey: "tea-delivery", label: "Tea Kettles", subtitle: "Kettle liters & returns", href: "/operator/tea-delivery", icon: Coffee },
+      { moduleKey: "biscuit-audit", label: "Biscuits", subtitle: "Opening & closing balance", href: "/operator/biscuit-audit", icon: PackageCheck },
+      { moduleKey: "overtime", label: "OT Roster", subtitle: "Department OT logs", href: "/operator/overtime", icon: Clock },
+    ].filter((item) => isAdmin || allowedSet.has(item.moduleKey));
+
+    if (roleCode === "OT_SUPERVISOR" && mobileModuleTabs.length === 1 && mobileModuleTabs[0].moduleKey === "overtime") {
+      tabs = [mobileModuleTabs[0]];
+    } else if (isAdmin) {
+      tabs = [
+        { label: "Floor Hub", href: "/operator", icon: LayoutDashboard },
+        ...mobileModuleTabs.slice(0, 3),
+      ];
+      moreLinks = [
+        ...mobileModuleTabs.slice(3).map(({ label, subtitle, href, icon }) => ({ label, subtitle, href, icon })),
+        {
+          label: "Return to Admin Console",
+          subtitle: "KPIs, Reports & Dispatch",
+          href: "/admin/dashboard",
+          icon: ArrowLeftRight,
+        },
+      ];
+    } else if (mobileModuleTabs.length <= 3) {
+      tabs = [
+        ...mobileModuleTabs,
+        { label: "Overview", href: "/operator", icon: LayoutDashboard },
+      ];
+    } else {
+      tabs = [
+        { label: "Floor Hub", href: "/operator", icon: LayoutDashboard },
+        ...mobileModuleTabs.slice(0, 3),
+      ];
+      moreLinks = mobileModuleTabs.slice(3).map(({ label, subtitle, href, icon }) => ({
+        label,
+        subtitle,
+        href,
+        icon,
+      }));
     }
   }
 
@@ -179,7 +191,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
             >
               <div
                 className={`px-3 py-1 rounded-full transition relative ${
-                  platform === "material" && isActive
+                  effectivePlatform === "material" && isActive
                     ? "bg-brand/12"
                     : "bg-transparent"
                 }`}
@@ -293,7 +305,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
               />
               <ListItem
                 title="Mobile UI Style"
-                subtitle={platform === "ios" ? "Apple iOS Theme" : "Android Material Theme"}
+                subtitle={effectivePlatform === "ios" ? "Apple iOS Theme" : "Android Material Theme"}
                 media={<Smartphone className="w-5 h-5 text-slate-600" />}
                 after={
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
@@ -301,7 +313,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
                       type="button"
                       onClick={() => setPlatform("ios")}
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
-                        platform === "ios" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500"
+                        effectivePlatform === "ios" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500"
                       }`}
                     >
                       iOS
@@ -310,7 +322,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
                       type="button"
                       onClick={() => setPlatform("material")}
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
-                        platform === "material" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500"
+                        effectivePlatform === "material" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500"
                       }`}
                     >
                       Android
@@ -318,7 +330,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
                   </div>
                 }
               />
-              {!isStandalone && (
+              {!effectiveStandalone && (
                 <ListItem
                   link
                   title="Install App on Home Screen"

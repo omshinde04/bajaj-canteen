@@ -89,11 +89,18 @@ function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = []
     const ref = `${code} • ${dept} (${shift})`;
     const op = s.submittedBy?.name || "Floor Operator";
 
+    const fieldLabelMap = new Map(
+      (s.responses || [])
+        .filter((r) => r?.fieldId && r?.label)
+        .map((r) => [String(r.fieldId), r.label])
+    );
+
     (s.photos || []).forEach((p, idx) => {
+      const matchedLabel = p.fieldId ? fieldLabelMap.get(String(p.fieldId)) : null;
       pushPhoto({
         module: "Checksheet",
         reference: ref,
-        stage: `Inspection Photo #${idx + 1}`,
+        stage: matchedLabel ? `Checkpoint: ${matchedLabel}` : `Inspection Photo #${idx + 1}`,
         caption: p.caption || s.checkSheet?.title || "Checksheet Evidence",
         capturedBy: op,
         capturedAt: formatPhotoTimeIST(p.uploadedAt || s.createdAt, periodLabel),

@@ -63,4 +63,19 @@ describe("Auth Back-Button, BFCache & RBAC Isolation Guard", () => {
     expect(getRoleHomePath("OT_SUPERVISOR")).toBe("/operator/overtime");
     expect(getRoleHomePath("")).toBe("/login?nosplash=1");
   });
+
+  it("clears HTTP-only bajaj_token cookie cleanly on GET /api/auth/logout?next=... to break stale session loops", async () => {
+    const { GET: logoutGet } = await import("@/app/api/auth/logout/route");
+    const req = new NextRequest(
+      "https://bajaj-canteen-nu.vercel.app/api/auth/logout?next=%2Flogin%3Fnosplash%3D1"
+    );
+    const res = await logoutGet(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "https://bajaj-canteen-nu.vercel.app/login?nosplash=1"
+    );
+    const setCookie = res.headers.get("set-cookie") || "";
+    expect(setCookie).toContain("bajaj_token=");
+    expect(setCookie).toContain("Max-Age=0");
+  });
 });

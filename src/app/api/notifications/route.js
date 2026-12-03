@@ -5,13 +5,16 @@ import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDayRange, isValidDateStr } from "@/lib/ist-date";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/notifications", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
+    ctx.user = auth.user;
 
     await connectDB();
     const { searchParams } = new URL(req.url);
@@ -56,7 +59,7 @@ export async function GET(req) {
 
     const totalPages = Math.max(1, Math.ceil(totalMatching / limit));
 
-    return NextResponse.json({
+    return apiSuccess({
       success: true,
       pagination: {
         total: totalMatching,
@@ -73,19 +76,20 @@ export async function GET(req) {
       unreadCount,
       totalCount,
       notifications,
-    });
+    }, ctx);
   } catch (error) {
-    console.error("GET /api/notifications error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to fetch notifications.");
   }
 }
 
 export async function POST(req) {
+  const ctx = createApiContext("/api/notifications", "POST");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
+    ctx.user = auth.user;
 
     await connectDB();
     const body = await req.json();
@@ -120,19 +124,20 @@ export async function POST(req) {
       details: { title, channel: resolvedChannel, recipient, pushSummary },
     });
 
-    return NextResponse.json({ success: true, notification, pushSummary }, { status: 201 });
+    return apiSuccess({ success: true, notification, pushSummary }, ctx, { status: 201 });
   } catch (error) {
-    console.error("POST /api/notifications error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to send notification.");
   }
 }
 
 export async function PATCH(req) {
+  const ctx = createApiContext("/api/notifications", "PATCH");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
+    ctx.user = auth.user;
 
     await connectDB();
     const body = await req.json();

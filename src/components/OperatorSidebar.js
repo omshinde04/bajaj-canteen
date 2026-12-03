@@ -25,6 +25,7 @@ import { useSidebar } from "@/components/SidebarContext";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
 import { getCurrentISTShiftStatus, PLANT_SHIFTS } from "@/lib/shift-schedule";
+import { resolveUserModules, isAdminRole } from "@/lib/roles";
 
 export default function OperatorSidebar() {
   const pathname = usePathname();
@@ -73,134 +74,97 @@ export default function OperatorSidebar() {
   };
 
   const roleCode = user?.role?.code || null;
-  const isAdmin = roleCode === "SUPER_ADMIN" || roleCode === "ADMIN";
+  const isAdmin = isAdminRole(user);
+  const allowedModules = resolveUserModules(user);
+  const allowedSet = new Set(allowedModules);
 
-  // Navigation Items customized strictly per authenticated Role
+  // Navigation Items built strictly from Admin-granted module permissions
   let navigationItems = [];
 
-  if (!roleCode) {
-    navigationItems = [];
-  } else if (roleCode === "OPERATOR_1") {
-    navigationItems = [
+  if (roleCode) {
+    const allModuleItems = [
       {
-        label: "Overview",
-        href: "/operator",
-        icon: LayoutDashboard,
-        badge: "Op 1 Hub",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "Meal Counters",
+        moduleKey: "counters",
+        label: isAdmin ? "Meal Counters (Op 1)" : "Meal Counters",
         href: "/operator/counters",
         icon: UtensilsCrossed,
         badge: "5 Shifts & VIP",
         badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-100",
       },
       {
-        label: "Biscuit Stock Audit",
-        href: "/operator/biscuit-audit",
-        icon: PackageCheck,
-        badge: "Daily Parle-G",
-        badgeColor: "bg-purple-50 text-purple-700 border-purple-100",
-      },
-    ];
-  } else if (roleCode === "OPERATOR_2") {
-    navigationItems = [
-      {
-        label: "Overview",
-        href: "/operator",
-        icon: LayoutDashboard,
-        badge: "Op 2 Hub",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "54 Checksheets",
+        moduleKey: "checksheets",
+        label: isAdmin ? "Checksheets (Op 2)" : "Checksheets",
         href: "/operator/checksheets",
         icon: ClipboardCheck,
-        badge: "0-25 & 26-50+",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
+        badge: isAdmin
+          ? "Catalog"
+          : user?.department?.name
+          ? user.department.name
+          : "No Dept",
+        badgeColor:
+          !isAdmin && !user?.department?.name
+            ? "bg-amber-50 text-amber-700 border-amber-200"
+            : "bg-indigo-50 text-indigo-700 border-indigo-100",
       },
       {
-        label: "Biscuit Audit",
-        href: "/operator/biscuit-audit",
-        icon: PackageCheck,
-        badge: "Shared Sync",
-        badgeColor: "bg-purple-50 text-purple-700 border-purple-100",
-      },
-    ];
-  } else if (roleCode === "OPERATOR_3") {
-    navigationItems = [
-      {
-        label: "Overview",
-        href: "/operator",
-        icon: LayoutDashboard,
-        badge: "Op 3 Hub",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "Tea Logistics",
-        href: "/operator/tea-delivery",
-        icon: Coffee,
-        badge: "Liters Log",
-        badgeColor: "bg-amber-50 text-amber-700 border-amber-100",
-      },
-    ];
-  } else if (roleCode === "OT_SUPERVISOR") {
-    navigationItems = [
-      {
-        label: "Overtime (OT) Log",
-        href: "/operator/overtime",
-        icon: Clock,
-        badge: user?.department?.name ? user.department.name.replace("Shop", "").trim() : "2h & 3h OT",
-        badgeColor: "bg-blue-50 text-blue-700 border-blue-100",
-      },
-    ];
-  } else {
-    // Admin or General Operator: All modules
-    navigationItems = [
-      {
-        label: "Overview",
-        href: "/operator",
-        icon: LayoutDashboard,
-        badge: "Floor Hub",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "Meal Counters (Op 1)",
-        href: "/operator/counters",
-        icon: UtensilsCrossed,
-        badge: "5 Shifts & VIP",
-        badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-100",
-      },
-      {
-        label: "Checksheets (Op 2)",
-        href: "/operator/checksheets",
-        icon: ClipboardCheck,
-        badge: "54 Catalog",
-        badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-100",
-      },
-      {
-        label: "Tea Logistics (Op 3)",
+        moduleKey: "tea-delivery",
+        label: isAdmin ? "Tea Logistics (Op 3)" : "Tea Logistics",
         href: "/operator/tea-delivery",
         icon: Coffee,
         badge: "Liters Log",
         badgeColor: "bg-amber-50 text-amber-700 border-amber-100",
       },
       {
+        moduleKey: "biscuit-audit",
         label: "Biscuit Stock Audit",
         href: "/operator/biscuit-audit",
         icon: PackageCheck,
-        badge: "Shared Sync",
+        badge: roleCode === "OPERATOR_1" ? "Daily Parle-G" : "Shared Sync",
         badgeColor: "bg-purple-50 text-purple-700 border-purple-100",
       },
       {
-        label: "Department Overtime",
+        moduleKey: "overtime",
+        label: roleCode === "OT_SUPERVISOR" ? "Overtime (OT) Log" : "Department Overtime",
         href: "/operator/overtime",
         icon: Clock,
-        badge: "6 Depts",
+        badge:
+          roleCode === "OT_SUPERVISOR" && user?.department?.name
+            ? user.department.name.replace("Shop", "").trim()
+            : isAdmin
+            ? "6 Depts"
+            : "2h & 3h OT",
         badgeColor: "bg-blue-50 text-blue-700 border-blue-100",
       },
     ];
+
+    const grantedItems = allModuleItems.filter(
+      (item) => isAdmin || allowedSet.has(item.moduleKey)
+    );
+
+    const includeOverview = !(
+      roleCode === "OT_SUPERVISOR" &&
+      grantedItems.length === 1 &&
+      grantedItems[0].moduleKey === "overtime"
+    );
+
+    if (includeOverview) {
+      navigationItems.push({
+        label: "Overview",
+        href: "/operator",
+        icon: LayoutDashboard,
+        badge: isAdmin
+          ? "Floor Hub"
+          : allowedModules.length === 0
+          ? "Restricted"
+          : `${allowedModules.length} Assigned`,
+        badgeColor:
+          allowedModules.length === 0 && !isAdmin
+            ? "bg-amber-50 text-amber-700 border-amber-200"
+            : "bg-indigo-50 text-indigo-700 border-indigo-100",
+      });
+    }
+
+    navigationItems.push(...grantedItems);
   }
 
   const renderSidebarContent = (isMobile = false) => (

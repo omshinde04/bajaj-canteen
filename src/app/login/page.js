@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/loader";
 import {
   clearCachedUser,
   setCachedUser,
-  fetchCurrentUser,
+  fetchSessionState,
   getRoleHomePath,
 } from "@/lib/client-session";
 import {
@@ -171,10 +171,18 @@ function LoginForm() {
     let active = true;
 
     const redirectIfAuthenticated = async () => {
-      const activeUser = await fetchCurrentUser({ force: true });
+      const { user: activeUser, invalidated } = await fetchSessionState({ force: true });
       if (!active) return;
+      if (invalidated) {
+        clearCachedUser();
+        fetch("/api/auth/logout", { method: "POST", cache: "no-store" }).catch(() => {});
+        return;
+      }
       if (activeUser?.role?.code) {
-        window.location.replace(getRoleHomePath(activeUser.role.code));
+        const target = getRoleHomePath(activeUser);
+        if (target && target !== "/login" && !target.startsWith("/login?")) {
+          window.location.replace(target);
+        }
         return;
       }
       clearCachedUser();
@@ -233,7 +241,7 @@ function LoginForm() {
 
       setSuccess(true);
       setTimeout(() => {
-        const targetPath = getRoleHomePath(data.user?.role?.code);
+        const targetPath = getRoleHomePath(data.user || data.user?.role?.code);
         window.location.replace(targetPath);
       }, 200);
     } catch (err) {

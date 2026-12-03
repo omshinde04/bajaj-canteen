@@ -45,6 +45,7 @@ import {
   Check,
   ChevronDown,
   ClipboardCheck,
+  Tag,
 } from "lucide-react";
 import { getISTDateStr } from "@/lib/ist-date";
 import { useISTDateState } from "@/hooks/useIstDate";
@@ -125,7 +126,17 @@ function CheckSheetsContent() {
   const [checkSheets, setCheckSheets] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [shifts, setShifts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+
+  // Category Management & Inline Creation State
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [showInlineCategoryAdd, setShowInlineCategoryAdd] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categorySubmitting, setCategorySubmitting] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [editingCategoryName, setEditingCategoryName] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
@@ -188,10 +199,11 @@ function CheckSheetsContent() {
       query.set("limit", limit);
 
       const targetDate = selectedDate || getISTDateStr();
-      const [csRes, deptRes, shiftRes, subRes] = await Promise.all([
+      const [csRes, deptRes, shiftRes, catRes, subRes] = await Promise.all([
         fetch(`/api/checksheets?${query.toString()}`, { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/departments", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/shifts", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/checksheet-categories", { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/submissions?date=${encodeURIComponent(targetDate)}&limit=200`, { cache: "no-store" }).then((r) => r.json()),
       ]);
 
@@ -204,6 +216,9 @@ function CheckSheetsContent() {
       }
       if (shiftRes.success) {
         setShifts(shiftRes.shifts || []);
+      }
+      if (catRes.success) {
+        setCategories(catRes.categories || []);
       }
       if (subRes.success) {
         setSubmissions(subRes.submissions || []);
@@ -249,10 +264,13 @@ function CheckSheetsContent() {
     setEditingId(null);
     setModalTab("details");
     setFormError("");
+    setShowInlineCategoryAdd(false);
+    setNewCategoryName("");
+    setCategoryError("");
     setFormData({
       title: "",
       code: "",
-      category: "PNG Kitchen Equipment",
+      category: categories[0]?.name || "",
       department: departments[0]?._id || "",
       allowedShifts: shifts.map((s) => s._id),
       frequency: "daily",
@@ -268,6 +286,9 @@ function CheckSheetsContent() {
     setEditingId(cs._id);
     setModalTab("points"); // Open directly on points editor for quick inspection editing
     setFormError("");
+    setShowInlineCategoryAdd(false);
+    setNewCategoryName("");
+    setCategoryError("");
 
     const initialFields =
       cs.fields && cs.fields.length > 0
@@ -285,7 +306,7 @@ function CheckSheetsContent() {
     setFormData({
       title: cs.title || "",
       code: cs.code || "",
-      category: cs.category || "PNG Kitchen Equipment",
+      category: cs.category || categories[0]?.name || "",
       department: deptId,
       allowedShifts: shiftIds,
       frequency: cs.frequency || "daily",
@@ -294,6 +315,93 @@ function CheckSheetsContent() {
       fields: initialFields,
     });
     setIsModalOpen(true);
+  };
+
+  // --- Dynamic Category Handlers ---
+  const handleCreateCategory = async (nameInput, { selectInForm = false } = {}) => {
+    const trimmed = (nameInput || "").trim();
+    if (trimmed.length < 2) {
+      setCategoryError("Category name must be at least 2 characters.");
+      return;
+    }
+    setCategorySubmitting(true);
+    setCategoryError("");
+    try {
+      const res = await fetch("/api/checksheet-categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to add category");
+
+      const refreshRes = await fetch("/api/checksheet-categories", { cache: "no-store" }).then((r) =>
+        r.json()
+      );
+      if (refreshRes.success) {
+        setCategories(refreshRes.categories || []);
+      }
+
+      if (selectInForm && json.category?.name) {
+        setFormData((prev) => ({ ...prev, category: json.category.name }));
+        setShowInlineCategoryAdd(false);
+      }
+      setNewCategoryName("");
+    } catch (err) {
+      setCategoryError(err.message);
+    } finally {
+      setCategorySubmitting(false);
+    }
+  };
+
+  const handleRenameCategory = async (catId) => {
+    const trimmed = editingCategoryName.trim();
+    if (trimmed.length < 2) {
+      setCategoryError("Category name must be at least 2 characters.");
+      return;
+    }
+    setCategorySubmitting(true);
+    setCategoryError("");
+    try {
+      const res = await fetch(`/api/checksheet-categories/${catId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to update category");
+
+      setEditingCategoryId(null);
+      setEditingCategoryName("");
+      fetchData(currentPage, pageSize, debouncedSearch);
+    } catch (err) {
+      setCategoryError(err.message);
+    } finally {
+      setCategorySubmitting(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat) => {
+    if (!confirm(`Remove category "${cat.name}" from selection list?`)) return;
+    setCategorySubmitting(true);
+    setCategoryError("");
+    try {
+      const res = await fetch(`/api/checksheet-categories/${cat._id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to delete category");
+      const refreshRes = await fetch("/api/checksheet-categories", { cache: "no-store" }).then((r) =>
+        r.json()
+      );
+      if (refreshRes.success) {
+        setCategories(refreshRes.categories || []);
+      }
+    } catch (err) {
+      setCategoryError(err.message);
+    } finally {
+      setCategorySubmitting(false);
+    }
   };
 
   // --- Points Builder Handlers ---
@@ -521,6 +629,22 @@ function CheckSheetsContent() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setCategoryError("");
+              setNewCategoryName("");
+              setEditingCategoryId(null);
+              setIsCategoryModalOpen(true);
+            }}
+            className="cursor-pointer h-9 px-3 rounded-xl border-slate-200 bg-white text-slate-700"
+            title="Manage Checksheet Categories"
+          >
+            <Tag className="w-3.5 h-3.5 text-brand shrink-0" />
+            <span className="hidden sm:inline">Categories ({categories.length})</span>
+          </Button>
+
           <Button
             variant="default"
             size="sm"
@@ -1445,21 +1569,76 @@ function CheckSheetsContent() {
                     </select>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
-                      Category
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                        Category *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategoryError("");
+                          setShowInlineCategoryAdd((prev) => !prev);
+                        }}
+                        className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{showInlineCategoryAdd ? "Close" : "Add New Category"}</span>
+                      </button>
+                    </div>
+
+                    {showInlineCategoryAdd && (
+                      <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            type="text"
+                            placeholder="e.g. Housekeeping & Deep Clean"
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleCreateCategory(newCategoryName, { selectInForm: true });
+                              }
+                            }}
+                            className="h-8 text-xs bg-white"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={categorySubmitting}
+                            onClick={() =>
+                              handleCreateCategory(newCategoryName, { selectInForm: true })
+                            }
+                            className="h-8 px-3 text-xs bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 cursor-pointer"
+                          >
+                            {categorySubmitting ? "Adding..." : "Add"}
+                          </Button>
+                        </div>
+                        {categoryError && (
+                          <p className="text-[10px] text-rose-600 font-medium">{categoryError}</p>
+                        )}
+                      </div>
+                    )}
+
                     <select
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
                     >
-                      <option value="PNG Kitchen Equipment">PNG Kitchen Equipment</option>
-                      <option value="Electrical Kitchen Equipment">Electrical Kitchen Equipment</option>
-                      <option value="Cold Chain Monitoring">Cold Chain Monitoring</option>
-                      <option value="Hygiene & Sanitation">Hygiene & Sanitation</option>
-                      <option value="Bakery Operations">Bakery Operations</option>
-                      <option value="General Operations">General Operations</option>
+                      {categories.length === 0 && !formData.category && (
+                        <option value="">Add a category first...</option>
+                      )}
+                      {formData.category &&
+                        !categories.some(
+                          (c) => c.name.toLowerCase() === formData.category.toLowerCase()
+                        ) && <option value={formData.category}>{formData.category}</option>}
+                      {categories.map((cat) => (
+                        <option key={cat._id} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1576,6 +1755,145 @@ function CheckSheetsContent() {
                 {modalMode === "EDIT" ? "Save Changes & Points" : "Create Checksheet"}
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG: MANAGE DYNAMIC CHECKSHEET CATEGORIES */}
+      <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
+        <DialogContent onClose={() => setIsCategoryModalOpen(false)} className="max-w-lg w-full sm:w-[95vw]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Tag className="w-4 h-4 text-brand" />
+              <span>Manage Checksheet Categories</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Input
+                type="text"
+                placeholder="New category name (e.g. Housekeeping & Hygiene)..."
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleCreateCategory(newCategoryName);
+                  }
+                }}
+                className="text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={categorySubmitting}
+                onClick={() => handleCreateCategory(newCategoryName)}
+                className="bg-brand hover:bg-primary-hover text-white shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </Button>
+            </div>
+
+            {categoryError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700">
+                {categoryError}
+              </div>
+            )}
+
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+              {categories.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  No categories added yet. Create your first category above.
+                </div>
+              ) : (
+                categories.map((cat) => {
+                  const isEditing = editingCategoryId === cat._id;
+                  return (
+                    <div
+                      key={cat._id}
+                      className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
+                    >
+                      {isEditing ? (
+                        <div className="flex items-center gap-1.5 flex-1">
+                          <Input
+                            type="text"
+                            value={editingCategoryName}
+                            onChange={(e) => setEditingCategoryName(e.target.value)}
+                            className="h-8 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={categorySubmitting}
+                            onClick={() => handleRenameCategory(cat._id)}
+                            className="h-8 px-2.5 text-xs bg-indigo-600 text-white"
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingCategoryId(null);
+                              setEditingCategoryName("");
+                            }}
+                            className="h-8 px-2 text-xs"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="font-semibold text-slate-800 truncate">{cat.name}</span>
+                          {cat.isManaged && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setEditingCategoryId(cat._id);
+                                  setEditingCategoryName(cat.name);
+                                }}
+                                title="Rename Category"
+                                className="h-7 w-7 text-slate-400 hover:text-indigo-600"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={categorySubmitting}
+                                onClick={() => handleDeleteCategory(cat)}
+                                title="Remove Category"
+                                className="h-7 w-7 text-slate-400 hover:text-rose-600"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCategoryModalOpen(false)}
+            >
+              Done
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

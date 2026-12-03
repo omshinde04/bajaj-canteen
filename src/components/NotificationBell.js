@@ -39,6 +39,9 @@ function timeAgo(dateString) {
 // Select icon based on notification title or message
 function getNotificationIcon(title = "", message = "") {
   const text = `${title} ${message}`.toLowerCase();
+  if (text.includes("overtime") || text.includes("bal ") || text.includes("contract labour")) {
+    return <Clock className="w-4 h-4 text-brand" />;
+  }
   if (text.includes("tea") || text.includes("kettle") || text.includes("liters")) {
     return <Coffee className="w-4 h-4 text-amber-600" />;
   }

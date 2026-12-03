@@ -5,13 +5,16 @@ import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
 import { executeReportBatchDispatch } from "@/lib/dispatch-service";
 import { getISTParts, getPreviousMonthStr } from "@/lib/cron-scheduler";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function POST(req) {
+  const ctx = createApiContext("/api/report-dispatch/send", "POST");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
     }
+    ctx.user = auth.user;
     const isAuthorized =
       auth.user?.role?.code === "SUPER_ADMIN" ||
       auth.user?.role?.code === "ADMIN" ||
@@ -120,7 +123,7 @@ export async function POST(req) {
       req,
     });
 
-    return NextResponse.json({
+    return apiSuccess({
       success: true,
       message: `${effectivePeriodType === "MONTHLY" ? "Monthly" : "Daily"} dispatch complete: ${dispatch.emailSent} Outlook email(s), ${dispatch.whatsappSent} WhatsApp sent.`,
       periodType: effectivePeriodType,
@@ -134,9 +137,8 @@ export async function POST(req) {
       emailFailed: dispatch.emailFailed,
       summary: dispatch.summaryData,
       results: dispatch.results,
-    });
+    }, ctx);
   } catch (error) {
-    console.error("POST /api/report-dispatch/send error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to dispatch reports right now.");
   }
 }

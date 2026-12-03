@@ -5,10 +5,17 @@ import { connectDB } from "@/lib/db";
 import "@/models";
 import Submission from "@/models/Submission";
 import CheckSheet from "@/models/CheckSheet";
-import { requirePermission } from "@/lib/rbac";
+import {
+  authenticateRequest,
+  requirePermission,
+  checkModuleAuthorization,
+  checkDepartmentChecksheetAuthorization,
+} from "@/lib/rbac";
+import { getScopedDepartmentId, isAdminRole } from "@/lib/roles";
 import { recordAuditLog } from "@/lib/audit";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDayRange, getISTCustomRange, isValidDateStr } from "@/lib/ist-date";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 
 const createSubmissionSchema = z.object({
@@ -24,6 +31,7 @@ const createSubmissionSchema = z.object({
       unit: z.string().optional().default(""),
       isConforming: z.boolean().optional().default(true),
       remarks: z.string().optional().default(""),
+      photoUrl: z.string().optional().default(""),
     })
   ),
   photos: z
@@ -43,20 +51,45 @@ const createSubmissionSchema = z.object({
 
 // GET: Filterable submissions list
 export async function GET(req) {
+  const ctx = createApiContext("/api/submissions", "GET");
   try {
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    const denied = checkModuleAuthorization(auth.user, "checksheets");
+    if (denied) return denied;
+    ctx.user = auth.user;
+
+    const isAdmin = isAdminRole(auth.user);
+    const scopedDeptId = getScopedDepartmentId(auth.user);
+
     await connectDB();
     const { searchParams } = new URL(req.url);
 
     const status = searchParams.get("status");
-    const department = searchParams.get("department");
+    const page = parseInt(searchParams.get("page") || "1", 10);
+    const limit = Math.min(parseInt(searchParams.get("limit") || "20", 10), 200);
+
+    if (!isAdmin && !scopedDeptId) {
+      return apiSuccess(
+        {
+          success: true,
+          pagination: { total: 0, page: 1, limit, totalPages: 0 },
+          counts: { ALL: 0, PENDING_APPROVAL: 0, APPROVED: 0, REJECTED: 0, FLAGGED: 0 },
+          submissions: [],
+        },
+        ctx
+      );
+    }
+
+    const department = scopedDeptId || searchParams.get("department");
     const shift = searchParams.get("shift");
     const checkSheetId = searchParams.get("checkSheetId");
     const search = searchParams.get("search");
     const dateParam = searchParams.get("date"); // e.g. "2026-12-02" or "ALL"
     const startDateParam = searchParams.get("startDate");
     const endDateParam = searchParams.get("endDate");
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = Math.min(parseInt(searchParams.get("limit") || "20", 10), 200);
 
     const filter = {};
     if (status && status !== "ALL") filter.status = status;
@@ -72,7 +105,11 @@ export async function GET(req) {
       filter.submissionDate = { $gte: start, $lte: end };
     }
 
-    const [total, submissions] = await Promise.all([
+    // Status counts match (scoped to active date/department/shift filters without status lock)
+    const countMatch = { ...filter };
+    delete countMatch.status;
+
+    const [total, submissions, statusCounts] = await Promise.all([
       Submission.countDocuments(filter),
       Submission.find(filter)
         .populate("checkSheet", "title code category frequency mandatoryPhotoCount slaHours")
@@ -84,6 +121,10 @@ export async function GET(req) {
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
+      Submission.aggregate([
+        ...(Object.keys(countMatch).length > 0 ? [{ $match: countMatch }] : []),
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
     ]);
 
     // Optional text filter on populated checkSheet title or operator name
@@ -99,13 +140,6 @@ export async function GET(req) {
       );
     }
 
-    // Status counts summary for UI tabs (scoped to active date/department/shift filters without status lock)
-    const countMatch = { ...filter };
-    delete countMatch.status;
-    const statusCounts = await Submission.aggregate([
-      ...(Object.keys(countMatch).length > 0 ? [{ $match: countMatch }] : []),
-      { $group: { _id: "$status", count: { $sum: 1 } } },
-    ]);
     const countsMap = {
       ALL: total,
       PENDING_APPROVAL: 0,
@@ -119,26 +153,32 @@ export async function GET(req) {
       }
     });
 
-    return NextResponse.json({
-      success: true,
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+    return apiSuccess(
+      {
+        success: true,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+        counts: countsMap,
+        submissions: filtered,
       },
-      counts: countsMap,
-      submissions: filtered,
-    });
+      ctx
+    );
   } catch (error) {
-    console.error("Error fetching submissions:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load checksheet submissions right now.");
   }
 }
 
 // POST: Create a new operational check sheet submission
 export const POST = requirePermission("add")(async (req, { user }) => {
+  const ctx = createApiContext("/api/submissions", "POST", user);
   try {
+    const denied = checkModuleAuthorization(user, "checksheets");
+    if (denied) return denied;
+
     await connectDB();
     const body = await req.json();
     const parsed = createSubmissionSchema.safeParse(body);
@@ -160,6 +200,9 @@ export const POST = requirePermission("add")(async (req, { user }) => {
         { status: 404 }
       );
     }
+
+    const deptDenied = checkDepartmentChecksheetAuthorization(user, checkSheet);
+    if (deptDenied) return deptDenied;
 
     // Mandatory Photo Validation
     if (checkSheet.mandatoryPhotoCount > 0 && photos.length < checkSheet.mandatoryPhotoCount) {
@@ -185,10 +228,11 @@ export const POST = requirePermission("add")(async (req, { user }) => {
     const hasDefects = nonConformingCount > 0;
 
     const userId = user._id || user.id;
+    const scopedDeptId = getScopedDepartmentId(user);
 
     const submission = await Submission.create({
       checkSheet: checkSheetId,
-      department: departmentId,
+      department: scopedDeptId || departmentId,
       shift: shiftId,
       submittedBy: userId,
       responses,
@@ -241,12 +285,12 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       console.warn("Failed to create in-app notification for submission:", notifErr.message);
     }
 
-    return NextResponse.json(
+    return apiSuccess(
       { success: true, submission },
+      ctx,
       { status: 201 }
     );
   } catch (error) {
-    console.error("Error creating submission:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to submit checksheet right now.");
   }
 });

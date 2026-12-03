@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import StockAudit from "@/models/StockAudit";
 import Notification from "@/models/Notification";
-import { authenticateRequest } from "@/lib/rbac";
+import { authenticateRequest, checkModuleAuthorization } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDateStr } from "@/lib/ist-date";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 const PRODUCTS = [
   { id: "parle-g", name: "Parle-G" },
@@ -15,11 +16,15 @@ const PRODUCTS = [
 ];
 
 export async function GET(req) {
+  const ctx = createApiContext("/api/stock-audit", "GET");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "biscuit-audit");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const { searchParams } = new URL(req.url);
@@ -52,22 +57,38 @@ export async function GET(req) {
     // If fetching for a specific product's full ledger history
     if (productId && searchParams.get("history") === "true") {
       const history = await StockAudit.find({ productId }).sort({ date: 1 }).lean();
-      return NextResponse.json({
-        success: true,
-        productId,
-        history,
-      });
+      return apiSuccess(
+        {
+          success: true,
+          productId,
+          history,
+        },
+        ctx
+      );
     }
 
-    // For a given date, return entries for all 5 products
-    const entries = [];
-    for (const prod of PRODUCTS) {
-      let item = await StockAudit.findOne({ date, productId: prod.id }).lean();
-      const prevInfo = await getPreviousClosing(prod.id, date);
+    const activeProd = productId || "parle-g";
+
+    // Execute current day records, carry-over lookups for all 5 products, recent ledger, and activity in 1 parallel batch
+    const [currentDayDocs, prevClosingList, recentLedger, recentActivity] = await Promise.all([
+      StockAudit.find({ date }).lean(),
+      Promise.all(PRODUCTS.map((p) => getPreviousClosing(p.id, date))),
+      StockAudit.find({ productId: activeProd }).sort({ date: 1 }).limit(30).lean(),
+      Notification.find({ link: "/operator/biscuit-audit" })
+        .sort({ createdAt: -1 })
+        .limit(6)
+        .lean(),
+    ]);
+
+    const currentDayMap = new Map(currentDayDocs.map((d) => [d.productId, d]));
+    const prevInfoMap = new Map();
+    const entries = PRODUCTS.map((prod, idx) => {
+      const prevInfo = prevClosingList[idx];
+      prevInfoMap.set(prod.id, prevInfo);
+      const item = currentDayMap.get(prod.id);
 
       if (!item) {
-        // Auto-fetch opening stock from previous day's closing stock!
-        item = {
+        return {
           date,
           productId: prod.id,
           productName: prod.name,
@@ -82,53 +103,48 @@ export async function GET(req) {
           previousDate: prevInfo.date,
           hasPrevious: prevInfo.hasPrevious,
         };
-      } else {
-        item.previousClosingStock = prevInfo.closingStock;
-        item.previousDate = prevInfo.date;
-        item.hasPrevious = prevInfo.hasPrevious;
       }
-      entries.push(item);
-    }
 
-    // Also fetch the last 30 days table history for the active product (default Parle-G)
-    const activeProd = productId || "parle-g";
-    const activePrevInfo = await getPreviousClosing(activeProd, date);
-    const recentLedger = await StockAudit.find({ productId: activeProd })
-      .sort({ date: 1 })
-      .limit(30)
-      .lean();
-
-    // Fetch recent stock audit activity / two-way notifications for Op 1 & Op 2
-    const recentActivity = await Notification.find({
-      link: "/operator/biscuit-audit",
-    })
-      .sort({ createdAt: -1 })
-      .limit(6)
-      .lean();
-
-    return NextResponse.json({
-      success: true,
-      date,
-      products: PRODUCTS,
-      activeProduct: activeProd,
-      record: entries.find((e) => e.productId === activeProd) || null,
-      previousInfo: activePrevInfo,
-      currentDayAudit: entries,
-      recentLedger,
-      recentActivity,
+      return {
+        ...item,
+        previousClosingStock: prevInfo.closingStock,
+        previousDate: prevInfo.date,
+        hasPrevious: prevInfo.hasPrevious,
+      };
     });
+
+    const activePrevInfo =
+      prevInfoMap.get(activeProd) || (await getPreviousClosing(activeProd, date));
+
+    return apiSuccess(
+      {
+        success: true,
+        date,
+        products: PRODUCTS,
+        activeProduct: activeProd,
+        record: entries.find((e) => e.productId === activeProd) || null,
+        previousInfo: activePrevInfo,
+        currentDayAudit: entries,
+        recentLedger,
+        recentActivity,
+      },
+      ctx
+    );
   } catch (error) {
-    console.error("GET /api/stock-audit error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load biscuit inventory ledger.");
   }
 }
 
 export async function POST(req) {
+  const ctx = createApiContext("/api/stock-audit", "POST");
   try {
     const auth = await authenticateRequest(req);
     if (!auth.authenticated) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const denied = checkModuleAuthorization(auth.user, "biscuit-audit");
+    if (denied) return denied;
+    ctx.user = auth.user;
 
     await connectDB();
     const body = await req.json();
@@ -209,20 +225,31 @@ export async function POST(req) {
       { upsert: true, returnDocument: "after" }
     );
 
-    // Auto-cascade closing stock forward to all subsequent future dates
+    // Auto-cascade closing stock forward to all subsequent future dates in a single bulkWrite
     try {
       let currentClosing = closing;
       const futureEntries = await StockAudit.find({
         productId,
         date: { $gt: date },
-      }).sort({ date: 1 });
+      })
+        .sort({ date: 1 })
+        .select("_id newAddedStock totalConsumption")
+        .lean();
 
-      for (const future of futureEntries) {
-        future.openingStock = currentClosing;
-        future.closingStock =
-          currentClosing + (future.newAddedStock || 0) - (future.totalConsumption || 0);
-        currentClosing = future.closingStock;
-        await future.save();
+      if (futureEntries.length > 0) {
+        const bulkOps = futureEntries.map((future) => {
+          const nextOpening = currentClosing;
+          const nextClosing =
+            nextOpening + (future.newAddedStock || 0) - (future.totalConsumption || 0);
+          currentClosing = nextClosing;
+          return {
+            updateOne: {
+              filter: { _id: future._id },
+              update: { $set: { openingStock: nextOpening, closingStock: nextClosing } },
+            },
+          };
+        });
+        await StockAudit.bulkWrite(bulkOps);
       }
     } catch (cascadeErr) {
       console.warn("Future stock audit cascade warning:", cascadeErr.message);
@@ -255,14 +282,16 @@ export async function POST(req) {
       console.warn("Failed to create notification for stock audit:", notifErr.message);
     }
 
-    return NextResponse.json({
-      success: true,
-      message: `Stock audit for ${productName} saved successfully`,
-      entry: auditEntry,
-      audit: auditEntry,
-    });
+    return apiSuccess(
+      {
+        success: true,
+        message: `Stock audit for ${productName} saved successfully`,
+        entry: auditEntry,
+        audit: auditEntry,
+      },
+      ctx
+    );
   } catch (error) {
-    console.error("POST /api/stock-audit error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to save biscuit stock entry right now.");
   }
 }

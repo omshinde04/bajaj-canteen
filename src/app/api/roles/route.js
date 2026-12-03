@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import "@/models";
-import Role from "@/models/Role";
+import { getCachedMasterRoles } from "@/lib/master-cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET() {
+  const ctx = createApiContext("/api/roles", "GET");
   try {
-    await connectDB();
-    const roles = await Role.find({ isActive: true }).sort({ createdAt: 1 }).lean();
-    return NextResponse.json({ success: true, count: roles.length, roles });
+    const roles = await getCachedMasterRoles();
+    return apiSuccess({ success: true, count: roles.length, roles }, ctx);
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleApiException(error, ctx, "Unable to load access roles.");
   }
 }

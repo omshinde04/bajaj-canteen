@@ -115,6 +115,8 @@ CounterLogSchema.pre("save", function () {
   }
 });
 
+CounterLogSchema.index({ date: -1, shift: 1, mealType: 1 });
+
 if (mongoose.models && mongoose.models.CounterLog) {
   delete mongoose.models.CounterLog;
 }

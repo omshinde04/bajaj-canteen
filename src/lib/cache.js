@@ -184,11 +184,9 @@ class CacheService {
   }
 }
 
-// Global cached singleton pattern to prevent multiple clients in Next.js hot reload
+// Global cached singleton across all routes in both dev and warm serverless containers
 const globalCache = global.cacheService || new CacheService();
-if (process.env.NODE_ENV !== "production") {
-  global.cacheService = globalCache;
-}
+global.cacheService = globalCache;
 
 export default globalCache;
 export { CacheService };

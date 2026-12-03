@@ -29,6 +29,7 @@ const PwaContext = createContext({
 });
 
 export function PwaPlatformProvider({ children }) {
+  const [mounted, setMounted] = useState(false);
   const [platform, setPlatform] = useState("ios");
   const [isStandalone, setIsStandalone] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
@@ -36,6 +37,7 @@ export function PwaPlatformProvider({ children }) {
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // 1. Detect mobile OS (iOS vs Android/Material)
     const ua = navigator.userAgent || "";
     const isAppleMobile =
@@ -96,12 +98,13 @@ export function PwaPlatformProvider({ children }) {
   const openInstallGuide = useCallback(() => setInstallGuideOpen(true), []);
   const closeInstallGuide = useCallback(() => setInstallGuideOpen(false), []);
 
-  const themeClass = platform === "ios" ? "k-ios" : "k-material";
+  const effectivePlatform = mounted ? platform : "ios";
+  const themeClass = effectivePlatform === "ios" ? "k-ios" : "k-material";
 
   return (
     <PwaContext.Provider
       value={{
-        platform,
+        platform: effectivePlatform,
         setPlatform,
         isStandalone,
         isOnline,
@@ -111,7 +114,7 @@ export function PwaPlatformProvider({ children }) {
         closeInstallGuide,
       }}
     >
-      <KonstaProvider theme={platform}>
+      <KonstaProvider theme={effectivePlatform}>
         {/* Offline Network Status Bar */}
         {!isOnline && (
           <div className="bg-amber-500 text-slate-950 px-4 py-1.5 text-xs font-semibold flex items-center justify-center gap-2 z-50 sticky top-0 print:hidden">

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
-  fetchCurrentUser,
+  fetchSessionState,
   clearCachedUser,
 } from "@/lib/client-session";
 import {
@@ -20,17 +20,37 @@ import { syncExistingPushSubscription } from "@/lib/browser-push";
 export default function AuthSessionGuard({ scope = "operator" }) {
   const pathname = usePathname();
   const lockedUserIdRef = useRef(null);
+  const redirectingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
+    redirectingRef.current = false;
+
+    const redirectOnce = (target) => {
+      if (!target || target === pathname || redirectingRef.current) return;
+      redirectingRef.current = true;
+      window.location.replace(target);
+    };
 
     const verifySession = async () => {
-      const user = await fetchCurrentUser({ force: true });
+      const { user, invalidated, transientError } = await fetchSessionState({ force: true });
       if (!active) return;
 
-      if (!user) {
+      // Only force logout when session is definitively rejected (401/403).
+      // Clear HTTP-only cookie via /api/auth/logout before navigating to /login
+      // so middleware never bounces back in a redirect loop.
+      if (invalidated) {
         clearCachedUser();
-        window.location.replace("/login?nosplash=1");
+        redirectOnce("/api/auth/logout?next=%2Flogin%3Fnosplash%3D1");
+        return;
+      }
+
+      // On transient 5xx/restart/network failure without a cached user, wait quietly
+      // rather than triggering a redirect loop.
+      if (!user) {
+        if (!transientError) {
+          redirectOnce("/api/auth/logout?next=%2Flogin%3Fnosplash%3D1");
+        }
         return;
       }
 
@@ -39,18 +59,18 @@ export default function AuthSessionGuard({ scope = "operator" }) {
 
       // Detect account switch (e.g. Admin -> Logout -> Operator -> Back to Admin)
       if (lockedUserIdRef.current && lockedUserIdRef.current !== currentId) {
-        window.location.replace(getRoleHomePath(roleCode));
+        redirectOnce(getRoleHomePath(user));
         return;
       }
       lockedUserIdRef.current = currentId;
 
       if (scope === "admin" && isOperatorRole(roleCode)) {
-        window.location.replace(getRoleHomePath(roleCode));
+        redirectOnce(getRoleHomePath(user));
         return;
       }
 
-      if (scope === "operator" && isOperatorRole(roleCode) && !isOperatorPathAllowed(roleCode, pathname)) {
-        window.location.replace(getRoleHomePath(roleCode));
+      if (scope === "operator" && isOperatorRole(roleCode) && !isOperatorPathAllowed(user, pathname)) {
+        redirectOnce(getRoleHomePath(user));
         return;
       }
 

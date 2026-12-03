@@ -3,6 +3,7 @@ import Department from "./Department.js";
 import Shift from "./Shift.js";
 import User from "./User.js";
 import CheckSheet from "./CheckSheet.js";
+import CheckSheetCategory from "./CheckSheetCategory.js";
 import AuditLog from "./AuditLog.js";
 import Submission from "./Submission.js";
 import TeaCount from "./TeaCount.js";
@@ -22,6 +23,7 @@ export {
   Shift,
   User,
   CheckSheet,
+  CheckSheetCategory,
   AuditLog,
   Submission,
   TeaCount,
@@ -42,6 +44,7 @@ export default {
   Shift,
   User,
   CheckSheet,
+  CheckSheetCategory,
   AuditLog,
   Submission,
   TeaCount,

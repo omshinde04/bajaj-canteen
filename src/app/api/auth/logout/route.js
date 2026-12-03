@@ -56,6 +56,12 @@ export async function GET(req) {
       await cache.del(`user:session:${decoded.userId}`);
     }
   }
-  const response = NextResponse.redirect(new URL("/login", req.url));
+  const { searchParams } = new URL(req.url);
+  const nextParam = searchParams.get("next") || "/login?nosplash=1";
+  const safeNext =
+    nextParam.startsWith("/") && !nextParam.startsWith("//")
+      ? nextParam
+      : "/login?nosplash=1";
+  const response = NextResponse.redirect(new URL(safeNext, req.url));
   return clearAuthCookie(response);
 }

@@ -1,16 +1,17 @@
-import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import cache from "@/lib/cache";
+import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function GET() {
+  const ctx = createApiContext("/api/health", "GET");
   try {
     const conn = await connectDB();
     const isDbConnected = conn.connection.readyState === 1;
     const cacheTelemetry = cache.health();
 
-    return NextResponse.json({
+    return apiSuccess({
       status: "operational",
-      system: "Bajaj Canteen Enterprise Admin Panel 2.0",
+      system: "Bajaj Plant II Canteen Operations Portal",
       timestamp: new Date().toISOString(),
       database: {
         status: isDbConnected ? "connected" : "connecting",
@@ -20,15 +21,8 @@ export async function GET() {
       cache: cacheTelemetry,
       environment: process.env.NODE_ENV || "development",
       version: "2.0.0",
-    });
+    }, ctx);
   } catch (error) {
-    return NextResponse.json(
-      {
-        status: "degraded",
-        error: error.message,
-        timestamp: new Date().toISOString(),
-      },
-      { status: 500 }
-    );
+    return handleApiException(error, ctx, "System health check degraded.");
   }
 }

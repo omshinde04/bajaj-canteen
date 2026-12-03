@@ -41,7 +41,16 @@ import {
   XCircle,
   AlertCircle,
   X,
+  Check,
+  ShieldCheck,
 } from "lucide-react";
+import {
+  OPERATOR_MODULES,
+  OPERATOR_MODULE_KEYS,
+  DEFAULT_ROLE_MODULES,
+  resolveUserModules,
+  isAdminRole,
+} from "@/lib/roles";
 
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
@@ -72,6 +81,7 @@ export default function UsersPage() {
     departmentId: "",
     shiftId: "",
     phoneNumber: "",
+    assignedModules: [],
   });
 
   const fetchData = async () => {
@@ -101,15 +111,20 @@ export default function UsersPage() {
 
   const openCreateModal = () => {
     setEditingUser(null);
+    const defaultRole = roles.find((r) => r.code === "OPERATOR") || roles[0];
+    const defaultModules = defaultRole
+      ? DEFAULT_ROLE_MODULES[defaultRole.code] || []
+      : [];
     setFormData({
       employeeId: "",
       name: "",
       email: "",
       password: "",
-      roleId: roles[0]?._id || "",
+      roleId: defaultRole?._id || "",
       departmentId: departments[0]?._id || "",
       shiftId: shifts[0]?._id || "",
       phoneNumber: "",
+      assignedModules: [...defaultModules],
     });
     setError("");
     setModalOpen(true);
@@ -126,9 +141,32 @@ export default function UsersPage() {
       departmentId: u.department?._id || "",
       shiftId: u.assignedShift?._id || "",
       phoneNumber: u.phoneNumber || "",
+      assignedModules: resolveUserModules(u),
     });
     setError("");
     setModalOpen(true);
+  };
+
+  const handleRoleChange = (newRoleId) => {
+    const matchedRole = roles.find((r) => r._id === newRoleId);
+    const nextModules = matchedRole
+      ? DEFAULT_ROLE_MODULES[matchedRole.code] || []
+      : [];
+    setFormData((prev) => ({
+      ...prev,
+      roleId: newRoleId,
+      assignedModules: [...nextModules],
+    }));
+  };
+
+  const toggleModulePermission = (moduleKey) => {
+    setFormData((prev) => {
+      const current = Array.isArray(prev.assignedModules) ? prev.assignedModules : [];
+      const next = current.includes(moduleKey)
+        ? current.filter((k) => k !== moduleKey)
+        : [...current, moduleKey];
+      return { ...prev, assignedModules: next };
+    });
   };
 
   const handleFormSubmit = async (e) => {
@@ -140,7 +178,11 @@ export default function UsersPage() {
       const url = editingUser ? `/api/users/${editingUser._id}` : "/api/users";
       const method = editingUser ? "PATCH" : "POST";
 
-      const payload = { ...formData };
+      const payload = {
+        ...formData,
+        departmentId: formData.departmentId || null,
+        shiftId: formData.shiftId || null,
+      };
       if (editingUser && !payload.password) {
         delete payload.password; // Don't overwrite password if left blank in edit
       }
@@ -190,7 +232,11 @@ export default function UsersPage() {
       u.employeeId?.toLowerCase().includes(search.toLowerCase());
 
     const matchesRole =
-      activeRoleFilter === "ALL" || u.role?.code === activeRoleFilter;
+      activeRoleFilter === "ALL"
+        ? true
+        : activeRoleFilter === "SUPER_ADMIN"
+        ? isAdminRole(u)
+        : !isAdminRole(u);
 
     return matchesSearch && matchesRole;
   });
@@ -205,7 +251,8 @@ export default function UsersPage() {
     currentPage * pageSize
   );
 
-  const getRoleBadge = (code) => {
+  const getRoleBadge = (role) => {
+    const code = typeof role === "string" ? role : role?.code;
     switch (code) {
       case "SUPER_ADMIN":
       case "ADMIN":
@@ -214,14 +261,55 @@ export default function UsersPage() {
             <Shield className="w-2.5 h-2.5" /> Admin
           </Badge>
         );
+      case "OPERATOR_1":
+        return <Badge variant="secondary">Operator 1</Badge>;
+      case "OPERATOR_2":
+        return <Badge variant="secondary">Operator 2</Badge>;
+      case "OPERATOR_3":
+        return <Badge variant="secondary">Operator 3</Badge>;
+      case "OT_SUPERVISOR":
+        return <Badge variant="secondary">OT Supervisor</Badge>;
       case "OPERATOR":
       default:
         return (
           <Badge variant="secondary">
-            Operator
+            {role?.name || "Operator"}
           </Badge>
         );
     }
+  };
+
+  const renderModuleChips = (u) => {
+    if (isAdminRole(u)) {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+          All Admin &amp; Floor Modules
+        </span>
+      );
+    }
+    const allowed = resolveUserModules(u);
+    if (allowed.length === 0) {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+          No Modules Assigned
+        </span>
+      );
+    }
+    return (
+      <div className="flex flex-wrap gap-1 mt-1">
+        {allowed.map((key) => {
+          const mod = OPERATOR_MODULES.find((m) => m.key === key);
+          return (
+            <span
+              key={key}
+              className="text-[10px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md"
+            >
+              {mod?.shortLabel || key}
+            </span>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -266,8 +354,8 @@ export default function UsersPage() {
       <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-3 [scrollbar-width:none]">
         {[
           { key: "ALL", label: "All Users", count: users.length },
-          { key: "SUPER_ADMIN", label: "Admin Accounts", count: users.filter((u) => u.role?.code === "SUPER_ADMIN" || u.role?.code === "ADMIN").length },
-          { key: "OPERATOR", label: "Operator Accounts", count: users.filter((u) => u.role?.code === "OPERATOR").length },
+          { key: "SUPER_ADMIN", label: "Admin Accounts", count: users.filter((u) => isAdminRole(u)).length },
+          { key: "OPERATOR", label: "Operator Accounts", count: users.filter((u) => !isAdminRole(u)).length },
         ].map((tab) => {
           const isActive = activeRoleFilter === tab.key;
           return (
@@ -352,11 +440,14 @@ export default function UsersPage() {
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  {getRoleBadge(u.role?.code)}
-                  <span className="text-[11px] text-slate-500 truncate">
-                    {u.department?.name || "All Departments"}
-                  </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {getRoleBadge(u.role)}
+                    <span className="text-[11px] text-slate-500 truncate">
+                      {u.department?.name || "All Departments"}
+                    </span>
+                  </div>
+                  {renderModuleChips(u)}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <Button
@@ -426,7 +517,10 @@ export default function UsersPage() {
                     {u.email}
                   </TableCell>
 
-                  <TableCell>{getRoleBadge(u.role?.code)}</TableCell>
+                  <TableCell>
+                    <div>{getRoleBadge(u.role)}</div>
+                    {renderModuleChips(u)}
+                  </TableCell>
 
                   <TableCell>
                     <div className="text-slate-800 font-medium">{u.department?.name || "All Departments"}</div>
@@ -563,6 +657,7 @@ export default function UsersPage() {
               </label>
               <Input
                 type="password"
+                autoComplete="new-password"
                 required={!editingUser}
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -577,16 +672,14 @@ export default function UsersPage() {
                 </label>
                 <select
                   value={formData.roleId}
-                  onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
+                  onChange={(e) => handleRoleChange(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 focus:bg-white"
                 >
-                  {roles
-                    .filter((r) => r.code === "SUPER_ADMIN" || r.code === "ADMIN" || r.code === "OPERATOR")
-                    .map((r) => (
-                      <option key={r._id} value={r._id}>
-                        {r.code === "SUPER_ADMIN" ? "Admin" : r.name}
-                      </option>
-                    ))}
+                  {roles.map((r) => (
+                    <option key={r._id} value={r._id}>
+                      {r.code === "SUPER_ADMIN" ? "Admin (Super Admin)" : r.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -626,6 +719,94 @@ export default function UsersPage() {
                 </select>
               </div>
             </div>
+
+            {/* Workspace Module Permissions (RBAC) */}
+            {(() => {
+              const selectedRole = roles.find((r) => r._id === formData.roleId);
+              const selectedIsAdmin = isAdminRole(selectedRole?.code);
+              const activeSet = new Set(formData.assignedModules || []);
+
+              return (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                        Workspace Module Permissions
+                      </span>
+                    </div>
+                    {!selectedIsAdmin && (
+                      <div className="flex items-center gap-2 text-[10px] font-semibold">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({ ...prev, assignedModules: [...OPERATOR_MODULE_KEYS] }))
+                          }
+                          className="text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          Grant All
+                        </button>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() => setFormData((prev) => ({ ...prev, assignedModules: [] }))}
+                          className="text-slate-500 hover:text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Clear All
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedIsAdmin ? (
+                    <p className="text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-2">
+                      Administrators automatically control all Admin console &amp; Floor Operations modules.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-slate-500 leading-snug">
+                        Select the exact module(s) this staff member can see and operate. Unchecked modules stay hidden &amp; blocked.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {OPERATOR_MODULES.map((mod) => {
+                          const checked = activeSet.has(mod.key);
+                          return (
+                            <button
+                              key={mod.key}
+                              type="button"
+                              onClick={() => toggleModulePermission(mod.key)}
+                              className={`flex items-start gap-2.5 p-2 rounded-lg border text-left transition cursor-pointer ${
+                                checked
+                                  ? "bg-white border-indigo-500 ring-1 ring-indigo-500/20"
+                                  : "bg-white/70 border-slate-200 hover:border-slate-300"
+                              }`}
+                            >
+                              <span
+                                className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                                  checked
+                                    ? "bg-indigo-600 border-indigo-600 text-white"
+                                    : "bg-white border-slate-300"
+                                }`}
+                              >
+                                {checked && <Check className="w-3 h-3" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-bold text-slate-900 leading-tight">
+                                  {mod.label}
+                                </span>
+                                <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">
+                                  {mod.description}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             <DialogFooter>
               <Button

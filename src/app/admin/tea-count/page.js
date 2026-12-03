@@ -45,6 +45,7 @@ import {
   Camera,
   AlertTriangle,
 } from "lucide-react";
+import LivePhotoCapture from "@/components/LivePhotoCapture";
 import { uploadEvidencePhoto } from "@/lib/image-upload";
 import { getISTDateStr } from "@/lib/ist-date";
 import {
@@ -1140,64 +1141,29 @@ export default function TeaLogisticsAdminPage() {
               <label className="font-semibold text-slate-700 block mb-1">
                 Delivery Photo Proof (Optional)
               </label>
-              <label
-                className={`flex items-center gap-2.5 p-2.5 border-2 border-dashed rounded-xl transition ${
-                  uploadingPhoto
-                    ? "border-amber-400 bg-amber-50/70 cursor-wait"
-                    : "border-slate-200 hover:border-amber-500 bg-slate-50 cursor-pointer"
-                }`}
-              >
-                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                  {uploadingPhoto ? (
-                    <UploadSpinner size="sm" className="text-amber-700" />
-                  ) : (
-                    <Camera className="w-4 h-4" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <span className="text-xs font-semibold text-slate-800 block">
-                    {uploadingPhoto ? getUploadStageText(uploadStage) : "Upload or Capture Photo"}
-                  </span>
-                  <span className="text-[10px] text-slate-500 block">
-                    Auto-compressed for fast upload
-                  </span>
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingPhoto}
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </label>
+              <LivePhotoCapture
+                allowFileFallback
+                tone="amber"
+                photoUrl={dispatchForm.deliveryPhoto}
+                meta={photoUploadMeta}
+                label="Capture Live Photo or Upload"
+                hint="Live camera capture or upload • Retake or remove anytime"
+                onUploaded={(d) => {
+                  setPhotoError("");
+                  setDispatchForm((p) => ({ ...p, deliveryPhoto: d.url }));
+                  setPhotoUploadMeta({
+                    sizeKb: d.sizeKb,
+                    savedPercent: d.savedPercent,
+                  });
+                }}
+                onRemove={() => {
+                  setDispatchForm((p) => ({ ...p, deliveryPhoto: "" }));
+                  setPhotoUploadMeta(null);
+                }}
+                onError={(msg) => setPhotoError(msg)}
+              />
               {photoError && (
                 <p className="mt-1 text-[11px] font-medium text-rose-600">{photoError}</p>
-              )}
-              {dispatchForm.deliveryPhoto && (
-                <div className="mt-2 flex items-center gap-2.5 p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <img
-                    src={dispatchForm.deliveryPhoto}
-                    alt="Upload Preview"
-                    className="w-12 h-12 rounded-lg object-cover border border-emerald-200 shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <UploadSuccessBadge
-                      sizeKb={photoUploadMeta?.sizeKb}
-                      savedPercent={photoUploadMeta?.savedPercent}
-                      className="border-0 p-0 bg-transparent"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDispatchForm((p) => ({ ...p, deliveryPhoto: "" }));
-                      setPhotoUploadMeta(null);
-                    }}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-rose-600 px-1.5 py-0.5 cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
               )}
             </div>
 
