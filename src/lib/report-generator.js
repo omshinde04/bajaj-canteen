@@ -256,9 +256,23 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
   const totalBalancePlates = counterLogs.reduce((acc, c) => acc + (c.balancePlates || 0), 0);
   const plateConsumptionRate = totalPreparedPlates > 0 ? Math.round((totalConsumedPlates / totalPreparedPlates) * 100) : 0;
 
-  const totalTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.twoHourCount || 0), 0);
   const totalThreeHourOT = overtimeLogs.reduce((acc, o) => acc + (o.threeHourCount || 0), 0);
-  const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
+  const totalTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.twoHourCount || 0), 0);
+  const totalBalOT = totalThreeHourOT + totalTwoHourOT;
+  const totalContractThreeHourOT = overtimeLogs.reduce((acc, o) => acc + (o.contractThreeHourCount || 0), 0);
+  const totalContractTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.contractTwoHourCount || 0), 0);
+  const totalContractOT = totalContractThreeHourOT + totalContractTwoHourOT;
+  const totalOvertimeCount = overtimeLogs.reduce(
+    (acc, o) =>
+      acc +
+      (o.totalCount !== undefined
+        ? o.totalCount
+        : (o.threeHourCount || 0) +
+          (o.twoHourCount || 0) +
+          (o.contractThreeHourCount || 0) +
+          (o.contractTwoHourCount || 0)),
+    0
+  );
 
   // Aggregate Biscuit & Pantry Stock Audit cleanly per product
   // For daily logs each product has 1 entry; for monthly logs openingStock = earliest entry and closingStock = latest entry
@@ -325,8 +339,12 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     totalConsumedPlates,
     totalBalancePlates,
     plateConsumptionRate,
-    totalTwoHourOT,
     totalThreeHourOT,
+    totalTwoHourOT,
+    totalBalOT,
+    totalContractThreeHourOT,
+    totalContractTwoHourOT,
+    totalContractOT,
     totalOvertimeCount,
     totalStockOpening,
     totalStockAdded,
@@ -507,21 +525,25 @@ export function generateExcelBuffer(reportData) {
   rows.push(["================================================================="]);
   rows.push(["4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER"]);
   rows.push(["================================================================="]);
-  rows.push(["Department Bay", "Date", "Shift", "2-Hour OT Count", "3-Hour OT Count", "Total OT Headcount", "Logged By"]);
+  rows.push(["Department Bay", "Date", "Shift", "BAL 3-Hour OT", "BAL 2-Hour OT", "Contract 3-Hour OT", "Contract 2-Hour OT", "Total OT Headcount", "Logged By"]);
   if (overtimeLogs && overtimeLogs.length > 0) {
     overtimeLogs.forEach((o) => {
+      const balTotal = (o.threeHourCount || 0) + (o.twoHourCount || 0);
+      const conTotal = (o.contractThreeHourCount || 0) + (o.contractTwoHourCount || 0);
       rows.push([
         o.departmentName || "Bay Floor",
         o.date || date,
         o.shift || "General",
-        o.twoHourCount || 0,
         o.threeHourCount || 0,
-        o.totalCount || 0,
-        o.submittedByName || "Supervisor",
+        o.twoHourCount || 0,
+        o.contractThreeHourCount || 0,
+        o.contractTwoHourCount || 0,
+        o.totalCount || balTotal + conTotal,
+        o.loggedBy || o.submittedByName || "Supervisor",
       ]);
     });
   } else {
-    rows.push(["No factory overtime logs reported for this date.", "", "", "", "", "", ""]);
+    rows.push(["No factory overtime logs reported for this date.", "", "", "", "", "", "", "", ""]);
   }
   rows.push([]);
 
@@ -940,12 +962,14 @@ export async function generateExcelWorkbookBuffer(reportData) {
   // 6. OVERTIME SHEET
   const wsOvertime = wb.addWorksheet("Factory Overtime");
   wsOvertime.columns = [
-    { header: "Department Bay", key: "dept", width: 28 },
-    { header: "Date", key: "date", width: 16 },
-    { header: "Shift", key: "shift", width: 15 },
-    { header: "2-Hour OT Count", key: "two", width: 18 },
-    { header: "3-Hour OT Count", key: "three", width: 18 },
-    { header: "Total Headcount", key: "total", width: 18 },
+    { header: "Department Bay", key: "dept", width: 26 },
+    { header: "Date", key: "date", width: 14 },
+    { header: "Shift", key: "shift", width: 13 },
+    { header: "BAL 3-Hr OT", key: "balThree", width: 14 },
+    { header: "BAL 2-Hr OT", key: "balTwo", width: 14 },
+    { header: "Contract 3-Hr OT", key: "conThree", width: 16 },
+    { header: "Contract 2-Hr OT", key: "conTwo", width: 16 },
+    { header: "Total Headcount", key: "total", width: 16 },
     { header: "Logged By", key: "by", width: 22 },
   ];
   wsOvertime.getRow(1).eachCell((cell) => {
@@ -954,14 +978,18 @@ export async function generateExcelWorkbookBuffer(reportData) {
   });
   if (overtimeLogs && overtimeLogs.length > 0) {
     overtimeLogs.forEach((o) => {
+      const balTotal = (o.threeHourCount || 0) + (o.twoHourCount || 0);
+      const conTotal = (o.contractThreeHourCount || 0) + (o.contractTwoHourCount || 0);
       wsOvertime.addRow({
         dept: o.departmentName || "Bay Floor",
         date: o.date || date,
         shift: o.shift || "General",
-        two: o.twoHourCount || 0,
-        three: o.threeHourCount || 0,
-        total: o.totalCount || 0,
-        by: o.submittedByName || "Floor Supervisor",
+        balThree: o.threeHourCount || 0,
+        balTwo: o.twoHourCount || 0,
+        conThree: o.contractThreeHourCount || 0,
+        conTwo: o.contractTwoHourCount || 0,
+        total: o.totalCount || balTotal + conTotal,
+        by: o.loggedBy || o.submittedByName || "Floor Supervisor",
       });
     });
   }
@@ -1334,9 +1362,11 @@ export async function generatePdfBuffer(reportData) {
       <tr>
         <th>Department Bay</th>
         <th>Shift</th>
-        <th>2-Hour OT</th>
-        <th>3-Hour OT</th>
-        <th>Total OT Workers</th>
+        <th>BAL 3h</th>
+        <th>BAL 2h</th>
+        <th>Contract 3h</th>
+        <th>Contract 2h</th>
+        <th>Total OT</th>
         <th>Logged By</th>
       </tr>
     </thead>
@@ -1348,14 +1378,16 @@ export async function generatePdfBuffer(reportData) {
                 (o) => `<tr>
                   <td><strong>${o.departmentName || "Bay Floor"}</strong></td>
                   <td>${o.shift || "General"}</td>
-                  <td>${o.twoHourCount || 0}</td>
                   <td>${o.threeHourCount || 0}</td>
+                  <td>${o.twoHourCount || 0}</td>
+                  <td>${o.contractThreeHourCount || 0}</td>
+                  <td>${o.contractTwoHourCount || 0}</td>
                   <td><strong>${o.totalCount || 0}</strong></td>
-                  <td>${o.submittedByName || "Floor Supervisor"}</td>
+                  <td>${o.loggedBy || o.submittedByName || "Floor Supervisor"}</td>
                 </tr>`
               )
               .join("")
-          : `<tr><td colspan="6" style="text-align:center; color:#64748b">No factory overtime records logged today.</td></tr>`
+          : `<tr><td colspan="8" style="text-align:center; color:#64748b">No factory overtime records logged today.</td></tr>`
       }
     </tbody>
   </table>
@@ -1659,7 +1691,7 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
           .fontSize(9)
           .fillColor("#0F172A")
           .text(
-            `• ${o.departmentName || "Department"} (${o.shift || "General"}) — 2h OT: ${o.twoHourCount || 0} | 3h OT: ${o.threeHourCount || 0} | Total: ${o.totalCount || 0} workers`
+            `• ${o.departmentName || "Department"} (${o.shift || "General"}) — BAL [3h: ${o.threeHourCount || 0}, 2h: ${o.twoHourCount || 0}] | Contract [3h: ${o.contractThreeHourCount || 0}, 2h: ${o.contractTwoHourCount || 0}] | Total: ${o.totalCount || 0} workers`
           );
       });
     } else {

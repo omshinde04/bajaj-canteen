@@ -6,6 +6,7 @@ import User from "@/models/User";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
 import { getISTDateStr } from "@/lib/ist-date";
+import { dispatchOvertimeSubmissionEmails } from "@/lib/overtime-dispatch";
 
 export async function GET(req) {
   try {
@@ -28,7 +29,6 @@ export async function GET(req) {
       departmentId = currentUser.department._id ? currentUser.department._id.toString() : currentUser.department.toString();
     }
 
-    // Production departments list
     const deptCodes = [
       "DEPT_ENG_ASSY",
       "DEPT_VEH_ASSY",
@@ -58,10 +58,21 @@ export async function GET(req) {
       .sort({ updatedAt: -1 })
       .lean();
 
-    // Calculate aggregated metrics
-    const totalTwoHour = logs.reduce((sum, l) => sum + (Number(l.twoHourCount) || 0), 0);
+    // Calculate aggregated BAL & Contract Labour metrics (3-Hr first, 2-Hr second)
     const totalThreeHour = logs.reduce((sum, l) => sum + (Number(l.threeHourCount) || 0), 0);
-    const grandTotal = totalTwoHour + totalThreeHour;
+    const totalTwoHour = logs.reduce((sum, l) => sum + (Number(l.twoHourCount) || 0), 0);
+    const totalBalCount = totalThreeHour + totalTwoHour;
+
+    const totalContractThreeHour = logs.reduce(
+      (sum, l) => sum + (Number(l.contractThreeHourCount) || 0),
+      0
+    );
+    const totalContractTwoHour = logs.reduce(
+      (sum, l) => sum + (Number(l.contractTwoHourCount) || 0),
+      0
+    );
+    const totalContractCount = totalContractThreeHour + totalContractTwoHour;
+    const grandTotal = totalBalCount + totalContractCount;
 
     const distinctDeptsLogged = new Set(logs.map((l) => l.department?._id?.toString() || l.department?.toString())).size;
 
@@ -71,10 +82,16 @@ export async function GET(req) {
       shift: shift || "ALL",
       logs,
       summary: {
-        totalTwoHour,
         totalThreeHour,
-        totalTwoHourCount: totalTwoHour,
+        totalTwoHour,
         totalThreeHourCount: totalThreeHour,
+        totalTwoHourCount: totalTwoHour,
+        totalBalCount,
+        totalContractThreeHour,
+        totalContractTwoHour,
+        totalContractThreeHourCount: totalContractThreeHour,
+        totalContractTwoHourCount: totalContractTwoHour,
+        totalContractCount,
         grandTotal,
         departmentsLogged: distinctDeptsLogged,
         totalDepartments: departments.length || 6,
@@ -84,7 +101,7 @@ export async function GET(req) {
       isOTSupervisor,
     });
   } catch (error) {
-    console.error("GET /api/overtime error:", error);
+    console.error("OT GET error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -105,8 +122,10 @@ export async function POST(req) {
       date,
       shift = "GENERAL",
       departmentId,
-      twoHourCount = 0,
       threeHourCount = 0,
+      twoHourCount = 0,
+      contractThreeHourCount = 0,
+      contractTwoHourCount = 0,
       notes = "",
     } = body;
 
@@ -144,12 +163,24 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid Department ID" }, { status: 404 });
     }
 
-    const parsed2hr = Math.max(0, Number(twoHourCount) || 0);
     const parsed3hr = Math.max(0, Number(threeHourCount) || 0);
-    const parsedTotal = parsed2hr + parsed3hr;
+    const parsed2hr = Math.max(0, Number(twoHourCount) || 0);
+    const parsedBalTotal = parsed3hr + parsed2hr;
+
+    const parsedCon3hr = Math.max(0, Number(contractThreeHourCount) || 0);
+    const parsedCon2hr = Math.max(0, Number(contractTwoHourCount) || 0);
+    const parsedContractTotal = parsedCon3hr + parsedCon2hr;
+
+    const parsedTotal = parsedBalTotal + parsedContractTotal;
 
     const loggedByName = currentUser?.name || "OT Supervisor";
     const loggedByUserId = currentUser?._id || null;
+
+    const previousLog = await OvertimeLog.findOne({
+      date,
+      shift,
+      department: finalDeptId,
+    }).lean();
 
     const updatedLog = await OvertimeLog.findOneAndUpdate(
       { date, shift, department: finalDeptId },
@@ -159,8 +190,12 @@ export async function POST(req) {
         department: finalDeptId,
         departmentName: deptDoc.name,
         departmentCode: deptDoc.code || "",
-        twoHourCount: parsed2hr,
         threeHourCount: parsed3hr,
+        twoHourCount: parsed2hr,
+        balTotalCount: parsedBalTotal,
+        contractThreeHourCount: parsedCon3hr,
+        contractTwoHourCount: parsedCon2hr,
+        contractTotalCount: parsedContractTotal,
         totalCount: parsedTotal,
         loggedBy: loggedByName,
         loggedByUserId,
@@ -169,22 +204,56 @@ export async function POST(req) {
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
-    // Auto-create in-app Notification + real-time Web Push for Admin & Canteen Hub
+    const allDayLogs = await OvertimeLog.find({ date })
+      .sort({ departmentName: 1, shift: 1 })
+      .lean();
+
+    // Auto-dispatch emails on every submit:
+    //  - All BAL OT records -> Canteen email recipients
+    //  - All Contract Labour OT records -> Transport email recipients
+    let emailDispatch = {
+      balEmailSent: 0,
+      balEmailFailed: 0,
+      contractEmailSent: 0,
+      contractEmailFailed: 0,
+      missingCanteenRecipients: false,
+      missingTransportRecipients: false,
+    };
+
+    try {
+      emailDispatch = await dispatchOvertimeSubmissionEmails({
+        latestLog: updatedLog.toObject ? updatedLog.toObject() : updatedLog,
+        previousLog,
+        allDayLogs,
+      });
+    } catch (emailErr) {
+      console.warn("Overtime auto-email dispatch warning:", emailErr.message);
+    }
+
+    // Unified Admin Panel Notification + Web Push (matching common system pattern)
     try {
       await createAndDispatchNotification({
         title: `Overtime Logged: ${deptDoc.name}`,
-        message: `${loggedByName} submitted ${parsedTotal} OT workers for ${date} (${shift}): ${parsed2hr} (2-Hour OT), ${parsed3hr} (3-Hour OT).`,
+        message: `${loggedByName} submitted ${parsedTotal} OT workers for ${date} (${shift}) — BAL: ${parsedBalTotal} (3h: ${parsed3hr}, 2h: ${parsed2hr}) | Contract Labour: ${parsedContractTotal} (3h: ${parsedCon3hr}, 2h: ${parsedCon2hr}).`,
         channel: "NORMAL",
         direction: "INCOMING",
         sender: loggedByName,
-        recipient: "Admin & Canteen In-charge",
+        recipient: "Admin Console",
         priority: "NORMAL",
         status: "RECEIVED",
         isRead: false,
         link: "/admin/dashboard",
-        targetRoles: ["ADMIN", "SUPER_ADMIN", "OPERATOR_1"],
+        targetRoles: ["ADMIN", "SUPER_ADMIN"],
         excludeUserId: loggedByUserId,
         tag: `ot-${deptDoc._id}-${date}-${shift}`,
+        metadata: {
+          date,
+          shift,
+          departmentId: String(deptDoc._id),
+          balTotal: parsedBalTotal,
+          contractTotal: parsedContractTotal,
+          emailDispatch,
+        },
       });
     } catch (notifErr) {
       console.warn("Overtime notification error:", notifErr.message);
@@ -194,9 +263,10 @@ export async function POST(req) {
       success: true,
       message: `Overtime record for ${deptDoc.name} saved successfully`,
       log: updatedLog,
+      emailDispatch,
     });
   } catch (error) {
-    console.error("POST /api/overtime error:", error);
+    console.error("OT POST error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

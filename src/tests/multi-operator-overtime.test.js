@@ -106,6 +106,30 @@ describe("Multi-Operator & Overtime Data Integrity Tests", () => {
     expect(otLog.departmentCode).toBe("DEPT_ENG_ASSY");
   });
 
+  it("validates OvertimeLog supports BAL (3h/2h) and Contract Labour (3h/2h) subtotals", () => {
+    const otLog = new OvertimeLog({
+      date: "2026-12-03",
+      shift: "SHIFT_1",
+      department: "507f1f77bcf86cd799439011",
+      departmentName: "Vehicle Assembly",
+      departmentCode: "DEPT_VEH_ASSY",
+      threeHourCount: 18,
+      twoHourCount: 12,
+      contractThreeHourCount: 10,
+      contractTwoHourCount: 6,
+      loggedBy: "Vehicle Assy Supervisor",
+    });
+
+    otLog.balTotalCount = (otLog.threeHourCount || 0) + (otLog.twoHourCount || 0);
+    otLog.contractTotalCount =
+      (otLog.contractThreeHourCount || 0) + (otLog.contractTwoHourCount || 0);
+    otLog.totalCount = otLog.balTotalCount + otLog.contractTotalCount;
+
+    expect(otLog.balTotalCount).toBe(30);
+    expect(otLog.contractTotalCount).toBe(16);
+    expect(otLog.totalCount).toBe(46);
+  });
+
   it("validates StockAudit calculation and closing balance formula", () => {
     const audit = new StockAudit({
       date: "2026-11-28",

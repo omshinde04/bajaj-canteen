@@ -27,20 +27,45 @@ const OvertimeLogSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    // 2-Hour OT headcount
-    twoHourCount: {
-      type: Number,
-      required: true,
-      min: 0,
-      default: 0,
-    },
-    // 3-Hour OT headcount
+    // BAL 3-Hour OT headcount (first)
     threeHourCount: {
       type: Number,
       required: true,
       min: 0,
       default: 0,
     },
+    // BAL 2-Hour OT headcount (second)
+    twoHourCount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+    // BAL subtotal (3h + 2h)
+    balTotalCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    // Contract Labour 3-Hour OT headcount (first)
+    contractThreeHourCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    // Contract Labour 2-Hour OT headcount (second)
+    contractTwoHourCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    // Contract Labour subtotal (3h + 2h)
+    contractTotalCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    // Combined Grand Total (BAL + Contract Labour)
     totalCount: {
       type: Number,
       default: 0,
@@ -64,7 +89,16 @@ const OvertimeLogSchema = new mongoose.Schema(
 );
 
 OvertimeLogSchema.pre("save", function () {
-  this.totalCount = (Number(this.twoHourCount) || 0) + (Number(this.threeHourCount) || 0);
+  const bal3 = Math.max(0, Number(this.threeHourCount) || 0);
+  const bal2 = Math.max(0, Number(this.twoHourCount) || 0);
+  const con3 = Math.max(0, Number(this.contractThreeHourCount) || 0);
+  const con2 = Math.max(0, Number(this.contractTwoHourCount) || 0);
+  this.balTotalCount = bal3 + bal2;
+  this.contractTotalCount = con3 + con2;
+  this.totalCount = this.balTotalCount + this.contractTotalCount;
 });
+
+OvertimeLogSchema.index({ date: -1, shift: 1, department: 1 });
+OvertimeLogSchema.index({ date: -1, departmentName: 1 });
 
 export default mongoose.models.OvertimeLog || mongoose.model("OvertimeLog", OvertimeLogSchema);

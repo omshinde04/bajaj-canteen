@@ -127,6 +127,7 @@ export default function ReportDispatchPage() {
   const [frequencyFilter, setFrequencyFilter] = useState("ALL");
 
   // Cron schedule state
+  const [departments, setDepartments] = useState([]);
   const [cronSettings, setCronSettings] = useState(null);
   const [savedCronSnapshot, setSavedCronSnapshot] = useState(null);
   const [cronHistory, setCronHistory] = useState([]);
@@ -196,7 +197,41 @@ export default function ReportDispatchPage() {
     setSelectedMonth(new Date().toISOString().slice(0, 7));
     fetchRecipients();
     fetchCronSettings();
+    fetch("/api/departments")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.departments)) {
+          setDepartments(data.departments);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const departmentSelectOptions = useMemo(() => {
+    const coreOptions = [
+      { value: "Canteen", label: "Canteen (BAL + Contract Labour OT Mails)" },
+      { value: "Transport", label: "Transport (BAL OT Mails)" },
+      { value: "Canteen & Transport", label: "Canteen & Transport (All OT Mails)" },
+      { value: "All Departments", label: "All Departments (Daily & Monthly Audits)" },
+    ];
+    const seen = new Set(coreOptions.map((o) => o.value.toLowerCase()));
+    const merged = [...coreOptions];
+
+    departments.forEach((d) => {
+      const name = String(d?.name || "").trim();
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        merged.push({ value: name, label: name });
+      }
+    });
+
+    const currentVal = String(formData.departmentName || "").trim();
+    if (currentVal && !seen.has(currentVal.toLowerCase())) {
+      merged.push({ value: currentVal, label: `${currentVal} (Custom)` });
+    }
+
+    return merged;
+  }, [departments, formData.departmentName]);
 
   const hasUnsavedCronChanges = useMemo(() => {
     if (!cronSettings || !savedCronSnapshot) return false;
@@ -1044,6 +1079,21 @@ export default function ReportDispatchPage() {
                               <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
                               <span className="truncate">{r.departmentName || "All Departments"}</span>
                             </span>
+                            {(String(r.departmentName || "").toLowerCase().includes("canteen") ||
+                              String(r.departmentName || "").toLowerCase().includes("transport")) && (
+                              <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                {String(r.departmentName || "").toLowerCase().includes("canteen") && (
+                                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-brand border border-blue-200/70 text-[9px] font-bold">
+                                    BAL + Contract OT Mail
+                                  </span>
+                                )}
+                                {String(r.departmentName || "").toLowerCase().includes("transport") && (
+                                  <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200/70 text-[9px] font-bold">
+                                    BAL OT Mail
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <Badge
@@ -1911,15 +1961,34 @@ export default function ReportDispatchPage() {
                 <label className="text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                   Department
                 </label>
-                <Input
-                  type="text"
-                  value={formData.departmentName}
-                  onChange={(e) => setFormData({ ...formData, departmentName: e.target.value })}
-                  placeholder="e.g. All Departments"
-                  className="h-10 rounded-xl"
-                />
+                <div className="relative">
+                  <select
+                    value={formData.departmentName}
+                    onChange={(e) => setFormData({ ...formData, departmentName: e.target.value })}
+                    className="w-full h-10 appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 text-slate-900 text-xs font-medium focus:outline-none focus:border-brand focus:bg-white cursor-pointer"
+                  >
+                    {departmentSelectOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                </div>
               </div>
             </div>
+
+            {(String(formData.departmentName || "").toLowerCase().includes("canteen") ||
+              String(formData.departmentName || "").toLowerCase().includes("transport")) && (
+              <div className="rounded-xl bg-blue-50/70 border border-blue-200/70 px-3 py-2 text-[11px] text-slate-700 flex items-center gap-2">
+                <Mail className="w-3.5 h-3.5 text-brand shrink-0" />
+                <span>
+                  {String(formData.departmentName || "").toLowerCase().includes("canteen")
+                    ? "Auto-receives both BAL OT and Contract Labour OT emails on every OT submission."
+                    : "Auto-receives BAL OT emails on every OT submission."}
+                </span>
+              </div>
+            )}
 
             {/* Channels & File Attachments */}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">

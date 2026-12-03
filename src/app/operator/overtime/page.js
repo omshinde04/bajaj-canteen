@@ -18,13 +18,15 @@ import {
   RotateCcw,
   ShieldCheck,
   AlertCircle,
-  TrendingUp,
   FileText,
   Lock,
   Utensils,
+  Truck,
+  Mail,
   Minus,
   Plus,
   ChevronRight,
+  HardHat,
 } from "lucide-react";
 import { useISTDateState } from "@/hooks/useIstDate";
 import { HistoricalDateBanner } from "@/components/DateFilterControl";
@@ -38,6 +40,33 @@ const SHIFTS = [
 
 const QUICK_ADD_STEPS = [5, 10, 25];
 
+const STEPPER_THEMES = {
+  blue: {
+    ringBorder: "border-blue-200/80 focus-within:border-brand",
+    dot: "bg-brand",
+    badgeStyle: "bg-blue-50 text-brand border-blue-200/80",
+    plusBtn: "bg-blue-50 hover:bg-blue-100 text-brand border-blue-200/70",
+  },
+  indigo: {
+    ringBorder: "border-indigo-200/80 focus-within:border-indigo-600",
+    dot: "bg-indigo-600",
+    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
+    plusBtn: "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200/70",
+  },
+  teal: {
+    ringBorder: "border-teal-200/80 focus-within:border-teal-600",
+    dot: "bg-teal-600",
+    badgeStyle: "bg-teal-50 text-teal-700 border-teal-200/80",
+    plusBtn: "bg-teal-50 hover:bg-teal-100 text-teal-700 border-teal-200/70",
+  },
+  emerald: {
+    ringBorder: "border-emerald-200/80 focus-within:border-emerald-600",
+    dot: "bg-emerald-600",
+    badgeStyle: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    plusBtn: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200/70",
+  },
+};
+
 function HeadcountStepperCard({
   label,
   badgeText,
@@ -46,38 +75,25 @@ function HeadcountStepperCard({
   onChange,
   accentTone = "blue",
 }) {
-  const isBlue = accentTone === "blue";
-  const ringBorder = isBlue
-    ? "border-blue-200/80 focus-within:border-brand"
-    : "border-indigo-200/80 focus-within:border-indigo-600";
-  const badgeStyle = isBlue
-    ? "bg-blue-50 text-brand border-blue-200/80"
-    : "bg-indigo-50 text-indigo-700 border-indigo-200/80";
-  const plusBtn = isBlue
-    ? "bg-blue-50 hover:bg-blue-100 text-brand border-blue-200/70"
-    : "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200/70";
+  const theme = STEPPER_THEMES[accentTone] || STEPPER_THEMES.blue;
   const num = Math.max(0, Number(value) || 0);
 
   return (
     <div
-      className={`p-4 sm:p-5 rounded-2xl bg-white border ${ringBorder} shadow-2xs transition-colors space-y-3`}
+      className={`p-3.5 sm:p-4 rounded-2xl bg-white border ${theme.ringBorder} shadow-2xs transition-colors space-y-2.5`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isBlue ? "bg-brand" : "bg-indigo-600"
-              }`}
-            />
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900 truncate">
               {label}
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{description}</p>
         </div>
         <span
-          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0 ${badgeStyle}`}
+          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0 ${theme.badgeStyle}`}
         >
           {badgeText}
         </span>
@@ -89,7 +105,7 @@ function HeadcountStepperCard({
           type="button"
           onClick={() => onChange(Math.max(0, num - 1))}
           aria-label={`Decrease ${label}`}
-          className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center border border-slate-200/80 transition cursor-pointer shrink-0"
+          className="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 flex items-center justify-center border border-slate-200/80 transition cursor-pointer shrink-0"
         >
           <Minus className="w-4 h-4" />
         </button>
@@ -103,7 +119,7 @@ function HeadcountStepperCard({
             const raw = e.target.value;
             onChange(raw === "" ? "" : Math.max(0, Number(raw) || 0));
           }}
-          className="font-mono text-2xl sm:text-3xl font-extrabold text-center text-navy h-11 sm:h-12 tabular-nums bg-slate-50/70 border-slate-200 rounded-xl"
+          className="font-mono text-2xl sm:text-3xl font-extrabold text-center text-navy h-11 tabular-nums bg-slate-50/70 border-slate-200 rounded-xl"
           placeholder="0"
         />
 
@@ -111,7 +127,7 @@ function HeadcountStepperCard({
           type="button"
           onClick={() => onChange(num + 1)}
           aria-label={`Increase ${label}`}
-          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl border active:scale-95 flex items-center justify-center transition cursor-pointer shrink-0 ${plusBtn}`}
+          className={`w-11 h-11 rounded-xl border active:scale-95 flex items-center justify-center transition cursor-pointer shrink-0 ${theme.plusBtn}`}
         >
           <Plus className="w-4 h-4" />
         </button>
@@ -154,8 +170,12 @@ export default function OvertimeOperatorPage() {
   } = useISTDateState();
   const [selectedShift, setSelectedShift] = useState("GENERAL");
   const [selectedDeptId, setSelectedDeptId] = useState("");
-  const [twoHourCount, setTwoHourCount] = useState(0);
+  // BAL (3-Hour first, 2-Hour second)
   const [threeHourCount, setThreeHourCount] = useState(0);
+  const [twoHourCount, setTwoHourCount] = useState(0);
+  // Contract Labour (3-Hour first, 2-Hour second)
+  const [contractThreeHourCount, setContractThreeHourCount] = useState(0);
+  const [contractTwoHourCount, setContractTwoHourCount] = useState(0);
   const [notes, setNotes] = useState("");
 
   const [currentUser, setCurrentUser] = useState(null);
@@ -225,12 +245,16 @@ export default function OvertimeOperatorPage() {
         );
 
         if (existingLog) {
-          setTwoHourCount(existingLog.twoHourCount || 0);
           setThreeHourCount(existingLog.threeHourCount || 0);
+          setTwoHourCount(existingLog.twoHourCount || 0);
+          setContractThreeHourCount(existingLog.contractThreeHourCount || 0);
+          setContractTwoHourCount(existingLog.contractTwoHourCount || 0);
           setNotes(existingLog.notes || "");
         } else {
-          setTwoHourCount(0);
           setThreeHourCount(0);
+          setTwoHourCount(0);
+          setContractThreeHourCount(0);
+          setContractTwoHourCount(0);
           setNotes("");
         }
       }
@@ -245,9 +269,15 @@ export default function OvertimeOperatorPage() {
     fetchData();
   }, [fetchData]);
 
-  const parsed2hr = Math.max(0, Number(twoHourCount) || 0);
   const parsed3hr = Math.max(0, Number(threeHourCount) || 0);
-  const totalOvertime = parsed2hr + parsed3hr;
+  const parsed2hr = Math.max(0, Number(twoHourCount) || 0);
+  const balTotal = parsed3hr + parsed2hr;
+
+  const parsedCon3hr = Math.max(0, Number(contractThreeHourCount) || 0);
+  const parsedCon2hr = Math.max(0, Number(contractTwoHourCount) || 0);
+  const contractTotal = parsedCon3hr + parsedCon2hr;
+
+  const totalOvertime = balTotal + contractTotal;
 
   const activeDepartment = useMemo(
     () =>
@@ -287,19 +317,29 @@ export default function OvertimeOperatorPage() {
           date,
           shift: selectedShift,
           departmentId: selectedDeptId,
-          twoHourCount: parsed2hr,
           threeHourCount: parsed3hr,
+          twoHourCount: parsed2hr,
+          contractThreeHourCount: parsedCon3hr,
+          contractTwoHourCount: parsedCon2hr,
           notes,
         }),
       });
 
       const json = await res.json();
       if (json.success) {
+        const mailInfo = json.emailDispatch || {};
+        const mailParts = [];
+        if (mailInfo.balEmailSent > 0) mailParts.push(`BAL Mail (Canteen + Transport): ${mailInfo.balEmailSent}`);
+        if (mailInfo.contractEmailSent > 0) mailParts.push(`Contract Mail (Canteen): ${mailInfo.contractEmailSent}`);
+        if (mailInfo.missingCanteenRecipients) mailParts.push("No Canteen recipient configured in Admin Dispatch");
+        if (mailInfo.missingTransportRecipients) mailParts.push("No Transport recipient configured in Admin Dispatch");
+        const mailNote = mailParts.length > 0 ? ` • ${mailParts.join(" | ")}` : "";
+
         setFeedback({
           type: "success",
-          text: `Saved ${totalOvertime} workers (${parsed2hr} × 2h, ${parsed3hr} × 3h) for ${
+          text: `Saved ${totalOvertime} workers — BAL: ${balTotal} (${parsed3hr}×3h, ${parsed2hr}×2h) | Contract Labour: ${contractTotal} (${parsedCon3hr}×3h, ${parsedCon2hr}×2h) for ${
             activeDepartment?.name || "Department"
-          } — ${SHIFTS.find((s) => s.id === selectedShift)?.short || selectedShift}.`,
+          } (${SHIFTS.find((s) => s.id === selectedShift)?.short || selectedShift})${mailNote}.`,
         });
         fetchData();
       } else {
@@ -367,7 +407,7 @@ export default function OvertimeOperatorPage() {
           ) : null
         }
         title="Overtime (OT) Roster"
-        subtitle="Log 2h & 3h overtime headcount for canteen refreshment allocation"
+        subtitle="BAL → Canteen & Transport Mail • Contract Labour → Canteen Mail"
         actions={
           <>
             <div className="flex items-center gap-2 bg-surface-subtle border border-slate-200 rounded-xl px-3 h-10 text-xs flex-1 sm:flex-none">
@@ -444,25 +484,25 @@ export default function OvertimeOperatorPage() {
       {/* 4 COMPACT KPI CARDS (2x2 MOBILE / 4-COL DESKTOP) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         <KpiStatCard
-          label="2-Hour OT"
-          value={summary?.totalTwoHour || 0}
-          subtitle="+2h shift headcount"
-          icon={Clock}
+          label="BAL Overtime"
+          value={summary?.totalBalCount || 0}
+          subtitle={`3h: ${summary?.totalThreeHour || 0} • 2h: ${summary?.totalTwoHour || 0}`}
+          icon={Utensils}
           tone="brand"
         />
 
         <KpiStatCard
-          label="3-Hour OT"
-          value={summary?.totalThreeHour || 0}
-          subtitle="+3h shift headcount"
-          icon={TrendingUp}
-          tone="brand"
+          label="Contract Labour"
+          value={summary?.totalContractCount || 0}
+          subtitle={`3h: ${summary?.totalContractThreeHour || 0} • 2h: ${summary?.totalContractTwoHour || 0}`}
+          icon={Truck}
+          tone="amber"
         />
 
         <KpiStatCard
           label="Total Pool"
           value={summary?.grandTotal || 0}
-          subtitle="Canteen packs needed"
+          subtitle="BAL + Contract Labour"
           icon={Users}
           tone="emerald"
         />
@@ -588,49 +628,126 @@ export default function OvertimeOperatorPage() {
             )}
           </div>
 
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              <HeadcountStepperCard
-                label="2-Hour Overtime"
-                badgeText="+2 Hrs"
-                description="Staff working 2 additional hours"
-                value={twoHourCount}
-                onChange={setTwoHourCount}
-                accentTone="blue"
-              />
-              <HeadcountStepperCard
-                label="3-Hour Overtime"
-                badgeText="+3 Hrs"
-                description="Staff working 3 additional hours"
-                value={threeHourCount}
-                onChange={setThreeHourCount}
-                accentTone="indigo"
-              />
-            </div>
-
-            {/* CLEAN ALIGNED TOTAL & REFRESHMENT ALLOCATION BAR */}
-            <div className="rounded-2xl bg-navy text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
-                  Total Shift Overtime Headcount
-                </div>
-                <div className="flex items-baseline gap-2.5 mt-0.5">
-                  <span className="text-2xl font-extrabold font-mono tabular-nums">
-                    {totalOvertime} Workers
+          <form onSubmit={handleSave} className="space-y-5">
+            {/* SECTION 1: BAL (3-HOUR FIRST, 2-HOUR SECOND) -> CANTEEN MAIL */}
+            <div className="rounded-2xl border border-blue-200/80 bg-blue-50/30 p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
+                    <Users className="w-3.5 h-3.5" />
                   </span>
-                  <span className="text-[11px] text-blue-200 font-mono">
-                    ({parsed2hr} × 2h + {parsed3hr} × 3h)
-                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-extrabold text-navy tracking-tight">
+                        BAL
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-brand text-[10px] font-bold">
+                        <Mail className="w-2.5 h-2.5" />
+                        Canteen + Transport Mail
+                      </span>
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-slate-500">
+                      BAL employees &bull; 3-Hour first, 2-Hour second
+                    </p>
+                  </div>
                 </div>
+                <span className="font-mono text-xs font-extrabold text-brand bg-white border border-blue-200 px-2.5 py-1 rounded-xl tabular-nums">
+                  {balTotal} Workers
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-2 self-start sm:self-auto">
-                <Utensils className="w-4 h-4 text-emerald-300 shrink-0" />
-                <div className="text-left leading-tight">
-                  <div className="text-xs font-extrabold text-emerald-200 font-mono tabular-nums">
-                    {totalOvertime} Refreshment Packs
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <HeadcountStepperCard
+                  label="3-Hour Overtime"
+                  badgeText="+3 Hrs"
+                  description="BAL staff working 3 additional hours"
+                  value={threeHourCount}
+                  onChange={setThreeHourCount}
+                  accentTone="blue"
+                />
+                <HeadcountStepperCard
+                  label="2-Hour Overtime"
+                  badgeText="+2 Hrs"
+                  description="BAL staff working 2 additional hours"
+                  value={twoHourCount}
+                  onChange={setTwoHourCount}
+                  accentTone="indigo"
+                />
+              </div>
+            </div>
+
+            {/* SECTION 2: CONTRACT LABOUR (3-HOUR FIRST, 2-HOUR SECOND) -> TRANSPORT MAIL */}
+            <div className="rounded-2xl border border-teal-200/80 bg-teal-50/35 p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                    <HardHat className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-extrabold text-navy tracking-tight">
+                        Contract Labour
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold">
+                        <Mail className="w-2.5 h-2.5" />
+                        Canteen Mail Only
+                      </span>
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-slate-500">
+                      Contract workforce &bull; 3-Hour first, 2-Hour second
+                    </p>
                   </div>
-                  <div className="text-[10px] text-slate-300">Auto-notifies canteen hub</div>
+                </div>
+                <span className="font-mono text-xs font-extrabold text-teal-800 bg-white border border-teal-200 px-2.5 py-1 rounded-xl tabular-nums">
+                  {contractTotal} Workers
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <HeadcountStepperCard
+                  label="3-Hour Contract OT"
+                  badgeText="+3 Hrs"
+                  description="Contract labour working 3 additional hours"
+                  value={contractThreeHourCount}
+                  onChange={setContractThreeHourCount}
+                  accentTone="teal"
+                />
+                <HeadcountStepperCard
+                  label="2-Hour Contract OT"
+                  badgeText="+2 Hrs"
+                  description="Contract labour working 2 additional hours"
+                  value={contractTwoHourCount}
+                  onChange={setContractTwoHourCount}
+                  accentTone="emerald"
+                />
+              </div>
+            </div>
+
+            {/* CLEAN ALIGNED TOTAL & AUTO-MAIL ROUTING SUMMARY BAR */}
+            <div className="rounded-2xl bg-navy text-white p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                    Combined Shift Overtime Headcount
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono tabular-nums mt-0.5">
+                    {totalOvertime} Workers
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-left leading-tight">
+                    <div className="text-[11px] font-extrabold text-blue-200 font-mono tabular-nums">
+                      BAL: {balTotal} ({parsed3hr}×3h + {parsed2hr}×2h)
+                    </div>
+                    <div className="text-[10px] text-slate-300 mt-0.5">Auto-mails Canteen + Transport</div>
+                  </div>
+                  <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-left leading-tight">
+                    <div className="text-[11px] font-extrabold text-teal-200 font-mono tabular-nums">
+                      Contract: {contractTotal} ({parsedCon3hr}×3h + {parsedCon2hr}×2h)
+                    </div>
+                    <div className="text-[10px] text-slate-300 mt-0.5">Auto-mails Canteen only</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -715,13 +832,22 @@ export default function OvertimeOperatorPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-600">
-                        <span className="font-mono tabular-nums">
-                          2h: <b className="text-slate-900">{l.twoHourCount}</b> &bull; 3h:{" "}
-                          <b className="text-slate-900">{l.threeHourCount}</b>
-                        </span>
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono tabular-nums">
+                        <div className="bg-blue-50/70 border border-blue-100 rounded-lg px-2 py-1 text-slate-700">
+                          <span className="font-bold text-brand">BAL:</span>{" "}
+                          3h: <b className="text-slate-900">{l.threeHourCount || 0}</b> &bull; 2h:{" "}
+                          <b className="text-slate-900">{l.twoHourCount || 0}</b>
+                        </div>
+                        <div className="bg-teal-50/70 border border-teal-100 rounded-lg px-2 py-1 text-slate-700">
+                          <span className="font-bold text-teal-700">Contract:</span>{" "}
+                          3h: <b className="text-slate-900">{l.contractThreeHourCount || 0}</b> &bull; 2h:{" "}
+                          <b className="text-slate-900">{l.contractTwoHourCount || 0}</b>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end text-[11px]">
                         <span className="font-bold text-emerald-700 font-mono tabular-nums inline-flex items-center gap-0.5">
-                          {l.totalCount} Workers
+                          Total: {l.totalCount || 0} Workers
                           <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                         </span>
                       </div>
@@ -752,10 +878,10 @@ export default function OvertimeOperatorPage() {
           <div className="rounded-2xl p-4 bg-slate-900 text-white text-xs space-y-1.5 shadow-2xs">
             <div className="flex items-center gap-1.5 font-bold text-amber-300">
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Canteen Cutoff Policy &bull; Bajaj Auto Plant II</span>
+              <span>Canteen &amp; Transport Cutoff &bull; Bajaj Plant II</span>
             </div>
             <p className="text-[11px] text-slate-300 leading-relaxed">
-              Submit General &amp; Shift 1 OT headcounts before <strong className="text-white">15:30 IST</strong> so hot tea kettles, biscuits, and refreshment packs are prepared on schedule.
+              Submit General &amp; First Shift OT headcounts before <strong className="text-white">15:30 IST</strong>. BAL counts email Canteen + Transport and Contract Labour counts email Canteen only.
             </p>
           </div>
         </div>

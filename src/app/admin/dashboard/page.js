@@ -544,7 +544,7 @@ export default function AdminDashboardPage() {
                 </Badge>
               </div>
               <p className="text-[11px] text-slate-500">
-                2-Hour and 3-Hour overtime headcounts logged by bay supervisors for canteen meal allocation.
+                BAL (Canteen + Transport Mail) &amp; Contract Labour (Canteen Mail) 3-Hour / 2-Hour OT headcounts.
               </p>
             </div>
           </div>
@@ -554,8 +554,8 @@ export default function AdminDashboardPage() {
               <div className="text-xs font-bold text-slate-900 font-mono">
                 Total OT: <span className="text-blue-700">{otData?.summary?.grandTotal || 0}</span> Workers
               </div>
-              <div className="text-[10px] text-slate-500">
-                2h: <b>{otData?.summary?.totalTwoHour || 0}</b> | 3h: <b>{otData?.summary?.totalThreeHour || 0}</b>
+              <div className="text-[10px] text-slate-500 font-mono">
+                BAL: <b>{otData?.summary?.totalBalCount || 0}</b> (3h: {otData?.summary?.totalThreeHour || 0} | 2h: {otData?.summary?.totalTwoHour || 0}) &bull; Contract: <b>{otData?.summary?.totalContractCount || 0}</b>
               </div>
             </div>
             <Button variant="outline" size="sm" asChild>
@@ -610,10 +610,19 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-slate-600 font-mono text-[11px] bg-white/80 p-2 rounded-lg border border-slate-100">
-                  <span>2h: <b className="text-slate-900">{log?.twoHourCount || 0}</b></span>
-                  <span>3h: <b className="text-slate-900">{log?.threeHourCount || 0}</b></span>
-                  <span className="font-bold text-blue-700">Total: {log?.totalCount || 0}</span>
+                <div className="space-y-1.5 font-mono text-[10px]">
+                  <div className="flex items-center justify-between text-slate-600 bg-white/90 px-2 py-1.5 rounded-lg border border-blue-100">
+                    <span className="font-bold text-brand">BAL</span>
+                    <span>3h: <b className="text-slate-900">{log?.threeHourCount || 0}</b></span>
+                    <span>2h: <b className="text-slate-900">{log?.twoHourCount || 0}</b></span>
+                    <span className="font-bold text-blue-700">{(log?.threeHourCount || 0) + (log?.twoHourCount || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 bg-white/90 px-2 py-1.5 rounded-lg border border-teal-100">
+                    <span className="font-bold text-teal-700">Contract</span>
+                    <span>3h: <b className="text-slate-900">{log?.contractThreeHourCount || 0}</b></span>
+                    <span>2h: <b className="text-slate-900">{log?.contractTwoHourCount || 0}</b></span>
+                    <span className="font-bold text-teal-700">{(log?.contractThreeHourCount || 0) + (log?.contractTwoHourCount || 0)}</span>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between text-[10px] text-slate-400">

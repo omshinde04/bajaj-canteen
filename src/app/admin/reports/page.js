@@ -355,15 +355,21 @@ export default function ReportsAndDownloadsPage() {
       csvRows.push(["================================================================="]);
       csvRows.push(["4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER"]);
       csvRows.push(["================================================================="]);
-      csvRows.push(["Department Bay", "Date", "Shift", "2-Hour OT Count", "3-Hour OT Count", "Total OT Headcount", "Logged By"]);
+      csvRows.push(["Department Bay", "Date", "Shift", "BAL 3-Hour OT", "BAL 2-Hour OT", "BAL Subtotal", "Contract 3-Hour OT", "Contract 2-Hour OT", "Contract Subtotal", "Combined OT Total", "Logged By"]);
       (data.overtimeLogs || []).forEach((o) => {
+        const balSub = (o.threeHourCount || 0) + (o.twoHourCount || 0);
+        const conSub = (o.contractThreeHourCount || 0) + (o.contractTwoHourCount || 0);
         csvRows.push([
           `"${o.departmentName}"`,
           o.date,
           o.shift,
-          o.twoHourCount || 0,
           o.threeHourCount || 0,
-          o.totalCount || 0,
+          o.twoHourCount || 0,
+          balSub,
+          o.contractThreeHourCount || 0,
+          o.contractTwoHourCount || 0,
+          conSub,
+          o.totalCount || balSub + conSub,
           `"${o.loggedBy || "Supervisor"}"`,
         ]);
       });
@@ -1218,12 +1224,12 @@ export default function ReportsAndDownloadsPage() {
               iconTone="bg-sky-100 text-sky-700"
               title="Factory Overtime (OT) Roster"
             >
-              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
                 <span className="text-brand font-bold">Total: {data?.summary?.totalOvertimeCount || 0}</span>
                 <span className="text-slate-300">&bull;</span>
-                <span className="text-slate-600">2h: {data?.summary?.totalTwoHourOT || 0}</span>
+                <span className="text-slate-700">BAL: {data?.summary?.totalBalOT ?? ((data?.summary?.totalThreeHourOT || 0) + (data?.summary?.totalTwoHourOT || 0))} (3h: {data?.summary?.totalThreeHourOT || 0} / 2h: {data?.summary?.totalTwoHourOT || 0})</span>
                 <span className="text-slate-300">&bull;</span>
-                <span className="text-slate-600">3h: {data?.summary?.totalThreeHourOT || 0}</span>
+                <span className="text-teal-700 font-semibold">Contract: {data?.summary?.totalContractOT || 0}</span>
               </div>
             </ReportSectionHeader>
 
@@ -1232,7 +1238,7 @@ export default function ReportsAndDownloadsPage() {
                 icon={Clock}
                 iconTone="bg-sky-50 text-sky-600"
                 title="No overtime rosters"
-                subtitle="No 2-hour or 3-hour OT attendance submitted yet."
+                subtitle="No BAL or Contract Labour OT attendance submitted yet."
               />
             ) : (
               <>
@@ -1241,6 +1247,8 @@ export default function ReportsAndDownloadsPage() {
                   {filteredOvertimeLogs.map((o, idx) => {
                     const isPageMatch = idx >= (otPage - 1) * otPageSize && idx < otPage * otPageSize;
                     if (!isPageMatch) return null;
+                    const balSub = (o.threeHourCount || 0) + (o.twoHourCount || 0);
+                    const conSub = (o.contractThreeHourCount || 0) + (o.contractTwoHourCount || 0);
                     return (
                       <div key={o._id} className="p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
@@ -1251,17 +1259,21 @@ export default function ReportsAndDownloadsPage() {
                             </p>
                           </div>
                           <span className="text-[11px] font-mono tabular-nums font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shrink-0">
-                            {o.totalCount || 0} Total
+                            {o.totalCount || balSub + conSub} Total
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5 text-center">
-                          <div className="bg-sky-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-sky-700">2-Hour OT</p>
-                            <p className="text-xs font-bold text-sky-800 font-mono tabular-nums">{o.twoHourCount || 0} Workers</p>
+                          <div className="bg-blue-50/70 border border-blue-100 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-bold uppercase text-brand">BAL ({balSub})</p>
+                            <p className="text-xs font-bold text-slate-900 font-mono tabular-nums">
+                              3h: {o.threeHourCount || 0} &bull; 2h: {o.twoHourCount || 0}
+                            </p>
                           </div>
-                          <div className="bg-blue-50/70 rounded-xl py-1.5 px-2">
-                            <p className="text-[9px] font-semibold uppercase text-brand">3-Hour OT</p>
-                            <p className="text-xs font-bold text-brand font-mono tabular-nums">{o.threeHourCount || 0} Workers</p>
+                          <div className="bg-teal-50/70 border border-teal-100 rounded-xl py-1.5 px-2">
+                            <p className="text-[9px] font-bold uppercase text-teal-700">Contract ({conSub})</p>
+                            <p className="text-xs font-bold text-teal-900 font-mono tabular-nums">
+                              3h: {o.contractThreeHourCount || 0} &bull; 2h: {o.contractTwoHourCount || 0}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -1276,9 +1288,11 @@ export default function ReportsAndDownloadsPage() {
                         <TableHead className="font-bold text-slate-700">Department Bay</TableHead>
                         <TableHead className="font-bold text-slate-700">Date</TableHead>
                         <TableHead className="font-bold text-slate-700">Shift</TableHead>
-                        <TableHead className="font-bold text-slate-700">2-Hour OT</TableHead>
-                        <TableHead className="font-bold text-slate-700">3-Hour OT</TableHead>
-                        <TableHead className="font-bold text-slate-700">Total OT Headcount</TableHead>
+                        <TableHead className="font-bold text-brand">BAL 3h</TableHead>
+                        <TableHead className="font-bold text-indigo-700">BAL 2h</TableHead>
+                        <TableHead className="font-bold text-teal-700">Contract 3h</TableHead>
+                        <TableHead className="font-bold text-teal-600">Contract 2h</TableHead>
+                        <TableHead className="font-bold text-slate-700">Total OT</TableHead>
                         <TableHead className="text-right font-bold text-slate-700">Supervisor Sign-off</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1294,8 +1308,10 @@ export default function ReportsAndDownloadsPage() {
                                 {o.shift}
                               </Badge>
                             </TableCell>
-                            <TableCell className="font-mono font-bold text-blue-700">{o.twoHourCount || 0}</TableCell>
-                            <TableCell className="font-mono font-bold text-indigo-700">{o.threeHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-brand">{o.threeHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-indigo-700">{o.twoHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-teal-700">{o.contractThreeHourCount || 0}</TableCell>
+                            <TableCell className="font-mono font-bold text-teal-600">{o.contractTwoHourCount || 0}</TableCell>
                             <TableCell className="font-mono font-extrabold text-emerald-700">{o.totalCount || 0}</TableCell>
                             <TableCell className="text-right text-slate-600 text-xs font-medium">{o.loggedBy || "Supervisor"}</TableCell>
                           </TableRow>

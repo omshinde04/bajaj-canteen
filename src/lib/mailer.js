@@ -245,9 +245,11 @@ export async function sendOperationsReportEmail({
   const consumedPlates = Number(summary.totalConsumedPlates || 0);
   const balancePlates = Number(summary.totalBalancePlates || 0);
   const plateRate = Number(summary.plateConsumptionRate || 0);
-  const twoHrOt = Number(summary.totalTwoHourOT || 0);
   const threeHrOt = Number(summary.totalThreeHourOT || 0);
-  const totalOt = Number(summary.totalOvertimeCount || 0);
+  const twoHrOt = Number(summary.totalTwoHourOT || 0);
+  const balOt = Number(summary.totalBalOT ?? threeHrOt + twoHrOt);
+  const contractOt = Number(summary.totalContractOT || 0);
+  const totalOt = Number(summary.totalOvertimeCount || balOt + contractOt);
   const stockOpening = Number(summary.totalStockOpening || 0);
   const stockAdded = Number(summary.totalStockAdded || 0);
   const stockConsumed = Number(summary.totalStockConsumed || 0);
@@ -563,7 +565,7 @@ export async function sendOperationsReportEmail({
                     <div style="font-size:11px;color:#64748B;">${overtimeLogs.length} department OT log(s) &bull; Meals allocated</div>
                   </td>
                   <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#0052CC;">
-                    ${totalOt} Workers (2h: ${twoHrOt} | 3h: ${threeHrOt})
+                    ${totalOt} Workers (BAL 3h: ${threeHrOt}, 2h: ${twoHrOt} | Contract: ${contractOt})
                   </td>
                   <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
                     <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#F1F5F9;color:#334155;font-size:10px;font-weight:700;">Reconciled</span>
@@ -652,4 +654,197 @@ export async function sendOperationsReportEmail({
   const text = `Bajaj Auto Plant II — ${isMonthly ? "Monthly Consolidated" : "Daily"} Canteen Audit (${periodLabel}) | Checksheets: ${fillupPct}% (${filledCount}/${totalChecksheets}) | Defects: ${totalDefects} | Tea: ${deliveredTea}L (Waste: ${wasteRate}%) | Plates: ${consumedPlates}/${preparedPlates} | Biscuits: ${stockConsumed} pkts used (Bal: ${stockClosing} pkts) | OT: ${totalOt} Workers.`;
 
   return sendEmail({ to, subject, html, text, attachments });
+}
+
+/**
+ * Instant Email Dispatcher on Overtime (OT) Submit:
+ *  - category = "BAL": sent to Canteen + Transport recipients with latest entry + all today's BAL records.
+ *  - category = "CONTRACT": sent to Canteen recipients with latest entry + all today's Contract Labour records.
+ */
+export async function sendOvertimeCategoryEmail({
+  to,
+  recipientName = "Operations Team",
+  category = "BAL",
+  latestLog = {},
+  rows = [],
+  totals = { threeHour: 0, twoHour: 0, total: 0 },
+  dateStr = "",
+}) {
+  const isBal = category === "BAL";
+  const categoryTitle = isBal ? "BAL Overtime (Regular Employees)" : "Contract Labour Overtime";
+  const routingTeam = isBal ? "Canteen + Transport Mail" : "Canteen Mail";
+  const accentColor = isBal ? "#0052CC" : "#0F766E";
+  const accentBg = isBal ? "#EFF6FF" : "#F0FDFA";
+  const accentBorder = isBal ? "#BFDBFE" : "#99F6E4";
+
+  const deptName = latestLog.departmentName || "Factory Department";
+  const shiftLabel = latestLog.shift || "GENERAL";
+  const submittedBy = latestLog.loggedBy || "OT Supervisor";
+  const latest3h = isBal
+    ? Number(latestLog.threeHourCount || 0)
+    : Number(latestLog.contractThreeHourCount || 0);
+  const latest2h = isBal
+    ? Number(latestLog.twoHourCount || 0)
+    : Number(latestLog.contractTwoHourCount || 0);
+  const latestTotal = latest3h + latest2h;
+  const effectiveDate = dateStr || latestLog.date || new Date().toISOString().slice(0, 10);
+  const timestamp = getEmailTimestampIST();
+
+  const subject = `[Bajaj Plant II • ${isBal ? "Canteen & Transport" : "Canteen"}] ${
+    isBal ? "BAL OT" : "Contract Labour OT"
+  }: ${deptName} (${effectiveDate})`;
+
+  const tableRowsHtml =
+    rows.length > 0
+      ? rows
+          .map(
+            (r) => `
+          <tr>
+            <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#0F172A;font-size:12px;">${escapeHtml(
+              r.departmentName
+            )}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-family:monospace;font-size:11px;color:#475569;">${escapeHtml(
+              r.shift
+            )}</td>
+            <td align="center" style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#1E3A8A;font-size:12px;">${
+              r.threeHour
+            }</td>
+            <td align="center" style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#0369A1;font-size:12px;">${
+              r.twoHour
+            }</td>
+            <td align="center" style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:800;color:${accentColor};font-size:12px;">${
+              r.total
+            }</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-size:11px;color:#64748B;">${escapeHtml(
+              r.loggedBy || "Supervisor"
+            )}</td>
+          </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="6" style="padding:14px;text-align:center;color:#64748B;font-size:12px;">No non-zero records for ${escapeHtml(
+          effectiveDate
+        )}.</td></tr>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F1F5F9;padding:20px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:640px;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td style="background-color:#0B1E3F;padding:20px 24px;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#93C5FD;">Bajaj Plant II &bull; ${escapeHtml(
+                routingTeam
+              )}</div>
+              <div style="font-size:18px;font-weight:800;color:#FFFFFF;margin-top:4px;">${escapeHtml(
+                categoryTitle
+              )}</div>
+              <div style="font-size:12px;color:#CBD5E1;margin-top:3px;">Date: <strong>${escapeHtml(
+                effectiveDate
+              )}</strong> &bull; Updated ${escapeHtml(timestamp)} IST</div>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:18px 24px 10px 24px;">
+              <p style="margin:0 0 12px 0;font-size:13px;color:#334155;">Hello <strong>${escapeHtml(
+                recipientName
+              )}</strong>,</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:${accentBg};border:1px solid ${accentBorder};border-radius:10px;">
+                <tr>
+                  <td style="padding:14px 16px;">
+                    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:${accentColor};">Latest Department Submission</div>
+                    <div style="font-size:15px;font-weight:800;color:#0F172A;margin-top:3px;">${escapeHtml(
+                      deptName
+                    )} &bull; <span style="font-family:monospace;font-size:12px;">${escapeHtml(
+                      shiftLabel
+                    )}</span></div>
+                    <div style="font-size:12px;color:#475569;margin-top:4px;">Submitted by <strong>${escapeHtml(
+                      submittedBy
+                    )}</strong></div>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px;background:#FFFFFF;border-radius:8px;border:1px solid #E2E8F0;">
+                      <tr>
+                        <td width="33%" align="center" style="padding:10px;border-right:1px solid #E2E8F0;">
+                          <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">3-Hour OT (1st)</div>
+                          <div style="font-size:20px;font-weight:800;color:#1E3A8A;margin-top:2px;">${latest3h}</div>
+                        </td>
+                        <td width="33%" align="center" style="padding:10px;border-right:1px solid #E2E8F0;">
+                          <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">2-Hour OT (2nd)</div>
+                          <div style="font-size:20px;font-weight:800;color:#0369A1;margin-top:2px;">${latest2h}</div>
+                        </td>
+                        <td width="34%" align="center" style="padding:10px;">
+                          <div style="font-size:10px;font-weight:700;color:#64748B;text-transform:uppercase;">${
+                            isBal ? "BAL Total" : "Contract Total"
+                          }</div>
+                          <div style="font-size:20px;font-weight:800;color:${accentColor};margin-top:2px;">${latestTotal}</div>
+                        </td>
+                      </tr>
+                    </table>
+                    ${
+                      latestLog.notes
+                        ? `<div style="margin-top:8px;font-size:11px;color:#334155;font-style:italic;">Notes: "${escapeHtml(
+                            latestLog.notes
+                          )}"</div>`
+                        : ""
+                    }
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:10px 24px 20px 24px;">
+              <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:#0B1E3F;margin-bottom:8px;">
+                All ${isBal ? "BAL" : "Contract Labour"} Records for ${escapeHtml(effectiveDate)}
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
+                <tr style="background-color:#F8FAFC;">
+                  <th align="left" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#475569;border-bottom:1px solid #E2E8F0;">Department</th>
+                  <th align="left" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#475569;border-bottom:1px solid #E2E8F0;">Shift</th>
+                  <th align="center" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#1E3A8A;border-bottom:1px solid #E2E8F0;">3-Hr</th>
+                  <th align="center" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#0369A1;border-bottom:1px solid #E2E8F0;">2-Hr</th>
+                  <th align="center" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#0F172A;border-bottom:1px solid #E2E8F0;">Total</th>
+                  <th align="left" style="padding:8px 10px;font-size:10px;text-transform:uppercase;color:#475569;border-bottom:1px solid #E2E8F0;">Logged By</th>
+                </tr>
+                ${tableRowsHtml}
+                <tr style="background-color:#F1F5F9;font-weight:800;">
+                  <td colspan="2" style="padding:9px 10px;font-size:12px;color:#0B1E3F;">Grand Total (${rows.length} entries)</td>
+                  <td align="center" style="padding:9px 10px;font-size:13px;color:#1E3A8A;">${
+                    totals.threeHour
+                  }</td>
+                  <td align="center" style="padding:9px 10px;font-size:13px;color:#0369A1;">${
+                    totals.twoHour
+                  }</td>
+                  <td align="center" style="padding:9px 10px;font-size:13px;color:${accentColor};">${
+                    totals.total
+                  }</td>
+                  <td style="padding:9px 10px;font-size:10px;color:#64748B;">${
+                    isBal ? "Canteen & Transport" : "Canteen Refreshments"
+                  }</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px 24px;text-align:center;">
+              <div style="font-size:11px;font-weight:700;color:#334155;">Bajaj Plant II &bull; Overtime Automation Notification</div>
+              <div style="font-size:10px;color:#94A3B8;margin-top:3px;">Managed via Admin Panel Report Dispatch &bull; Sent ${escapeHtml(
+                timestamp
+              )} IST</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+
+  const text = `Bajaj Plant II (${effectiveDate}) — ${categoryTitle}: ${deptName} (${shiftLabel}) submitted by ${submittedBy} -> 3-Hr: ${latest3h}, 2-Hr: ${latest2h}, Total: ${latestTotal}. Day Grand Total across bays: 3-Hr=${totals.threeHour}, 2-Hr=${totals.twoHour}, Total=${totals.total} workers.`;
+
+  return sendEmail({ to, subject, html, text });
 }

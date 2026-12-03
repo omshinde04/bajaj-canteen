@@ -45,13 +45,7 @@ export async function GET(req) {
     const departmentFilter = searchParams.get("department") || "ALL";
     const shiftFilter = searchParams.get("shift") || "ALL";
 
-    // 2. Fetch all departments for filter selectors
-    const allDepartments = await Department.find({ isActive: true })
-      .select("name code type")
-      .sort({ name: 1 })
-      .lean();
-
-    // 3. Build Strict IST Date Filter Queries
+    // 2. Build Strict IST Date Filter Queries before hitting DB
     let stringDateFilter = {};
     let dateRangeStart = null;
     let dateRangeEnd = null;
@@ -84,13 +78,6 @@ export async function GET(req) {
       periodLabel = dRange.dateStr;
     }
 
-    // 4. Fetch Master Checksheets Catalog
-    const checksheets = await CheckSheet.find({ isActive: true })
-      .select("title code category frequency slaHours department")
-      .lean();
-    const totalChecksheets = checksheets.length;
-
-    // 5. Query Submissions within IST day/period range
     const submissionQuery = {
       submissionDate: { $gte: dateRangeStart, $lte: dateRangeEnd },
     };
@@ -98,11 +85,80 @@ export async function GET(req) {
       submissionQuery.department = departmentFilter;
     }
 
-    const submissions = await Submission.find(submissionQuery)
-      .populate("department", "name code")
-      .populate("submittedBy", "name employeeId")
-      .sort({ createdAt: -1 })
-      .lean();
+    const teaLitersQuery = { ...stringDateFilter };
+    if (departmentFilter !== "ALL") {
+      teaLitersQuery.department = departmentFilter;
+    }
+    if (shiftFilter !== "ALL") {
+      teaLitersQuery.shift = shiftFilter;
+    }
+
+    const counterQuery = { ...stringDateFilter };
+    if (shiftFilter !== "ALL") {
+      counterQuery.shift = shiftFilter;
+    }
+
+    const stockQuery = { ...stringDateFilter };
+
+    const otQuery = { ...stringDateFilter };
+    if (departmentFilter !== "ALL") {
+      otQuery.department = departmentFilter;
+    }
+    if (shiftFilter !== "ALL") {
+      otQuery.shift = shiftFilter;
+    }
+
+    // 3. Execute master catalog reads + all 6 transactional module queries in 1 parallel batch
+    let legacyTeaQuery = {};
+    if (reportType === "monthly") {
+      legacyTeaQuery.date = { $regex: `^${month}` };
+    } else if (reportType === "yearly") {
+      legacyTeaQuery.date = { $regex: `^${year}` };
+    } else {
+      legacyTeaQuery.date = date;
+    }
+
+    const [
+      rawDepartments,
+      checksheets,
+      submissions,
+      teaDeliveryLogs,
+      counterLogs,
+      stockAuditLogs,
+      overtimeLogs,
+      teaRecords,
+    ] = await Promise.all([
+      Department.find({ isActive: true }).sort({ name: 1 }).lean(),
+      CheckSheet.find({ isActive: true, isDeleted: false })
+        .select("title code category frequency slaHours department")
+        .lean(),
+      Submission.find(submissionQuery)
+        .populate("department", "name code")
+        .populate("submittedBy", "name employeeId")
+        .sort({ createdAt: -1 })
+        .lean(),
+      TeaDeliveryLog.find(teaLitersQuery)
+        .sort({ date: -1, shift: 1 })
+        .lean(),
+      CounterLog.find(counterQuery)
+        .sort({ date: -1, shift: 1, mealType: 1 })
+        .lean(),
+      StockAudit.find(stockQuery)
+        .sort({ date: -1, productId: 1 })
+        .lean(),
+      OvertimeLog.find(otQuery)
+        .sort({ date: -1, departmentName: 1 })
+        .lean(),
+      TeaCount.find(legacyTeaQuery).sort({ date: -1 }).lean(),
+    ]);
+
+    const allDepartments = (rawDepartments || []).map((d) => ({
+      _id: d._id,
+      name: d.name,
+      code: d.code,
+      type: d.type,
+    }));
+    const totalChecksheets = checksheets.length;
 
     const filledCount = submissions.length;
     const pendingCount = Math.max(0, totalChecksheets - filledCount);
@@ -117,19 +173,6 @@ export async function GET(req) {
         if (defects.length > 0) totalDefectsCount += 1;
       }
     });
-
-    // 6. Query Shop Floor Tea Liters & Wastage Logs (Sheet 3)
-    const teaLitersQuery = { ...stringDateFilter };
-    if (departmentFilter !== "ALL") {
-      teaLitersQuery.department = departmentFilter;
-    }
-    if (shiftFilter !== "ALL") {
-      teaLitersQuery.shift = shiftFilter;
-    }
-
-    const teaDeliveryLogs = await TeaDeliveryLog.find(teaLitersQuery)
-      .sort({ date: -1, shift: 1 })
-      .lean();
 
     const totalDeliveredLiters = teaDeliveryLogs.reduce((acc, r) => acc + (r.deliveredLiters || 0), 0);
     const totalReturnedLiters = teaDeliveryLogs.reduce((acc, r) => acc + (r.returnedLiters || 0), 0);
@@ -150,48 +193,39 @@ export async function GET(req) {
       teaLitersByDepartment[dName].waste += tl.wasteLiters || 0;
     });
 
-    // 7. Query Canteen Counter & Plates Audit (Sheets 1 & 2)
-    const counterQuery = { ...stringDateFilter };
-    if (shiftFilter !== "ALL") {
-      counterQuery.shift = shiftFilter;
-    }
-
-    const counterLogs = await CounterLog.find(counterQuery)
-      .sort({ date: -1, shift: 1, mealType: 1 })
-      .lean();
-
     const totalPreparedPlates = counterLogs.reduce((acc, c) => acc + (c.totalPlates || 0), 0);
     const totalConsumedPlates = counterLogs.reduce((acc, c) => acc + (c.consumedPlates || 0), 0);
     const totalBalancePlates = counterLogs.reduce((acc, c) => acc + (c.balancePlates || 0), 0);
     const plateConsumptionRate = totalPreparedPlates > 0 ? Math.round((totalConsumedPlates / totalPreparedPlates) * 100) : 0;
-
-    // 8. Query Biscuit Stock Audit Ledgers (Sheet 4)
-    const stockQuery = { ...stringDateFilter };
-    const stockAuditLogs = await StockAudit.find(stockQuery)
-      .sort({ date: -1, productId: 1 })
-      .lean();
 
     const totalStockOpening = stockAuditLogs.reduce((acc, s) => acc + (s.openingStock || 0), 0);
     const totalStockAdded = stockAuditLogs.reduce((acc, s) => acc + (s.newAddedStock || 0), 0);
     const totalStockConsumed = stockAuditLogs.reduce((acc, s) => acc + (s.totalConsumption || 0), 0);
     const totalStockClosing = stockAuditLogs.reduce((acc, s) => acc + (s.closingStock || 0), 0);
 
-    // 9. Query Factory Overtime (OT) Headcount Logs
-    const otQuery = { ...stringDateFilter };
-    if (departmentFilter !== "ALL") {
-      otQuery.department = departmentFilter;
-    }
-    if (shiftFilter !== "ALL") {
-      otQuery.shift = shiftFilter;
-    }
-
-    const overtimeLogs = await OvertimeLog.find(otQuery)
-      .sort({ date: -1, departmentName: 1 })
-      .lean();
-
-    const totalTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.twoHourCount || 0), 0);
     const totalThreeHourOT = overtimeLogs.reduce((acc, o) => acc + (o.threeHourCount || 0), 0);
-    const totalOvertimeCount = overtimeLogs.reduce((acc, o) => acc + (o.totalCount || 0), 0);
+    const totalTwoHourOT = overtimeLogs.reduce((acc, o) => acc + (o.twoHourCount || 0), 0);
+    const totalBalOT = totalThreeHourOT + totalTwoHourOT;
+    const totalContractThreeHourOT = overtimeLogs.reduce(
+      (acc, o) => acc + (o.contractThreeHourCount || 0),
+      0
+    );
+    const totalContractTwoHourOT = overtimeLogs.reduce(
+      (acc, o) => acc + (o.contractTwoHourCount || 0),
+      0
+    );
+    const totalContractOT = totalContractThreeHourOT + totalContractTwoHourOT;
+    const totalOvertimeCount = overtimeLogs.reduce(
+      (acc, o) =>
+        acc +
+        (o.totalCount !== undefined
+          ? o.totalCount
+          : (o.threeHourCount || 0) +
+            (o.twoHourCount || 0) +
+            (o.contractThreeHourCount || 0) +
+            (o.contractTwoHourCount || 0)),
+      0
+    );
 
     // 10. Generate Time-Series Periodic Breakdown (Day-wise for Monthly/Custom, Month-wise for Yearly)
     const periodicBreakdown = [];
@@ -271,16 +305,7 @@ export async function GET(req) {
       });
     }
 
-    // 11. Legacy TeaCount (cups) for backward compatibility
-    let legacyTeaQuery = {};
-    if (reportType === "monthly") {
-      legacyTeaQuery.date = { $regex: `^${month}` };
-    } else if (reportType === "yearly") {
-      legacyTeaQuery.date = { $regex: `^${year}` };
-    } else {
-      legacyTeaQuery.date = date;
-    }
-    const teaRecords = await TeaCount.find(legacyTeaQuery).sort({ date: -1 }).lean();
+    // 11. Legacy TeaCount (cups) aggregation (already fetched in parallel batch)
     const totalTeaCount = teaRecords.reduce((acc, curr) => acc + (curr.count || 0), 0);
 
     const teaByDept = {};
@@ -323,8 +348,12 @@ export async function GET(req) {
         totalStockAdded,
         totalStockConsumed,
         totalStockClosing,
-        totalTwoHourOT,
         totalThreeHourOT,
+        totalTwoHourOT,
+        totalBalOT,
+        totalContractThreeHourOT,
+        totalContractTwoHourOT,
+        totalContractOT,
         totalOvertimeCount,
       },
       teaLitersSummary: {
@@ -341,8 +370,12 @@ export async function GET(req) {
         plateConsumptionRate,
       },
       overtimeSummary: {
-        totalTwoHourOT,
         totalThreeHourOT,
+        totalTwoHourOT,
+        totalBalOT,
+        totalContractThreeHourOT,
+        totalContractTwoHourOT,
+        totalContractOT,
         totalOvertimeCount,
       },
       periodicBreakdown,
@@ -357,10 +390,10 @@ export async function GET(req) {
       teaRecords,
     });
   } catch (error) {
-    if (error?.digest === "NEXT_PRERENDER_INTERRUPTED") {
-      throw error;
-    }
-    console.error("GET /api/reports/summary error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("Report Summary Error:", error);
+    return NextResponse.json(
+      { error: "Failed to compile summary metrics", details: error.message },
+      { status: 500 }
+    );
   }
 }
