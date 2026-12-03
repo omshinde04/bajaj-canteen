@@ -78,12 +78,13 @@ describe("Mobile Excel & Report Photo Links", () => {
     ]);
   });
 
-  it("writes clickable full HTTPS URLs (text + OOXML hyperlink) across all Excel photo columns", async () => {
+  it("writes native =HYPERLINK() formulas with cached values across all Excel photo columns", async () => {
     const p1 = "https://res.cloudinary.com/demo/image/upload/v1/check1.jpg";
     const p2 = "https://res.cloudinary.com/demo/image/upload/v1/check2.jpg";
     const teaUrl = "https://res.cloudinary.com/demo/image/upload/v1/tea.jpg";
     const openUrl = "https://res.cloudinary.com/demo/image/upload/v1/open.jpg";
     const closeUrl = "https://res.cloudinary.com/demo/image/upload/v1/close.jpg";
+    const longUrl = `https://res.cloudinary.com/demo/image/upload/v1/${"a".repeat(230)}.jpg`;
 
     const buffer = await generateExcelWorkbookBuffer(
       {
@@ -128,6 +129,15 @@ describe("Mobile Excel & Report Photo Links", () => {
             openingPhoto: openUrl,
             closingPhoto: closeUrl,
           },
+          {
+            counterName: "Long URL Row",
+            shift: "SHIFT_2",
+            status: "OPEN",
+            totalPlates: 50,
+            consumedPlates: 20,
+            balancePlates: 30,
+            openingPhoto: longUrl,
+          },
         ],
       },
       { baseUrl: "https://bajaj-canteen.vercel.app" }
@@ -139,19 +149,43 @@ describe("Mobile Excel & Report Photo Links", () => {
     const wsPhotos = wb.getWorksheet("Photo Evidence");
     expect(wsPhotos).toBeDefined();
     expect(wsPhotos.getRow(1).getCell(1).value).toBe("Photo Preview");
-    const photoRow1UrlCell = wsPhotos.getRow(2).getCell(8);
-    expect(photoRow1UrlCell.value).toEqual({ text: p1, hyperlink: p1 });
+    expect(wsPhotos.getRow(1).getCell(2).value).toBe("Photo Link");
+    expect(wsPhotos.getRow(2).getCell(2).value).toEqual({
+      formula: `HYPERLINK("${p1}", "Open Photo")`,
+      result: "Open Photo",
+    });
+    expect(wsPhotos.getRow(2).getCell(9).value).toEqual({
+      formula: `HYPERLINK("${p1}", "${p1}")`,
+      result: p1,
+    });
 
     const wsExecuted = wb.getWorksheet("Executed Checksheets");
     expect(wsExecuted.getRow(2).getCell(11).value).toBe("2 Photo(s)");
-    expect(wsExecuted.getRow(2).getCell(12).value).toEqual({ text: p1, hyperlink: p1 });
+    expect(wsExecuted.getRow(2).getCell(12).value).toEqual({
+      formula: `HYPERLINK("${p1}", "Open Photo (1/2)")`,
+      result: "Open Photo (1/2)",
+    });
 
     const wsTea = wb.getWorksheet("Tea Distribution");
-    expect(wsTea.getRow(2).getCell(8).value).toEqual({ text: teaUrl, hyperlink: teaUrl });
+    expect(wsTea.getRow(2).getCell(8).value).toEqual({
+      formula: `HYPERLINK("${teaUrl}", "Open Photo")`,
+      result: "Open Photo",
+    });
 
     const wsCounters = wb.getWorksheet("Meal Counters");
-    expect(wsCounters.getRow(2).getCell(7).value).toEqual({ text: openUrl, hyperlink: openUrl });
-    expect(wsCounters.getRow(2).getCell(8).value).toEqual({ text: closeUrl, hyperlink: closeUrl });
+    expect(wsCounters.getRow(2).getCell(7).value).toEqual({
+      formula: `HYPERLINK("${openUrl}", "Open Opening")`,
+      result: "Open Opening",
+    });
+    expect(wsCounters.getRow(2).getCell(8).value).toEqual({
+      formula: `HYPERLINK("${closeUrl}", "Open Closing")`,
+      result: "Open Closing",
+    });
+    // URLs > 245 chars fall back safely to OOXML hyperlink object without #VALUE! formula errors
+    expect(wsCounters.getRow(3).getCell(7).value).toEqual({
+      text: "Open Opening",
+      hyperlink: longUrl,
+    });
   });
 
   it("embeds actual JPEG thumbnails into the Photo Evidence tab when embedImages is enabled", async () => {
@@ -188,7 +222,14 @@ describe("Mobile Excel & Report Photo Links", () => {
       const images = wsPhotos.getImages();
       expect(images).toHaveLength(1);
       expect(wsPhotos.getRow(2).height).toBe(78);
-      expect(wsPhotos.getRow(2).getCell(8).value).toEqual({ text: p1, hyperlink: p1 });
+      expect(wsPhotos.getRow(2).getCell(2).value).toEqual({
+        formula: `HYPERLINK("${p1}", "Open Photo")`,
+        result: "Open Photo",
+      });
+      expect(wsPhotos.getRow(2).getCell(9).value).toEqual({
+        formula: `HYPERLINK("${p1}", "${p1}")`,
+        result: p1,
+      });
     } finally {
       global.fetch = origFetch;
     }
