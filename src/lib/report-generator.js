@@ -11,20 +11,42 @@ import StockAudit from "@/models/StockAudit";
 import puppeteer from "puppeteer-core";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
-import { getISTDateStr } from "@/lib/ist-date";
+import {
+  getISTDateStr,
+  getISTDayRange,
+  getISTMonthRange,
+  getISTYearRange,
+  getISTCustomRange,
+} from "@/lib/ist-date";
 
-function normalizePhotoUrl(rawUrl) {
-  const val = String(rawUrl || "").trim();
-  if (!val) return "";
-  if (/^https?:\/\//i.test(val) || /^data:image\//i.test(val)) return val;
-  const baseUrl = (
+function resolvePublicBaseUrl(fallbackBaseUrl = "") {
+  const raw =
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXTAUTH_URL ||
     process.env.APP_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "")
-  ).replace(/\/+$/, "");
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+    fallbackBaseUrl ||
+    "";
+  return String(raw).trim().replace(/\/+$/, "");
+}
+
+export function normalizePhotoUrl(rawUrl, fallbackBaseUrl = "") {
+  let val = String(rawUrl || "").trim();
+  if (!val) return "";
+  if (/^data:image\//i.test(val)) return val;
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(val)) {
+    val = val.replace(/^http:\/\//i, "https://");
+  }
+  if (/^https?:\/\//i.test(val)) {
+    return val.includes(" ") ? val.replace(/ /g, "%20") : val;
+  }
+  const baseUrl = resolvePublicBaseUrl(fallbackBaseUrl);
   if (val.startsWith("/") && baseUrl) {
-    return `${baseUrl}${val}`;
+    const full = `${baseUrl}${val}`;
+    return full.includes(" ") ? full.replace(/ /g, "%20") : full;
   }
   return val;
 }
@@ -61,13 +83,19 @@ function escapePdfHtml(value) {
 /**
  * Extract deduplicated photo evidence across Checksheet submissions, Meal Counters, and Tea Logistics.
  */
-function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = [], periodLabel = "" }) {
+export function collectPhotoEvidence({
+  submissions = [],
+  counterLogs = [],
+  teaLogs = [],
+  periodLabel = "",
+  baseUrl = "",
+} = {}) {
   const items = [];
   const seen = new Set();
 
   const pushPhoto = (entry) => {
-    const url = normalizePhotoUrl(entry.url);
-    if (!url || seen.has(url)) return;
+    const url = normalizePhotoUrl(entry.url, baseUrl);
+    if (!url || /^data:image\//i.test(url) || seen.has(url)) return;
     seen.add(url);
     items.push({
       module: entry.module,
@@ -81,7 +109,7 @@ function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = []
     });
   };
 
-  // 1. Checksheet Execution Photos (Submission.photos)
+  // 1. Checksheet Execution Photos (Submission.photos + per-point response.photoUrl)
   (submissions || []).forEach((s) => {
     const code = s.checkSheet?.code || "CHS";
     const dept = s.department?.name || "Canteen Facility";
@@ -106,6 +134,20 @@ function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = []
         capturedAt: formatPhotoTimeIST(p.uploadedAt || s.createdAt, periodLabel),
         url: p.url,
       });
+    });
+
+    (s.responses || []).forEach((r, idx) => {
+      if (r?.photoUrl) {
+        pushPhoto({
+          module: "Checksheet",
+          reference: ref,
+          stage: r.label ? `Checkpoint: ${r.label}` : `Inspection Photo #${idx + 1}`,
+          caption: s.checkSheet?.title || "Checksheet Evidence",
+          capturedBy: op,
+          capturedAt: formatPhotoTimeIST(s.createdAt, periodLabel),
+          url: r.photoUrl,
+        });
+      }
     });
   });
 
@@ -170,7 +212,17 @@ function collectPhotoEvidence({ submissions = [], counterLogs = [], teaLogs = []
 /**
  * Fetch and aggregate operational audit data for a specific date or month range.
  */
-async function buildOperationalAuditPayload({ periodLabel, submissionFilter, logDateFilter, periodType = "DAILY" }) {
+async function buildOperationalAuditPayload({
+  periodLabel,
+  submissionFilter,
+  logDateFilter,
+  counterDateFilter,
+  stockDateFilter,
+  periodType = "DAILY",
+  baseUrl = "",
+}) {
+  const resolvedCounterFilter = counterDateFilter || logDateFilter;
+  const resolvedStockFilter = stockDateFilter || logDateFilter;
   const [
     checksheets,
     submissions,
@@ -188,9 +240,9 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
       .sort({ createdAt: -1 })
       .lean(),
     TeaDeliveryLog.find(logDateFilter).lean(),
-    CounterLog.find(logDateFilter).lean(),
+    CounterLog.find(resolvedCounterFilter).lean(),
     OvertimeLog.find(logDateFilter).lean(),
-    StockAudit.find(logDateFilter).sort({ date: 1, productName: 1 }).lean(),
+    StockAudit.find(resolvedStockFilter).sort({ date: 1, productName: 1 }).lean(),
   ]);
 
   const totalChecksheets = checksheets.length;
@@ -325,6 +377,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
     counterLogs,
     teaLogs,
     periodLabel,
+    baseUrl,
   });
 
   const summary = {
@@ -426,10 +479,89 @@ export async function getMonthlyOperationalAuditData(monthStr) {
 }
 
 /**
+ * Fetch and aggregate operational audit data across daily, monthly, yearly, or custom ranges with optional filters.
+ */
+export async function getPeriodOperationalAuditData({
+  type = "daily",
+  date,
+  month,
+  year,
+  startDate,
+  endDate,
+  department = "ALL",
+  shift = "ALL",
+  baseUrl = "",
+} = {}) {
+  await connectDB();
+  const reportType = String(type || "daily").toLowerCase();
+  const todayStr = getISTDateStr();
+
+  let rangeStart;
+  let rangeEnd;
+  let stringDateFilter;
+  let periodLabel;
+  let periodType = "DAILY";
+
+  if (reportType === "monthly") {
+    const mRange = getISTMonthRange(month || todayStr.slice(0, 7));
+    rangeStart = mRange.start;
+    rangeEnd = mRange.end;
+    stringDateFilter = { date: { $regex: `^${mRange.monthStr}` } };
+    periodLabel = mRange.monthStr;
+    periodType = "MONTHLY";
+  } else if (reportType === "yearly") {
+    const yRange = getISTYearRange(year || todayStr.slice(0, 4));
+    rangeStart = yRange.start;
+    rangeEnd = yRange.end;
+    stringDateFilter = { date: { $regex: `^${yRange.yearStr}` } };
+    periodLabel = yRange.yearStr;
+    periodType = "YEARLY";
+  } else if (reportType === "custom") {
+    const cRange = getISTCustomRange(startDate || todayStr, endDate || todayStr);
+    rangeStart = cRange.start;
+    rangeEnd = cRange.end;
+    stringDateFilter = { date: { $gte: cRange.startDateStr, $lte: cRange.endDateStr } };
+    periodLabel = `${cRange.startDateStr} to ${cRange.endDateStr}`;
+    periodType = "CUSTOM";
+  } else {
+    const dRange = getISTDayRange(date || todayStr);
+    rangeStart = dRange.start;
+    rangeEnd = dRange.end;
+    stringDateFilter = { date: dRange.dateStr };
+    periodLabel = dRange.dateStr;
+    periodType = "DAILY";
+  }
+
+  const submissionFilter = { createdAt: { $gte: rangeStart, $lte: rangeEnd } };
+  const logDateFilter = { ...stringDateFilter };
+  const counterDateFilter = { ...stringDateFilter };
+
+  if (department && department !== "ALL") {
+    submissionFilter.department = department;
+    logDateFilter.department = department;
+  }
+  if (shift && shift !== "ALL") {
+    logDateFilter.shift = shift;
+    counterDateFilter.shift = shift;
+  }
+
+  return buildOperationalAuditPayload({
+    periodLabel,
+    submissionFilter,
+    logDateFilter,
+    counterDateFilter,
+    stockDateFilter: { ...stringDateFilter },
+    periodType,
+    baseUrl,
+  });
+}
+
+/**
  * Generate clean Excel / CSV Spreadsheet Buffer.
  * Formatted with UTF-8 BOM for instant, pristine rendering in Microsoft Excel and Google Sheets.
  */
-export function generateExcelBuffer(reportData) {
+export function generateExcelBuffer(reportData, options = {}) {
+  const { baseUrl = "" } = options;
   const {
     date,
     summary = {},
@@ -479,8 +611,11 @@ export function generateExcelBuffer(reportData) {
 
   const csvPhotos =
     Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
-      ? reportData.photoEvidence
-      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
+      ? reportData.photoEvidence.map((p) => ({
+          ...p,
+          url: normalizePhotoUrl(p.url, baseUrl),
+        }))
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date, baseUrl });
 
   rows.push(["Operator Photo Evidence", `${csvPhotos.length} Photo(s)`, "-", "Checksheets / Counters / Tea"]);
   rows.push([]);
@@ -659,7 +794,8 @@ export function generateExcelBuffer(reportData) {
 /**
  * Generate a genuine Microsoft Excel (.xlsx) Binary Workbook with styled tables and multi-sheet tabs.
  */
-export async function generateExcelWorkbookBuffer(reportData) {
+export async function generateExcelWorkbookBuffer(reportData, options = {}) {
+  const { baseUrl = "" } = options;
   const {
     date,
     summary = {},
@@ -679,17 +815,24 @@ export async function generateExcelWorkbookBuffer(reportData) {
 
   const xlsxPhotos =
     Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
-      ? reportData.photoEvidence
-      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date });
+      ? reportData.photoEvidence.map((p) => ({
+          ...p,
+          url: normalizePhotoUrl(p.url, baseUrl),
+        }))
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date, baseUrl });
 
-  const setHyperlinkCell = (cell, rawUrl, label = "View Photo") => {
-    const url = normalizePhotoUrl(rawUrl);
+  // Store the real clickable HTTPS URL in BOTH the cell display text and the OOXML <hyperlink>
+  // relationship so photos open on 1st tap in Mobile Excel, iOS QuickLook, Android Sheets,
+  // WhatsApp/Mail previewers, Apple Numbers, and Desktop Excel alike.
+  const setHyperlinkCell = (cell, rawUrl) => {
+    const url = normalizePhotoUrl(rawUrl, baseUrl);
     if (!url || /^data:image\//i.test(url)) {
       cell.value = url ? "Embedded Image" : "-";
       return;
     }
-    cell.value = { text: label, hyperlink: url };
-    cell.font = { color: { argb: "FF0052CC" }, underline: true, bold: true };
+    cell.value = { text: url, hyperlink: url };
+    cell.font = { color: { argb: "FF0052CC" }, underline: true };
+    cell.alignment = { vertical: "middle", wrapText: false };
   };
 
   const headerFill = {
@@ -850,7 +993,8 @@ export async function generateExcelWorkbookBuffer(reportData) {
       { header: "Defects", key: "defects", width: 14 },
       { header: "Defects Summary", key: "summary", width: 45 },
       { header: "Quality Status", key: "status", width: 18 },
-      { header: "Photo Proof", key: "photo", width: 18 },
+      { header: "Photos Count", key: "photoCount", width: 18 },
+      { header: "Photo Proof (Click / Tap URL)", key: "photo", width: 58 },
     ];
 
     wsExecuted.getRow(1).eachCell((cell) => {
@@ -867,7 +1011,12 @@ export async function generateExcelWorkbookBuffer(reportData) {
           ? failed.map((f) => `${f.label}: ${f.remarks || "Defective"}`).join("; ")
           : s.notes || "Operational Non-Conformity"
         : "None (All Conforming)";
-      const firstPhotoUrl = s.photos?.[0]?.url || "";
+      const subUrls = [
+        ...(s.photos || []).map((p) => p?.url).filter(Boolean),
+        ...(s.responses || []).map((r) => r?.photoUrl).filter(Boolean),
+      ];
+      const uniqueSubUrls = Array.from(new Set(subUrls));
+      const firstPhotoUrl = uniqueSubUrls[0] || "";
 
       const row = wsExecuted.addRow({
         code: s.checkSheet?.code || "CHS-INSP",
@@ -880,10 +1029,11 @@ export async function generateExcelWorkbookBuffer(reportData) {
         defects: isDef ? (failed.length || 1) : 0,
         summary: defSummary,
         status: isDef ? "DEFECTIVE" : "COMPLIANT",
-        photo: firstPhotoUrl ? `${s.photos.length} Photo(s)` : "-",
+        photoCount: uniqueSubUrls.length > 0 ? `${uniqueSubUrls.length} Photo(s)` : "0",
+        photo: "-",
       });
       if (firstPhotoUrl) {
-        setHyperlinkCell(row.getCell("photo"), firstPhotoUrl, `View Photo (${s.photos.length})`);
+        setHyperlinkCell(row.getCell("photo"), firstPhotoUrl);
       }
 
       if (isDef) {
@@ -894,6 +1044,9 @@ export async function generateExcelWorkbookBuffer(reportData) {
         row.getCell("status").font = { bold: true, color: { argb: "FF166534" } };
       }
       row.alignment = { vertical: "middle", wrapText: true };
+      if (firstPhotoUrl) {
+        row.getCell("photo").alignment = { vertical: "middle", wrapText: false };
+      }
     });
   }
 
@@ -907,7 +1060,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { header: "Consumed (L)", key: "con", width: 16 },
     { header: "Wastage (L)", key: "wst", width: 16 },
     { header: "Status", key: "status", width: 18 },
-    { header: "Delivery Photo", key: "photo", width: 20 },
+    { header: "Delivery Photo (Click / Tap URL)", key: "photo", width: 58 },
   ];
   wsTea.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -926,7 +1079,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
         photo: "-",
       });
       if (t.deliveryPhoto) {
-        setHyperlinkCell(row.getCell("photo"), t.deliveryPhoto, "View Delivery Photo");
+        setHyperlinkCell(row.getCell("photo"), t.deliveryPhoto);
       }
     });
   }
@@ -940,8 +1093,8 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { header: "Prepared Plates", key: "prep", width: 16 },
     { header: "Consumed Plates", key: "cons", width: 16 },
     { header: "Balance Plates", key: "bal", width: 16 },
-    { header: "Opening Photo", key: "openPhoto", width: 20 },
-    { header: "Closing Photo", key: "closePhoto", width: 20 },
+    { header: "Opening Photo (Click / Tap URL)", key: "openPhoto", width: 58 },
+    { header: "Closing Photo (Click / Tap URL)", key: "closePhoto", width: 58 },
   ];
   wsCounters.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -949,8 +1102,16 @@ export async function generateExcelWorkbookBuffer(reportData) {
   });
   if (counterLogs && counterLogs.length > 0) {
     counterLogs.forEach((c) => {
-      const openUrl = c.openingPhoto || c.photos?.[0]?.url || "";
-      const closeUrl = c.closingPhoto || c.photos?.[1]?.url || "";
+      const openUrl =
+        c.openingPhoto ||
+        c.photos?.find((p) => p?.subShift === "OPENING")?.url ||
+        c.photos?.[0]?.url ||
+        "";
+      const closeUrl =
+        c.closingPhoto ||
+        c.photos?.find((p) => p?.subShift === "CLOSING")?.url ||
+        c.photos?.[1]?.url ||
+        "";
       const row = wsCounters.addRow({
         name: c.counterName || c.mealType || "Main Counter",
         shift: c.shift || "Shift A",
@@ -961,8 +1122,8 @@ export async function generateExcelWorkbookBuffer(reportData) {
         openPhoto: "-",
         closePhoto: "-",
       });
-      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, "View Opening");
-      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, "View Closing");
+      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl);
+      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl);
     });
   }
 
@@ -1061,7 +1222,7 @@ export async function generateExcelWorkbookBuffer(reportData) {
     { header: "Caption", key: "caption", width: 34 },
     { header: "Captured By", key: "by", width: 22 },
     { header: "Captured At", key: "at", width: 20 },
-    { header: "Photo Link (Click to Open)", key: "url", width: 42 },
+    { header: "Photo Evidence (Tap / Click URL to Open)", key: "url", width: 64 },
   ];
   wsPhotos.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -1077,9 +1238,10 @@ export async function generateExcelWorkbookBuffer(reportData) {
         caption: p.caption,
         by: p.capturedBy,
         at: p.capturedAt,
-        url: p.url,
+        url: "-",
       });
-      setHyperlinkCell(row.getCell("url"), p.url, "Open Full Photo");
+      row.alignment = { vertical: "middle", wrapText: false };
+      setHyperlinkCell(row.getCell("url"), p.url);
     });
   } else {
     wsPhotos.addRow({

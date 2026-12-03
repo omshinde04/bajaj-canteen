@@ -225,6 +225,7 @@ export async function sendOperationsReportEmail({
   const overtimeLogs = reportData?.overtimeLogs || [];
   const stockProductSummary = reportData?.stockProductSummary || [];
   const stockAuditLogs = reportData?.stockAuditLogs || [];
+  const photoEvidence = reportData?.photoEvidence || [];
   const biscuitRows = stockProductSummary.length > 0 ? stockProductSummary : stockAuditLogs;
 
   const titleBadge = isMonthly ? "Monthly Consolidated Operations Audit" : "Daily EOD Operations Audit";
@@ -529,6 +530,40 @@ export async function sendOperationsReportEmail({
 
               <!-- DEFECT ALERT OR COMPLIANCE BANNER -->
               ${defectsHtml}
+
+              ${
+                photoEvidence.length > 0
+                  ? `
+              <!-- OPERATOR PHOTO EVIDENCE QUICK LINKS -->
+              <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border:1px solid #BFDBFE;border-radius:10px;overflow:hidden;margin-bottom:20px;font-size:12px;">
+                <tr style="background-color:#EFF6FF;">
+                  <td colspan="2" style="padding:10px 14px;border-bottom:1px solid #BFDBFE;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#1E40AF;">
+                    Operator Photo Evidence (${photoEvidence.length} Photo${photoEvidence.length === 1 ? "" : "s"})
+                  </td>
+                </tr>
+                ${photoEvidence
+                  .slice(0, 6)
+                  .map(
+                    (p, idx) => `
+                <tr style="background-color:${idx % 2 === 0 ? "#FFFFFF" : "#F8FAFC"};">
+                  <td style="padding:8px 14px;border-bottom:1px solid #E2E8F0;color:#0F172A;">
+                    <div style="font-weight:700;">${escapeHtml(p.module || "Evidence")} &bull; ${escapeHtml(p.stage || "Photo")}</div>
+                    <div style="font-size:11px;color:#475569;">${escapeHtml(p.reference || "")} &bull; ${escapeHtml(p.capturedAt || "")}</div>
+                  </td>
+                  <td align="right" style="padding:8px 14px;border-bottom:1px solid #E2E8F0;white-space:nowrap;">
+                    <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:5px 10px;border-radius:6px;background-color:#0052CC;color:#FFFFFF;font-size:11px;font-weight:700;text-decoration:none;">Open Photo &#8599;</a>
+                  </td>
+                </tr>`
+                  )
+                  .join("")}
+                ${
+                  photoEvidence.length > 6
+                    ? `<tr><td colspan="2" style="padding:8px 14px;background-color:#EFF6FF;font-size:11px;font-weight:600;color:#1E3A8A;">+ ${photoEvidence.length - 6} more photo(s) inside the Photo Evidence tab of the attached Excel workbook.</td></tr>`
+                    : ""
+                }
+              </table>`
+                  : ""
+              }
 
               <!-- ATTACHMENTS BOX -->
               <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;margin-bottom:20px;">

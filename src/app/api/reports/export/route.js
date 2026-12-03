@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 import {
-  getOperationalAuditData,
-  getMonthlyOperationalAuditData,
+  getPeriodOperationalAuditData,
   generateExcelBuffer,
   generateExcelWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
 import { authenticateRequest } from "@/lib/rbac";
 import { getISTDateStr } from "@/lib/ist-date";
+
+function getRequestOrigin(req) {
+  try {
+    const url = new URL(req.url);
+    const proto = req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "") || "https";
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || url.host;
+    return host ? `${proto}://${host}` : url.origin;
+  } catch {
+    return "";
+  }
+}
 
 export async function GET(req) {
   try {
@@ -20,17 +30,30 @@ export async function GET(req) {
     const type = (searchParams.get("type") || "daily").toLowerCase();
     const date = searchParams.get("date") || getISTDateStr();
     const month = searchParams.get("month") || date.slice(0, 7);
+    const year = searchParams.get("year") || date.slice(0, 4);
+    const startDate = searchParams.get("startDate") || date;
+    const endDate = searchParams.get("endDate") || date;
+    const department = searchParams.get("department") || "ALL";
+    const shift = searchParams.get("shift") || "ALL";
     const format = (searchParams.get("format") || "pdf").toLowerCase();
     const isInline = searchParams.get("inline") === "true";
 
-    const periodLabel = type === "monthly" ? month : date;
-    const reportData =
-      type === "monthly"
-        ? await getMonthlyOperationalAuditData(month)
-        : await getOperationalAuditData(date);
+    const origin = getRequestOrigin(req);
+    const reportData = await getPeriodOperationalAuditData({
+      type,
+      date,
+      month,
+      year,
+      startDate,
+      endDate,
+      department,
+      shift,
+      baseUrl: origin,
+    });
+    const periodLabel = String(reportData.date || date).replace(/[\s/:]+/g, "_");
 
     if (format === "excel" || format === "xlsx") {
-      const buffer = await generateExcelWorkbookBuffer(reportData);
+      const buffer = await generateExcelWorkbookBuffer(reportData, { baseUrl: origin });
       const filename = `Bajaj_Canteen_Ledger_${periodLabel}.xlsx`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
@@ -39,13 +62,13 @@ export async function GET(req) {
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition": disposition,
-          "Cache-Control": "public, max-age=60, s-maxage=60",
+          "Cache-Control": "no-store",
         },
       });
     }
 
     if (format === "csv") {
-      const buffer = generateExcelBuffer(reportData);
+      const buffer = generateExcelBuffer(reportData, { baseUrl: origin });
       const filename = `Bajaj_Canteen_Ledger_${periodLabel}.csv`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
@@ -54,7 +77,7 @@ export async function GET(req) {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": disposition,
-          "Cache-Control": "public, max-age=60, s-maxage=60",
+          "Cache-Control": "no-store",
         },
       });
     }
@@ -69,7 +92,7 @@ export async function GET(req) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": disposition,
-        "Cache-Control": "public, max-age=60, s-maxage=60",
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

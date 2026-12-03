@@ -13,6 +13,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Spinner, LoaderBlock } from "@/components/ui/loader";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import Pagination from "@/components/Pagination";
 import {
   FileText,
@@ -40,6 +47,8 @@ import {
   ChevronDown,
   CheckCheck,
   Share2,
+  Camera,
+  ExternalLink,
 } from "lucide-react";
 import { getISTDateStr } from "@/lib/ist-date";
 
@@ -99,6 +108,8 @@ export default function ReportsAndDownloadsPage() {
   const [generatedTimestamp, setGeneratedTimestamp] = useState("");
   const [currentYear, setCurrentYear] = useState("2026");
   const [isPrinting, setIsPrinting] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   // 4. Pagination States for Individual Tables
   const [teaPage, setTeaPage] = useState(1);
@@ -277,158 +288,82 @@ export default function ReportsAndDownloadsPage() {
     );
   }, [data?.checksheets, tableSearch]);
 
-  // Export to Excel / CSV format
-  const handleDownloadExcel = () => {
-    if (!data) return;
-
-    const csvRows = [];
-    csvRows.push(["BAJAJ PLANT II - CANTEEN OPERATIONS"]);
-    csvRows.push(["BAJAJ PLANT II - OFFICIAL CANTEEN AUDIT REPORT"]);
-    csvRows.push([`Report Frequency: ${reportType.toUpperCase()}`]);
-    csvRows.push([`Report Period: ${data.period}`]);
-    csvRows.push([`Department Filter: ${selectedDepartment}`]);
-    csvRows.push([`Shift Filter: ${selectedShift}`]);
-    csvRows.push([`Generated On: ${new Date().toLocaleString("en-IN")} IST`]);
-    csvRows.push([]);
-
-    // 1. Executive Summary
-    csvRows.push(["================================================================="]);
-    csvRows.push(["1. EXECUTIVE AUDIT & TELEMETRY SUMMARY"]);
-    csvRows.push(["================================================================="]);
-    csvRows.push(["Metric", "Recorded Value", "Audit Target / SLA", "Status"]);
-    csvRows.push(["Scheduled Checksheets", data.summary?.totalChecksheets || 0, "50+ Target", "Monitored"]);
-    csvRows.push(["Executed Checksheets", data.summary?.filledChecksheets || 0, "-", `${data.summary?.fillupPercentage || 0}% Completed`]);
-    csvRows.push(["Pending Checksheets", data.summary?.pendingChecksheets || 0, "0 Target", data.summary?.pendingChecksheets === 0 ? "Compliant" : "Action Due"]);
-    csvRows.push(["Checksheet Defects Detected", data.summary?.totalDefectsCount || 0, "0 Defect Target", data.summary?.totalDefectsCount === 0 ? "Zero Defects" : "Corrective Action Required"]);
-    csvRows.push(["Tea Dispatched to Floors", `${data.summary?.totalDeliveredLiters || 0} Liters`, "-", "Delivered in Kettles"]);
-    csvRows.push(["Tea Returned / Wastage", `${data.summary?.totalWasteLiters || 0} Liters`, "< 5% Target", `${data.summary?.teaWastageRate || 0}% Wastage Rate`]);
-    csvRows.push(["Net Tea Consumed on Floors", `${data.summary?.totalConsumedLiters || 0} Liters`, "-", "Logged Net Intake"]);
-    csvRows.push(["Canteen Plates Prepared", data.summary?.totalPreparedPlates || 0, "-", "Shift Service Total"]);
-    csvRows.push(["Canteen Plates Consumed", data.summary?.totalConsumedPlates || 0, "-", `${data.summary?.plateConsumptionRate || 0}% Consumed`]);
-    csvRows.push(["Leftover Plates Balance", data.summary?.totalBalancePlates || 0, "Minimal", "Reconciled Balance"]);
-    csvRows.push(["Overtime Workers (2-Hour OT)", data.summary?.totalTwoHourOT || 0, "-", "Department Attendance"]);
-    csvRows.push(["Overtime Workers (3-Hour OT)", data.summary?.totalThreeHourOT || 0, "-", "Department Attendance"]);
-    csvRows.push(["Total Factory Overtime Headcount", data.summary?.totalOvertimeCount || 0, "-", "Canteen Meals Allocated"]);
-    csvRows.push([]);
-
-    // 2. Shop Floor Tea Liters & Wastage Log (Sheet 3)
-    if (selectedModule === "ALL" || selectedModule === "TEA") {
-      csvRows.push(["================================================================="]);
-      csvRows.push(["2. SHOP FLOOR TEA DISTRIBUTION & WASTAGE LOG (LITERS)"]);
-      csvRows.push(["================================================================="]);
-      csvRows.push(["Department", "Shift", "Delivered (L)", "Returned (L)", "Consumed (L)", "Wastage (L)", "Status"]);
-      (data.teaDeliveryLogs || []).forEach((tl) => {
-        csvRows.push([
-          `"${tl.departmentName}"`,
-          tl.shift,
-          tl.deliveredLiters || 0,
-          tl.returnedLiters || 0,
-          tl.consumedLiters || 0,
-          tl.wasteLiters || 0,
-          tl.status || "COMPLETED",
-        ]);
-      });
-      csvRows.push([]);
-    }
-
-    // 3. Canteen Counters & Plate Counts (Sheets 1 & 2)
-    if (selectedModule === "ALL" || selectedModule === "COUNTERS") {
-      csvRows.push(["================================================================="]);
-      csvRows.push(["3. CANTEEN MEAL COUNTER READINESS & PLATE RECONCILIATIONS"]);
-      csvRows.push(["================================================================="]);
-      csvRows.push(["Counter Name", "Shift", "Service Status", "Prepared Plates", "Consumed Plates", "Balance Plates"]);
-      (data.counterLogs || []).forEach((c) => {
-        csvRows.push([
-          `"${getCounterTitle(c)}"`,
-          getShiftLabel(c.shift),
-          c.status || (c.isReady ? "READY" : "NOT READY"),
-          c.totalPlates || 0,
-          c.consumedPlates || 0,
-          c.balancePlates || 0,
-        ]);
-      });
-      csvRows.push([]);
-    }
-
-    // 4. Overtime (OT) Headcount Dossier
-    if (selectedModule === "ALL" || selectedModule === "OVERTIME") {
-      csvRows.push(["================================================================="]);
-      csvRows.push(["4. FACTORY OVERTIME (OT) PARTICIPANT HEADCOUNT DOSSIER"]);
-      csvRows.push(["================================================================="]);
-      csvRows.push(["Department Bay", "Date", "Shift", "BAL 3-Hour OT", "BAL 2-Hour OT", "BAL Subtotal", "Contract 3-Hour OT", "Contract 2-Hour OT", "Contract Subtotal", "Combined OT Total", "Logged By"]);
-      (data.overtimeLogs || []).forEach((o) => {
-        const balSub = (o.threeHourCount || 0) + (o.twoHourCount || 0);
-        const conSub = (o.contractThreeHourCount || 0) + (o.contractTwoHourCount || 0);
-        csvRows.push([
-          `"${o.departmentName}"`,
-          o.date,
-          o.shift,
-          o.threeHourCount || 0,
-          o.twoHourCount || 0,
-          balSub,
-          o.contractThreeHourCount || 0,
-          o.contractTwoHourCount || 0,
-          conSub,
-          o.totalCount || balSub + conSub,
-          `"${o.loggedBy || "Supervisor"}"`,
-        ]);
-      });
-      csvRows.push([]);
-    }
-
-    // 5. Biscuit Stock Ledger (Sheet 4)
-    if (selectedModule === "ALL" || selectedModule === "BISCUITS") {
-      csvRows.push(["================================================================="]);
-      csvRows.push(["5. BISCUIT & PANTRY INVENTORY AUDIT ROLL-OVER LEDGER"]);
-      csvRows.push(["================================================================="]);
-      csvRows.push(["Product", "Date", "Opening Stock", "Added Stock", "Shift 1 Consumed", "Shift 2 Consumed", "Total Consumed", "Closing Balance"]);
-      (data.stockAuditLogs || []).forEach((s) => {
-        csvRows.push([
-          `"${s.productName}"`,
-          s.date,
-          s.openingStock || 0,
-          s.newAddedStock || 0,
-          s.shift1Consumption || 0,
-          s.shift2Consumption || 0,
-          s.totalConsumption || 0,
-          s.closingStock || 0,
-        ]);
-      });
-      csvRows.push([]);
-    }
-
-    // 6. Sign-off Footer
-    csvRows.push(["================================================================="]);
-    csvRows.push(["6. OFFICIAL AUDIT SIGN-OFF"]);
-    csvRows.push(["================================================================="]);
-    csvRows.push(["Prepared By: Canteen Floor Supervisor", "Audited By: Food Safety & HACCP Inspector", "Approved By: Head of Plant Operations"]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + csvRows.map((e) => e.join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `Bajaj_Canteen_${reportType.toUpperCase()}_Report_${data.period.replace(/[\s/:]+/g, "_")}.csv`
+  const filteredPhotos = useMemo(() => {
+    const photos = data?.photoEvidence || [];
+    const byModule = photos.filter((p) => {
+      if (selectedModule === "ALL" || selectedModule === "PHOTOS") return true;
+      if (selectedModule === "TEA") return p.module === "Tea Logistics";
+      if (selectedModule === "COUNTERS") return p.module === "Meal Counter";
+      if (selectedModule === "CHECKSHEETS") return p.module === "Checksheet";
+      return false;
+    });
+    if (!tableSearch.trim()) return byModule;
+    const q = tableSearch.toLowerCase();
+    return byModule.filter(
+      (p) =>
+        (p.module || "").toLowerCase().includes(q) ||
+        (p.reference || "").toLowerCase().includes(q) ||
+        (p.stage || "").toLowerCase().includes(q) ||
+        (p.caption || "").toLowerCase().includes(q) ||
+        (p.capturedBy || "").toLowerCase().includes(q)
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  }, [data?.photoEvidence, selectedModule, tableSearch]);
+
+  const buildExportParams = (format) => {
+    const params = new URLSearchParams();
+    params.set("format", format);
+    params.set("type", reportType);
+    if (reportType === "daily") params.set("date", date || getISTDateStr());
+    else if (reportType === "monthly") params.set("month", month);
+    else if (reportType === "yearly") params.set("year", year);
+    else if (reportType === "custom") {
+      params.set("startDate", startDate);
+      params.set("endDate", endDate);
+    }
+    if (selectedDepartment !== "ALL") params.set("department", selectedDepartment);
+    if (selectedShift !== "ALL") params.set("shift", selectedShift);
+    return params;
   };
 
-  // Export Raw Structured JSON format
+  // Export genuine multi-tab Excel (.xlsx) workbook with clickable mobile photo links
+  const handleDownloadExcel = async () => {
+    if (!data || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const params = buildExportParams("excel");
+      const res = await fetch(`/api/reports/export?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to generate Excel workbook");
+      const blob = await res.blob();
+      const safePeriod = (data.period || date || getISTDateStr()).replace(/[\s/:]+/g, "_");
+      const filename = `Bajaj_Canteen_Ledger_${safePeriod}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (e) {
+      console.error("Excel download failed:", e);
+      alert(e?.message || "Failed to download Excel file. Please try again.");
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
+  // Export Raw Structured JSON format via Blob URL (works reliably across mobile & desktop)
   const handleDownloadJSON = () => {
     if (!data) return;
-    const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", jsonStr);
-    link.setAttribute(
-      "download",
-      `Bajaj_Canteen_${reportType.toUpperCase()}_Audit_${data.period.replace(/[\s/:]+/g, "_")}.json`
-    );
+    link.href = url;
+    link.download = `Bajaj_Canteen_${reportType.toUpperCase()}_Audit_${(data.period || date || getISTDateStr()).replace(/[\s/:]+/g, "_")}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   // Trigger Native PDF Print
@@ -446,17 +381,18 @@ export default function ReportsAndDownloadsPage() {
   // Native Mobile Share Sheet / Direct PDF Export
   const handleSharePdf = async () => {
     try {
-      const targetDate = date || getISTDateStr();
-      const res = await fetch(`/api/reports/export?date=${encodeURIComponent(targetDate)}&format=pdf`);
+      const targetPeriod = (data?.period || date || getISTDateStr()).replace(/[\s/:]+/g, "_");
+      const params = buildExportParams("pdf");
+      const res = await fetch(`/api/reports/export?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to prepare PDF");
       const blob = await res.blob();
-      const filename = `Bajaj_Canteen_Audit_${targetDate}.pdf`;
+      const filename = `Bajaj_Canteen_Audit_${targetPeriod}.pdf`;
       const file = new File([blob], filename, { type: "application/pdf" });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: `Bajaj Canteen Daily Audit (${targetDate})`,
-          text: `Daily Operational & Food Safety Audit Report (${targetDate})`,
+          title: `Bajaj Canteen Audit (${targetPeriod})`,
+          text: `Operational & Food Safety Audit Report (${targetPeriod})`,
           files: [file],
         });
       } else {
@@ -467,7 +403,7 @@ export default function ReportsAndDownloadsPage() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
       }
     } catch (e) {
       if (e?.name !== "AbortError") {
@@ -528,11 +464,12 @@ export default function ReportsAndDownloadsPage() {
             variant="default"
             size="sm"
             onClick={handleDownloadExcel}
+            disabled={exportingExcel || loading}
             className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-1.5"
-            title="Download detailed multi-table Excel / CSV spreadsheet"
+            title="Download full multi-sheet Excel (.xlsx) workbook with Photo Evidence links"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-            <span>Excel</span>
+            {exportingExcel ? <Spinner size="sm" /> : <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />}
+            <span>{exportingExcel ? "Exporting..." : "Excel"}</span>
           </Button>
 
           <Button
@@ -705,6 +642,7 @@ export default function ReportsAndDownloadsPage() {
               { id: "OVERTIME", label: "Overtime (OT)" },
               { id: "BISCUITS", label: "Biscuit Stock" },
               { id: "CHECKSHEETS", label: "Checksheets" },
+              { id: "PHOTOS", label: `Photos (${data?.photoEvidence?.length || 0})` },
             ].map((m) => (
               <button
                 key={m.id}
@@ -1018,6 +956,37 @@ export default function ReportsAndDownloadsPage() {
                             <p className="text-xs font-bold text-rose-600 font-mono tabular-nums">{t.wasteLiters || 0}L</p>
                           </div>
                         </div>
+                        {t.deliveryPhoto && (
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewPhoto({
+                                  url: t.deliveryPhoto,
+                                  module: "Tea Logistics",
+                                  stage: "Kettle Delivery",
+                                  reference: `${t.departmentName} (${t.shift})`,
+                                  caption: `${t.deliveredLiters || 0}L Dispatched`,
+                                  capturedBy: t.loggedBy || "Operator",
+                                  capturedAt: t.date || "-",
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-brand cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Preview Delivery Photo</span>
+                            </button>
+                            <a
+                              href={t.deliveryPhoto}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-brand"
+                            >
+                              <span>Open</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1147,6 +1116,50 @@ export default function ReportsAndDownloadsPage() {
                             <p className="text-xs font-bold text-brand font-mono tabular-nums">{c.balancePlates || 0}</p>
                           </div>
                         </div>
+                        {(c.openingPhoto || c.closingPhoto) && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+                            {c.openingPhoto && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewPhoto({
+                                    url: c.openingPhoto,
+                                    module: "Meal Counter",
+                                    stage: "Counter Opening",
+                                    reference: getCounterTitle(c),
+                                    caption: `${c.totalPlates || 0} plates prepared`,
+                                    capturedBy: c.loggedBy || "Operator",
+                                    capturedAt: c.date || "-",
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg cursor-pointer"
+                              >
+                                <Camera className="w-3 h-3" />
+                                <span>Opening Photo</span>
+                              </button>
+                            )}
+                            {c.closingPhoto && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewPhoto({
+                                    url: c.closingPhoto,
+                                    module: "Meal Counter",
+                                    stage: "Counter Closing",
+                                    reference: getCounterTitle(c),
+                                    caption: `${c.consumedPlates || 0} plates served`,
+                                    capturedBy: c.loggedBy || "Operator",
+                                    capturedAt: c.date || "-",
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand bg-blue-50 border border-blue-200 px-2 py-1 rounded-lg cursor-pointer"
+                              >
+                                <Camera className="w-3 h-3" />
+                                <span>Closing Photo</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1591,6 +1604,88 @@ export default function ReportsAndDownloadsPage() {
           </div>
         )}
 
+        {/* 8. MODULE F: OPERATOR VISUAL PHOTO EVIDENCE (CROSS-DEVICE VIEW & DIRECT LINKS) */}
+        {(selectedModule === "ALL" ||
+          selectedModule === "PHOTOS" ||
+          selectedModule === "TEA" ||
+          selectedModule === "COUNTERS" ||
+          selectedModule === "CHECKSHEETS") && (
+          <div className="space-y-2.5 pt-1 print:hidden">
+            <ReportSectionHeader
+              icon={Camera}
+              iconTone="bg-indigo-100 text-indigo-700"
+              title="Operator Photo Evidence"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums font-semibold text-slate-600 bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <span>{filteredPhotos.length} Photo(s)</span>
+              </div>
+            </ReportSectionHeader>
+
+            {filteredPhotos.length === 0 ? (
+              <ModuleEmptyState
+                icon={Camera}
+                iconTone="bg-indigo-50 text-indigo-600"
+                title="No photo evidence uploaded"
+                subtitle="No checksheet, counter, or tea delivery photos captured for this selection."
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredPhotos.map((p, idx) => (
+                  <div
+                    key={`${p.url}-${idx}`}
+                    className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPhoto(p)}
+                      className="relative w-full h-44 bg-slate-100 overflow-hidden cursor-pointer group block"
+                      title="Tap to preview full photo"
+                    >
+                      <img
+                        src={p.thumbUrl || p.url}
+                        alt={p.caption || p.stage || "Evidence"}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
+                      />
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-slate-900/75 text-white text-[10px] font-bold uppercase tracking-wide backdrop-blur-xs">
+                        {p.module}
+                      </span>
+                    </button>
+                    <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-[11px] font-bold text-indigo-700 truncate">{p.stage}</p>
+                        <p className="text-xs font-bold text-slate-900 truncate">{p.reference}</p>
+                        {p.caption && <p className="text-[11px] text-slate-500 line-clamp-1">{p.caption}</p>}
+                        <p className="text-[10px] font-mono text-slate-400 truncate">
+                          {p.capturedBy} &bull; {p.capturedAt}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewPhoto(p)}
+                          className="text-xs font-semibold text-slate-700 hover:text-brand cursor-pointer"
+                        >
+                          Preview
+                        </button>
+                        <a
+                          href={p.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                        >
+                          <span>Open Photo</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Mobile Compact Governance Sign-Off Strip */}
         <div className="lg:hidden print:hidden rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -1675,6 +1770,51 @@ export default function ReportsAndDownloadsPage() {
           </div>
         </div>
       </div>
+      {/* Photo Evidence Lightbox Dialog */}
+      {previewPhoto && (
+        <Dialog open={Boolean(previewPhoto)} onOpenChange={() => setPreviewPhoto(null)}>
+          <DialogContent onClose={() => setPreviewPhoto(null)} className="max-w-2xl bg-white p-4">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Camera className="w-4 h-4 text-brand" />
+                <span className="truncate">
+                  {previewPhoto.module || "Evidence"} &bull; {previewPhoto.stage || "Photo Proof"}
+                </span>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950 flex items-center justify-center">
+                <img
+                  src={previewPhoto.url}
+                  alt={previewPhoto.caption || "Photo evidence"}
+                  className="w-full h-auto max-h-[68vh] object-contain"
+                />
+              </div>
+              <div className="text-xs text-slate-600 space-y-0.5">
+                <p className="font-bold text-slate-900">{previewPhoto.reference}</p>
+                {previewPhoto.caption && <p>{previewPhoto.caption}</p>}
+                <p className="text-[11px] font-mono text-slate-400">
+                  {previewPhoto.capturedBy} &bull; {previewPhoto.capturedAt}
+                </p>
+              </div>
+            </div>
+            <DialogFooter className="flex items-center justify-between gap-2 pt-2">
+              <a
+                href={previewPhoto.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-primary-hover transition"
+              >
+                <span>Open Full Photo</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <Button variant="outline" size="sm" onClick={() => setPreviewPhoto(null)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

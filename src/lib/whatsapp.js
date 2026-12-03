@@ -385,7 +385,16 @@ export async function sendWhatsAppReportMessage({
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
   const date = dateStr || getISTDateStr();
-  const hostUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || "http://localhost:3000";
+  const hostUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXTAUTH_URL ||
+    process.env.APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+    "http://localhost:3000"
+  ).replace(/\/+$/, "");
 
   let auditData = reportData;
   if (!auditData) {

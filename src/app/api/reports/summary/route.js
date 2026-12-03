@@ -16,6 +16,7 @@ import {
 } from "@/lib/ist-date";
 import { getCachedMasterDepartments, getCachedActiveChecksheets } from "@/lib/master-cache";
 import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
+import { collectPhotoEvidence } from "@/lib/report-generator";
 
 export async function GET(req) {
   const ctx = createApiContext("/api/reports/summary", "GET");
@@ -133,8 +134,9 @@ export async function GET(req) {
       getCachedMasterDepartments(),
       getCachedActiveChecksheets(),
       Submission.find(submissionQuery)
-        .select("-photos")
+        .populate("checkSheet", "code title category frequency")
         .populate("department", "name code")
+        .populate("shift", "name code")
         .populate("submittedBy", "name employeeId")
         .sort({ createdAt: -1 })
         .lean(),
@@ -307,6 +309,33 @@ export async function GET(req) {
     }
 
     // 11. Legacy TeaCount (cups) aggregation (already fetched in parallel batch)
+    const baseUrl = (() => {
+      try {
+        const u = new URL(req.url);
+        const proto = req.headers.get("x-forwarded-proto") || u.protocol.replace(":", "") || "https";
+        const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || u.host;
+        return host ? `${proto}://${host}` : u.origin;
+      } catch {
+        return "";
+      }
+    })();
+
+    const sanitizedSubmissions = submissions.map((s) => ({
+      ...s,
+      photos: (s.photos || []).filter((p) => p?.url && !/^data:image\//i.test(p.url)),
+      responses: (s.responses || []).map((r) =>
+        r?.photoUrl && /^data:image\//i.test(r.photoUrl) ? { ...r, photoUrl: "" } : r
+      ),
+    }));
+
+    const photoEvidence = collectPhotoEvidence({
+      submissions: sanitizedSubmissions,
+      counterLogs,
+      teaLogs: teaDeliveryLogs,
+      periodLabel,
+      baseUrl,
+    });
+
     const totalTeaCount = teaRecords.reduce((acc, curr) => acc + (curr.count || 0), 0);
 
     const teaByDept = {};
@@ -356,6 +385,7 @@ export async function GET(req) {
         totalContractTwoHourOT,
         totalContractOT,
         totalOvertimeCount,
+        totalPhotosCount: photoEvidence.length,
       },
       teaLitersSummary: {
         totalDeliveredLiters,
@@ -378,6 +408,7 @@ export async function GET(req) {
         totalContractTwoHourOT,
         totalContractOT,
         totalOvertimeCount,
+        totalPhotosCount: photoEvidence.length,
       },
       periodicBreakdown,
       teaByDepartment: teaByDept,
@@ -386,9 +417,10 @@ export async function GET(req) {
       counterLogs,
       stockAuditLogs,
       overtimeLogs,
-      submissions,
+      submissions: sanitizedSubmissions,
       checksheets,
       teaRecords,
+      photoEvidence,
     }, ctx);
   } catch (error) {
     return handleApiException(error, ctx, "Unable to load summary analytics right now.");
