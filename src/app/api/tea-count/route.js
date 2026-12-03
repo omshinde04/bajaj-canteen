@@ -4,6 +4,7 @@ import TeaCount from "@/models/TeaCount";
 import Department from "@/models/Department";
 import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
+import { getISTDateStr } from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -14,7 +15,8 @@ export async function GET(req) {
 
     await connectDB();
     const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const todayStr = getISTDateStr();
+    const date = searchParams.get("date") || todayStr;
     const month = searchParams.get("month"); // e.g. "2026-11"
     const departmentId = searchParams.get("departmentId");
 
@@ -32,7 +34,6 @@ export async function GET(req) {
     const records = await TeaCount.find(query).sort({ date: -1, session: 1 });
 
     // Aggregate today's stats
-    const todayStr = new Date().toISOString().split("T")[0];
     const todayRecords = await TeaCount.find({ date: todayStr });
     const totalCupsToday = todayRecords.reduce((acc, curr) => acc + (curr.count || 0), 0);
 

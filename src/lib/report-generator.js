@@ -11,6 +11,7 @@ import StockAudit from "@/models/StockAudit";
 import puppeteer from "puppeteer-core";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
+import { getISTDateStr } from "@/lib/ist-date";
 
 function normalizePhotoUrl(rawUrl) {
   const val = String(rawUrl || "").trim();
@@ -359,7 +360,7 @@ async function buildOperationalAuditPayload({ periodLabel, submissionFilter, log
  */
 export async function getOperationalAuditData(dateStr) {
   await connectDB();
-  const date = dateStr || new Date().toISOString().split("T")[0];
+  const date = dateStr || getISTDateStr();
 
   // Boundaries for Indian Standard Time (IST, UTC+5:30)
   const startOfDay = isNaN(new Date(`${date}T00:00:00+05:30`).getTime())
@@ -418,8 +419,8 @@ export function generateExcelBuffer(reportData) {
   } = reportData;
 
   const rows = [];
-  rows.push(["BAJAJ AUTO LIMITED - BAJAJ AUTO PLANT II"]);
-  rows.push(["CANTEEN OPERATIONS OS 2.0 - OFFICIAL AUDIT DOSSIER"]);
+  rows.push(["BAJAJ AUTO LIMITED - BAJAJ PLANT II"]);
+  rows.push(["BAJAJ PLANT II CANTEEN OPERATIONS - OFFICIAL AUDIT DOSSIER"]);
   rows.push([`Audit Date: ${date}`]);
   rows.push([`Generated On: ${new Date().toLocaleString("en-IN")} IST`]);
   rows.push([]);
@@ -1148,7 +1149,7 @@ export async function generatePdfBuffer(reportData) {
     <div class="title-block">
       <span class="badge">Official Operations Record</span>
       <h1>Bajaj Auto Limited</h1>
-      <h2>Bajaj Auto Plant II &bull; Canteen Operations OS 2.0</h2>
+      <h2>Bajaj Plant II &bull; Canteen Operations Portal</h2>
     </div>
     <div class="meta-block">
       <div><strong>Audit Period:</strong> ${date}</div>
@@ -1408,7 +1409,7 @@ export async function generatePdfBuffer(reportData) {
         <div class="sign-line">Suresh Gaikwad</div>
         <div class="sign-meta">
           <span>Signed electronically</span>
-          <span>Shift Close &bull; 14:00</span>
+          <span>Shift Close &bull; 15:30</span>
         </div>
       </div>
       <div class="sign-box">
@@ -1417,7 +1418,7 @@ export async function generatePdfBuffer(reportData) {
         <div class="sign-line">Kavita Joshi</div>
         <div class="sign-meta">
           <span>HACCP ID: HACCP-8842</span>
-          <span>Verified &bull; 14:15</span>
+          <span>Verified &bull; 15:45</span>
         </div>
       </div>
       <div class="sign-box">
@@ -1433,7 +1434,7 @@ export async function generatePdfBuffer(reportData) {
   </div>
 
   <div class="footer">
-    Bajaj Canteen Operations Management System OS 2.0 &bull; Bajaj Auto Plant II &bull; Confidential Internal Record
+    Bajaj Plant II Canteen Operations Management &bull; Confidential Internal Record
   </div>
 </body>
 </html>`;
@@ -1499,7 +1500,7 @@ async function launchHeadlessBrowser() {
  */
 export async function generatePdfKitReportBuffer(reportData = {}) {
   const {
-    date = new Date().toISOString().split("T")[0],
+    date = getISTDateStr(),
     summary = {},
     submissions = [],
     defectRecords = [],
@@ -1515,8 +1516,8 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
       size: "A4",
       margin: 40,
       info: {
-        Title: `Bajaj Auto Plant II Canteen Audit - ${date}`,
-        Author: "Savora Canteen Operations OS 2.0",
+        Title: `Bajaj Plant II Canteen Audit - ${date}`,
+        Author: "Savora Canteen - Bajaj Plant II",
       },
     });
 
@@ -1554,7 +1555,7 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
       .font("Helvetica-Bold")
       .fontSize(10.5)
       .fillColor("#0052CC")
-      .text("Bajaj Auto Plant II  •  Savora Canteen Operations OS 2.0");
+      .text("Bajaj Plant II  •  Savora Canteen Operations");
     doc
       .font("Helvetica")
       .fontSize(9)
@@ -1699,7 +1700,7 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
       .font("Helvetica")
       .fontSize(8)
       .fillColor("#94A3B8")
-      .text("Savora Canteen Operations OS 2.0 • Bajaj Auto Plant II • Confidential Internal Record", {
+      .text("Savora Canteen • Bajaj Plant II • Confidential Internal Record", {
         align: "center",
       });
 

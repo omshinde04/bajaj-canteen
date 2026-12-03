@@ -40,6 +40,8 @@ import {
   ChevronDown,
   Radio,
 } from "lucide-react";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { HistoricalDateBanner } from "@/components/DateFilterControl";
 
 const PRODUCTS = [
   { id: "parle-g", name: "Parle-G", code: "P-01" },
@@ -52,9 +54,13 @@ const PRODUCTS = [
 const QUICK_DELIVERY_BATCHES = [500, 1000, 2000, 4000, 5000, 9000];
 
 export default function BiscuitAuditPage() {
+  const {
+    selectedDate,
+    setSelectedDate,
+    todayStr,
+    goToToday,
+  } = useISTDateState();
   const [selectedProduct, setSelectedProduct] = useState("parle-g");
-  const [selectedDate, setSelectedDate] = useState("");
-  const [todayStr, setTodayStr] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,9 +83,6 @@ export default function BiscuitAuditPage() {
   const [batchNote, setBatchNote] = useState("");
 
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setTodayStr(today);
-    setSelectedDate(today);
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
@@ -304,7 +307,7 @@ export default function BiscuitAuditPage() {
             {todayStr && selectedDate !== todayStr && (
               <button
                 type="button"
-                onClick={() => setSelectedDate(todayStr)}
+                onClick={goToToday}
                 className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
               >
                 Today
@@ -324,6 +327,12 @@ export default function BiscuitAuditPage() {
           </button>
         </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={selectedDate}
+        todayStr={todayStr}
+        onBackToToday={goToToday}
+      />
 
       {/* COMPACT LIVE PANTRY SYNC BAR */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

@@ -41,6 +41,7 @@ import {
   CheckCheck,
   Share2,
 } from "lucide-react";
+import { getISTDateStr } from "@/lib/ist-date";
 
 function ReportSectionHeader({ icon: Icon, iconTone, title, children }) {
   return (
@@ -125,19 +126,26 @@ export default function ReportsAndDownloadsPage() {
     };
   }, []);
 
-  // Initialize dates on mount
+  // Initialize IST dates on mount (respecting optional ?date=YYYY-MM-DD query param)
   useEffect(() => {
     const now = new Date();
-    const today = now.toISOString().split("T")[0];
-    setDate(today);
-    setMonth(today.substring(0, 7));
-    setYear(today.substring(0, 4));
-    setStartDate(today);
-    setEndDate(today);
+    const today = getISTDateStr(now);
+    const params = new URLSearchParams(window.location.search);
+    const paramDate = params.get("date");
+    const resolvedDate =
+      paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) && paramDate <= today
+        ? paramDate
+        : today;
+
+    setDate(resolvedDate);
+    setMonth(resolvedDate.substring(0, 7));
+    setYear(resolvedDate.substring(0, 4));
+    setStartDate(resolvedDate);
+    setEndDate(resolvedDate);
     setGeneratedTimestamp(
-      `${now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} at ${now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} IST`
+      `${now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })} at ${now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST`
     );
-    setCurrentYear(String(now.getFullYear()));
+    setCurrentYear(today.substring(0, 4));
   }, []);
 
   // Fetch Report Data from API
@@ -274,8 +282,8 @@ export default function ReportsAndDownloadsPage() {
     if (!data) return;
 
     const csvRows = [];
-    csvRows.push(["BAJAJ AUTO PLANT II - CANTEEN OPERATIONS"]);
-    csvRows.push(["CANTEEN OPERATIONS OS 2.0 - OFFICIAL AUDIT REPORT"]);
+    csvRows.push(["BAJAJ PLANT II - CANTEEN OPERATIONS"]);
+    csvRows.push(["BAJAJ PLANT II - OFFICIAL CANTEEN AUDIT REPORT"]);
     csvRows.push([`Report Frequency: ${reportType.toUpperCase()}`]);
     csvRows.push([`Report Period: ${data.period}`]);
     csvRows.push([`Department Filter: ${selectedDepartment}`]);
@@ -432,7 +440,7 @@ export default function ReportsAndDownloadsPage() {
   // Native Mobile Share Sheet / Direct PDF Export
   const handleSharePdf = async () => {
     try {
-      const targetDate = date || new Date().toISOString().split("T")[0];
+      const targetDate = date || getISTDateStr();
       const res = await fetch(`/api/reports/export?date=${encodeURIComponent(targetDate)}&format=pdf`);
       if (!res.ok) throw new Error("Failed to prepare PDF");
       const blob = await res.blob();
@@ -739,7 +747,7 @@ export default function ReportsAndDownloadsPage() {
                   BAJAJ AUTO LIMITED
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 print:border-black print:text-black">
-                  OPERATIONS OS 2.0
+                  BAJAJ PLANT II
                 </span>
               </div>
               <p className="text-xs font-semibold text-slate-600 print:text-black truncate">
@@ -1647,7 +1655,7 @@ export default function ReportsAndDownloadsPage() {
           </div>
 
           <div className="text-center text-[10px] text-slate-400 print:text-slate-600 pt-4">
-            &copy; {currentYear} Bajaj Auto Limited &bull; Bajaj Auto Plant II &bull; Generated digitally via Bajaj Canteen Operations OS 2.0
+            &copy; {currentYear} Bajaj Auto Limited &bull; Bajaj Plant II &bull; Generated digitally for Bajaj Plant II Canteen Operations
           </div>
         </div>
       </div>

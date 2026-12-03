@@ -25,6 +25,8 @@ import {
   Activity,
   Droplets,
 } from "lucide-react";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 function getCounterStatusMeta(log) {
   if (log?.status === "CLOSED") {
@@ -44,9 +46,15 @@ function getStockTotals(stockSummary) {
 }
 
 export default function OperatorTaskboard() {
+  const {
+    selectedDate: activeDate,
+    setSelectedDate: setActiveDate,
+    todayStr,
+    yesterdayStr,
+    goToToday,
+  } = useISTDateState();
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeDate, setActiveDate] = useState("");
 
   // Checksheets State (Op 2 & Admins)
   const [checkSheets, setCheckSheets] = useState([]);
@@ -71,7 +79,6 @@ export default function OperatorTaskboard() {
   const [otSummary, setOtSummary] = useState(null);
 
   useEffect(() => {
-    setActiveDate(new Date().toISOString().split("T")[0]);
     const cached = getCachedUser();
     if (cached) {
       setCurrentUser(cached);
@@ -110,7 +117,7 @@ export default function OperatorTaskboard() {
             .catch(() => {})
         );
         promises.push(
-          fetch("/api/submissions", { cache: "no-store" })
+          fetch(`/api/submissions?date=${encodeURIComponent(today)}&limit=200`, { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => setSubmissions(d.submissions || []))
             .catch(() => {})
@@ -383,38 +390,66 @@ export default function OperatorTaskboard() {
 
   return (
     <div className="space-y-4 sm:space-y-5 w-full min-w-0 pb-2 font-sans max-w-7xl mx-auto">
-      {/* 1. COMPACT ROLE HEADER */}
-      <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-3.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
-            <RoleIcon className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-navy text-[10px] font-bold uppercase tracking-wider">
-                <span className={`w-1.5 h-1.5 rounded-full ${roleHeader.dot} animate-pulse`} />
-                {roleHeader.badge}
-              </span>
-              <span className="text-[11px] text-slate-400 font-mono tabular-nums">{activeDate}</span>
+      {/* 1. COMPACT ROLE HEADER WITH DATE FILTER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-2xl bg-navy text-white flex items-center justify-center shrink-0 shadow-xs">
+              <RoleIcon className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-navy text-[10px] font-bold uppercase tracking-wider">
+                  <span className={`w-1.5 h-1.5 rounded-full ${roleHeader.dot} animate-pulse`} />
+                  {roleHeader.badge}
+                </span>
+                <span className="text-[11px] text-slate-400 font-mono tabular-nums">{activeDate}</span>
+              </div>
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate mt-0.5">
+                {roleHeader.title}
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 truncate">{roleHeader.subtitle}</p>
             </div>
-            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-navy truncate mt-0.5">
-              {roleHeader.title}
-            </h1>
-            <p className="text-[11px] sm:text-xs text-slate-500 truncate">{roleHeader.subtitle}</p>
           </div>
+
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            aria-label="Refresh floor overview"
+            className="sm:hidden h-9 w-9 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchData}
-          disabled={loading}
-          aria-label="Refresh floor overview"
-          className="h-9 w-9 sm:h-10 sm:w-auto sm:px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 active:scale-95 transition cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <DateFilterControl
+            selectedDate={activeDate}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            onDateChange={setActiveDate}
+            compact
+          />
+
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            aria-label="Refresh floor overview"
+            className="hidden sm:flex h-9 px-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 items-center justify-center gap-1.5 text-xs font-semibold shrink-0 active:scale-95 transition cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-brand" : ""}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={activeDate}
+        todayStr={todayStr}
+        onBackToToday={goToToday}
+      />
 
       {/* 2. 2-COLUMN MOBILE ROLE KPI TELEMETRY */}
       {isOp1 && (

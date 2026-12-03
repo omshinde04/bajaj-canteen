@@ -9,6 +9,13 @@ import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import StockAudit from "@/models/StockAudit";
 import OvertimeLog from "@/models/OvertimeLog";
 import { authenticateRequest } from "@/lib/rbac";
+import {
+  getISTDateStr,
+  getISTDayRange,
+  getISTMonthRange,
+  getISTYearRange,
+  getISTCustomRange,
+} from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -24,10 +31,9 @@ export async function GET(req) {
     const rawType = searchParams.get("type") || "daily";
     const reportType = rawType === "today" ? "daily" : rawType; // "daily", "monthly", "yearly", "custom"
 
-    const now = new Date();
-    const todayStr = now.toISOString().split("T")[0];
+    const todayStr = getISTDateStr();
     const currentMonthStr = todayStr.substring(0, 7);
-    const currentYearStr = String(now.getFullYear());
+    const currentYearStr = todayStr.substring(0, 4);
 
     const date = searchParams.get("date") || todayStr;
     const month = searchParams.get("month") || currentMonthStr;
@@ -45,33 +51,37 @@ export async function GET(req) {
       .sort({ name: 1 })
       .lean();
 
-    // 3. Build Date Filter Queries
+    // 3. Build Strict IST Date Filter Queries
     let stringDateFilter = {};
     let dateRangeStart = null;
     let dateRangeEnd = null;
     let periodLabel = "";
 
     if (reportType === "monthly") {
-      stringDateFilter = { date: { $regex: `^${month}` } };
-      dateRangeStart = new Date(`${month}-01T00:00:00.000Z`);
-      dateRangeEnd = new Date(new Date(dateRangeStart).setMonth(dateRangeStart.getMonth() + 1));
-      periodLabel = month;
+      const mRange = getISTMonthRange(month);
+      stringDateFilter = { date: { $regex: `^${mRange.monthStr}` } };
+      dateRangeStart = mRange.start;
+      dateRangeEnd = mRange.end;
+      periodLabel = mRange.monthStr;
     } else if (reportType === "yearly") {
-      stringDateFilter = { date: { $regex: `^${year}` } };
-      dateRangeStart = new Date(`${year}-01-01T00:00:00.000Z`);
-      dateRangeEnd = new Date(`${Number(year) + 1}-01-01T00:00:00.000Z`);
-      periodLabel = year;
+      const yRange = getISTYearRange(year);
+      stringDateFilter = { date: { $regex: `^${yRange.yearStr}` } };
+      dateRangeStart = yRange.start;
+      dateRangeEnd = yRange.end;
+      periodLabel = yRange.yearStr;
     } else if (reportType === "custom") {
-      stringDateFilter = { date: { $gte: startDate, $lte: endDate } };
-      dateRangeStart = new Date(`${startDate}T00:00:00.000Z`);
-      dateRangeEnd = new Date(`${endDate}T23:59:59.999Z`);
-      periodLabel = `${startDate} to ${endDate}`;
+      const cRange = getISTCustomRange(startDate, endDate);
+      stringDateFilter = { date: { $gte: cRange.startDateStr, $lte: cRange.endDateStr } };
+      dateRangeStart = cRange.start;
+      dateRangeEnd = cRange.end;
+      periodLabel = `${cRange.startDateStr} to ${cRange.endDateStr}`;
     } else {
-      // Default: daily
-      stringDateFilter = { date };
-      dateRangeStart = new Date(`${date}T00:00:00.000Z`);
-      dateRangeEnd = new Date(`${date}T23:59:59.999Z`);
-      periodLabel = date;
+      // Default: daily in IST (+05:30)
+      const dRange = getISTDayRange(date);
+      stringDateFilter = { date: dRange.dateStr };
+      dateRangeStart = dRange.start;
+      dateRangeEnd = dRange.end;
+      periodLabel = dRange.dateStr;
     }
 
     // 4. Fetch Master Checksheets Catalog
@@ -80,9 +90,9 @@ export async function GET(req) {
       .lean();
     const totalChecksheets = checksheets.length;
 
-    // 5. Query Submissions
+    // 5. Query Submissions within IST day/period range
     const submissionQuery = {
-      createdAt: { $gte: dateRangeStart, $lt: dateRangeEnd },
+      submissionDate: { $gte: dateRangeStart, $lte: dateRangeEnd },
     };
     if (departmentFilter !== "ALL") {
       submissionQuery.department = departmentFilter;

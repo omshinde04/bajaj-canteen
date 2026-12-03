@@ -4,6 +4,7 @@ import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import Department from "@/models/Department";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDateStr } from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -26,7 +27,7 @@ export async function GET(req) {
     if (isMonthly) {
       filter.date = { $regex: `^${month}` };
     } else {
-      filter.date = date || new Date().toISOString().split("T")[0];
+      filter.date = date || getISTDateStr();
     }
 
     if (shift) filter.shift = shift;
@@ -134,9 +135,9 @@ export async function GET(req) {
 
     return NextResponse.json({
       success: true,
-      period: isMonthly ? month : (date || new Date().toISOString().split("T")[0]),
+      period: isMonthly ? month : (date || getISTDateStr()),
       isMonthly,
-      date: isMonthly ? null : (date || new Date().toISOString().split("T")[0]),
+      date: isMonthly ? null : (date || getISTDateStr()),
       month: isMonthly ? month : null,
       summary: {
         totalDeliveredLiters,
@@ -203,7 +204,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Department not found" }, { status: 404 });
     }
 
-    const logDate = date || new Date().toISOString().split("T")[0];
+    const logDate = date || getISTDateStr();
     const delivered = Number(deliveredLiters) || 0;
 
     const newLog = await TeaDeliveryLog.create({

@@ -486,7 +486,7 @@ export default function LoginPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-sm tracking-tight text-slate-900">SAVORA CANTEEN</span>
                   <Badge variant="indigo" className="text-[10px]">
-                    OPERATIONS OS
+                    BAJAJ PLANT II
                   </Badge>
                 </div>
                 <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
@@ -502,7 +502,7 @@ export default function LoginPage() {
 
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs shadow-xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-slate-700 text-[11px] font-mono font-medium">Shift 1 &amp; General (06:00 – 14:00)</span>
+              <span className="text-slate-700 text-[11px] font-mono font-medium">First Shift (06:30 – 15:30) &amp; General (08:00 – 17:00)</span>
             </div>
           </div>
 
@@ -611,7 +611,7 @@ export default function LoginPage() {
                     alt="Bajaj Auto"
                     className="w-3 h-3 rounded-[2px] object-cover shrink-0"
                   />
-                  <span>Bajaj Auto Plant II &bull; Operations OS</span>
+                  <span>Bajaj Plant II &bull; Canteen Operations</span>
                 </p>
               </div>
             </div>

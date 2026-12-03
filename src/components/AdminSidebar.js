@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { getISTDateStr } from "@/lib/ist-date";
 import { useSidebar } from "@/components/SidebarContext";
 import { logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
@@ -46,7 +47,7 @@ export default function AdminSidebar() {
       } catch (e) {}
 
       try {
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = getISTDateStr();
         const teaRes = await fetch(`/api/tea-delivery?date=${todayStr}`, { cache: "no-store" });
         const teaJson = await teaRes.json();
         if (teaJson.success && teaJson.summary) {

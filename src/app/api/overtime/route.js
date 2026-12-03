@@ -5,6 +5,7 @@ import Department from "@/models/Department";
 import User from "@/models/User";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDateStr } from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -17,7 +18,7 @@ export async function GET(req) {
     const currentUser = auth.user;
 
     const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const date = searchParams.get("date") || getISTDateStr();
     const shift = searchParams.get("shift"); // optional: "GENERAL", "SHIFT_1", "SHIFT_2", "SHIFT_3"
     let departmentId = searchParams.get("departmentId");
 
@@ -114,7 +115,7 @@ export async function POST(req) {
     }
 
     // Disallow future date logging
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getISTDateStr();
     if (date > todayStr) {
       return NextResponse.json(
         { error: `Cannot log overtime for future date (${date}). Maximum allowable date is today (${todayStr}).` },

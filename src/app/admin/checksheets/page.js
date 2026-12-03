@@ -46,6 +46,9 @@ import {
   ChevronDown,
   ClipboardCheck,
 } from "lucide-react";
+import { getISTDateStr } from "@/lib/ist-date";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 const DEFAULT_STARTER_POINTS = [
   {
@@ -109,6 +112,14 @@ export default function CheckSheetsPage() {
 function CheckSheetsContent() {
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") || "";
+
+  const {
+    selectedDate,
+    setSelectedDate,
+    todayStr,
+    yesterdayStr,
+    goToToday,
+  } = useISTDateState();
 
   const [activeTab, setActiveTab] = useState("master"); // "master" (CRUD) or "status" (Fill-up vs Pending)
   const [checkSheets, setCheckSheets] = useState([]);
@@ -176,11 +187,12 @@ function CheckSheetsContent() {
       query.set("page", page);
       query.set("limit", limit);
 
+      const targetDate = selectedDate || getISTDateStr();
       const [csRes, deptRes, shiftRes, subRes] = await Promise.all([
         fetch(`/api/checksheets?${query.toString()}`, { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/departments", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/shifts", { cache: "no-store" }).then((r) => r.json()),
-        fetch("/api/submissions?limit=100", { cache: "no-store" }).then((r) => r.json()),
+        fetch(`/api/submissions?date=${encodeURIComponent(targetDate)}&limit=200`, { cache: "no-store" }).then((r) => r.json()),
       ]);
 
       if (csRes.success) {
@@ -204,8 +216,10 @@ function CheckSheetsContent() {
   };
 
   useEffect(() => {
-    fetchData(currentPage, pageSize, debouncedSearch);
-  }, [currentPage, pageSize, selectedDept, selectedFrequency, debouncedSearch]);
+    if (selectedDate) {
+      fetchData(currentPage, pageSize, debouncedSearch);
+    }
+  }, [currentPage, pageSize, selectedDept, selectedFrequency, debouncedSearch, selectedDate]);
 
   const handlePageChange = (newPage) => {
     setCurrentPage(newPage);
@@ -531,32 +545,51 @@ function CheckSheetsContent() {
         </div>
       </div>
 
-      {/* NATIVE IOS / ANDROID SEGMENTED CONTROL */}
-      <div className="bg-slate-200/75 p-1 rounded-xl grid grid-cols-2 sm:inline-grid sm:w-auto gap-1">
-        <button
-          onClick={() => setActiveTab("master")}
-          className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
-            activeTab === "master"
-              ? "bg-white text-slate-900 font-bold shadow-xs"
-              : "text-slate-600 hover:text-slate-900 font-medium"
-          }`}
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-brand shrink-0" />
-          <span>Templates ({pagination.total || checkSheets.length})</span>
-        </button>
+      {/* NATIVE IOS / ANDROID SEGMENTED CONTROL + DAILY STATUS DATE FILTER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="bg-slate-200/75 p-1 rounded-xl grid grid-cols-2 sm:inline-grid sm:w-auto gap-1">
+          <button
+            onClick={() => setActiveTab("master")}
+            className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
+              activeTab === "master"
+                ? "bg-white text-slate-900 font-bold shadow-xs"
+                : "text-slate-600 hover:text-slate-900 font-medium"
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-brand shrink-0" />
+            <span>Templates ({pagination.total || checkSheets.length})</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab("status")}
-          className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
-            activeTab === "status"
-              ? "bg-white text-slate-900 font-bold shadow-xs"
-              : "text-slate-600 hover:text-slate-900 font-medium"
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span>Daily Status</span>
-        </button>
+          <button
+            onClick={() => setActiveTab("status")}
+            className={`flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-xs transition cursor-pointer whitespace-nowrap ${
+              activeTab === "status"
+                ? "bg-white text-slate-900 font-bold shadow-xs"
+                : "text-slate-600 hover:text-slate-900 font-medium"
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>Daily Status</span>
+          </button>
+        </div>
+
+        {activeTab === "status" && (
+          <DateFilterControl
+            selectedDate={selectedDate}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            onDateChange={setSelectedDate}
+          />
+        )}
       </div>
+
+      {activeTab === "status" && (
+        <HistoricalDateBanner
+          selectedDate={selectedDate}
+          todayStr={todayStr}
+          onBackToToday={goToToday}
+        />
+      )}
 
       {/* COMPACT MOBILE-NATIVE SEARCH & 2-COL FILTER STRIP */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-0 sm:grid sm:grid-cols-12 sm:gap-3">

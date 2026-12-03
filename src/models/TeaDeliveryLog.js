@@ -9,7 +9,7 @@ const TeaDeliveryLogSchema = new mongoose.Schema(
     },
     shift: {
       type: String,
-      enum: ["SHIFT_1", "SHIFT_2", "GENERAL"],
+      enum: ["SHIFT_1", "SHIFT_2", "SHIFT_3", "GENERAL"],
       default: "SHIFT_1",
     },
     session: {

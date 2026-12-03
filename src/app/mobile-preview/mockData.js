@@ -41,7 +41,7 @@ export const PREVIEW_ROLES = [
   },
   {
     code: "ADMIN",
-    shortLabel: "Admin OS",
+    shortLabel: "Admin Hub",
     name: "Super Admin",
     personName: "Om Shinde",
     empId: "BAJAJ-ADM-01",
@@ -57,7 +57,7 @@ export const INITIAL_CHECKSHEETS = [
     code: "CHK-01",
     title: "Main Kitchen Cold Room Temp & Seal",
     group: "0-25",
-    shift: "Shift A (06:00 - 14:00)",
+    shift: "First Shift (06:30 - 15:30)",
     mandatoryPhotoCount: 1,
     status: "DEFECT",
     fields: [
@@ -71,7 +71,7 @@ export const INITIAL_CHECKSHEETS = [
     code: "CHK-04",
     title: "Chapati & Roti Press Hygiene Audit",
     group: "0-25",
-    shift: "Shift A (06:00 - 14:00)",
+    shift: "First Shift (06:30 - 15:30)",
     mandatoryPhotoCount: 1,
     status: "APPROVED",
     fields: [
@@ -85,7 +85,7 @@ export const INITIAL_CHECKSHEETS = [
     code: "CHK-18",
     title: "Cooking Oil TPC & Fry Line Safety",
     group: "0-25",
-    shift: "Shift A (06:00 - 14:00)",
+    shift: "First Shift (06:30 - 15:30)",
     mandatoryPhotoCount: 2,
     status: "PENDING",
     fields: [
@@ -99,7 +99,7 @@ export const INITIAL_CHECKSHEETS = [
     code: "CHK-31",
     title: "RO Drinking Water TDS & Chlorination",
     group: "26-50+",
-    shift: "General Shift",
+    shift: "General Shift (08:00 - 17:00)",
     mandatoryPhotoCount: 1,
     status: "DEFECT",
     fields: [
@@ -112,7 +112,7 @@ export const INITIAL_CHECKSHEETS = [
     code: "CHK-42",
     title: "Dishwashing Sterilizer Rinse Temp",
     group: "26-50+",
-    shift: "Shift A (06:00 - 14:00)",
+    shift: "First Shift (06:30 - 15:30)",
     mandatoryPhotoCount: 0,
     status: "PENDING",
     fields: [

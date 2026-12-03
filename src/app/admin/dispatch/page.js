@@ -11,9 +11,11 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { LoaderBlock } from "@/components/ui/loader";
+import { buildDispatchConfirmationPlan } from "@/lib/dispatch-confirmation";
 import {
   MailCheck,
   Plus,
@@ -31,6 +33,7 @@ import {
   Settings,
   Check,
   AlertCircle,
+  AlertTriangle,
   History,
   Zap,
   ChevronDown,
@@ -42,6 +45,8 @@ import {
   Power,
   Activity,
   Calendar,
+  Paperclip,
+  Users,
 } from "lucide-react";
 
 const ALL_DAYS = [
@@ -55,10 +60,10 @@ const ALL_DAYS = [
 ];
 
 const PRESET_TIMES = [
-  { time: "14:30", tag: "Shift A", label: "14:30 IST", desc: "Post morning shift close" },
-  { time: "17:30", tag: "General", label: "17:30 IST", desc: "End of plant admin hours" },
+  { time: "15:45", tag: "1st Shift", label: "15:45 IST", desc: "Post First Shift close (15:30)" },
+  { time: "17:15", tag: "General", label: "17:15 IST", desc: "Post General Shift close (17:00)" },
   { time: "18:00", tag: "Standard", label: "18:00 IST", desc: "Daily plant EOD summary" },
-  { time: "22:30", tag: "Shift B", label: "22:30 IST", desc: "Post second shift close" },
+  { time: "00:45", tag: "2nd Shift", label: "00:45 IST", desc: "Post 2nd Shift close (00:30)" },
 ];
 
 const FREQUENCY_FILTERS = [
@@ -130,6 +135,15 @@ export default function ReportDispatchPage() {
   const [cronExecuting, setCronExecuting] = useState(false);
   const [monthlyCronExecuting, setMonthlyCronExecuting] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState("");
+
+  // Production confirmation flow before triggering Email / WhatsApp dispatch or deletion
+  const [pendingConfirmAction, setPendingConfirmAction] = useState(null);
+  const [confirmSubmitting, setConfirmSubmitting] = useState(false);
+
+  const confirmationPlan = useMemo(
+    () => buildDispatchConfirmationPlan(pendingConfirmAction),
+    [pendingConfirmAction]
+  );
 
   const [formData, setFormData] = useState({
     name: "",
@@ -328,32 +342,51 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleDelete = async (id, name) => {
-    if (!confirm(`Are you sure you want to remove ${name} from report distribution?`)) return;
+  const handleDelete = (recipient) => {
+    setPendingConfirmAction({
+      type: "DELETE_RECIPIENT",
+      recipient,
+    });
+  };
+
+  const executeDeleteRecipient = async (recipient) => {
     try {
-      const res = await fetch(`/api/report-dispatch?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/report-dispatch?id=${recipient._id}`, { method: "DELETE" });
       if (res.ok) {
         fetchRecipients();
-        showToast(`${name} removed from distribution.`);
+        showToast(`${recipient.name} removed from distribution.`);
+      } else {
+        showErrorToast("Failed to remove recipient.");
       }
     } catch (e) {
       console.error(e);
+      showErrorToast("Error removing recipient.");
     }
   };
 
-  const handleSendTestReport = async (recipient) => {
+  const handleSendTestReport = (recipient) => {
+    setPendingConfirmAction({
+      type: "SINGLE_SEND",
+      recipient,
+      channelMode,
+      periodType: dispatchPeriodType,
+      selectedMonth,
+    });
+  };
+
+  const executeSendSingleReport = async (recipient, mode, periodType, monthVal) => {
     setTestSending(recipient._id);
     setSuccessToast("");
     setErrorToast("");
-    const channels = getSelectedChannels(channelMode);
+    const channels = getSelectedChannels(mode);
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipientId: recipient._id,
-          periodType: dispatchPeriodType,
-          month: dispatchPeriodType === "MONTHLY" ? selectedMonth : undefined,
+          periodType,
+          month: periodType === "MONTHLY" ? monthVal : undefined,
           channels,
         }),
       });
@@ -381,30 +414,31 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleBatchDispatch = async () => {
-    const periodLabel = dispatchPeriodType === "MONTHLY" ? `Monthly (${selectedMonth})` : "Daily";
-    const channelLabel = CHANNEL_MODES.find((m) => m.key === channelMode)?.label || "Both";
-    if (
-      !confirm(
-        `Dispatch ${periodLabel} audit report via ${channelLabel} to all active matching recipients?`
-      )
-    ) {
-      return;
-    }
+  const handleBatchDispatch = () => {
+    setPendingConfirmAction({
+      type: "BATCH_SEND",
+      recipients,
+      channelMode,
+      periodType: dispatchPeriodType,
+      selectedMonth,
+    });
+  };
 
+  const executeBatchDispatch = async (mode, periodType, monthVal) => {
+    const periodLabel = periodType === "MONTHLY" ? `Monthly (${monthVal})` : "Daily";
     setBatchSending(true);
     setSuccessToast("");
     setErrorToast("");
-    const channels = getSelectedChannels(channelMode);
+    const channels = getSelectedChannels(mode);
     try {
       const res = await fetch("/api/report-dispatch/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           all: true,
-          frequency: dispatchPeriodType,
-          periodType: dispatchPeriodType,
-          month: dispatchPeriodType === "MONTHLY" ? selectedMonth : undefined,
+          frequency: periodType,
+          periodType,
+          month: periodType === "MONTHLY" ? monthVal : undefined,
           channels,
         }),
       });
@@ -458,14 +492,16 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleExecuteCronNow = async () => {
-    if (
-      !confirm(
-        "Trigger the automated Daily EOD cron batch right now? Reports will be sent via enabled Outlook Email & WhatsApp channels."
-      )
-    ) {
-      return;
-    }
+  const handleExecuteCronNow = () => {
+    setPendingConfirmAction({
+      type: "CRON_DAILY",
+      recipients,
+      cronSettings,
+      hasUnsavedChanges: hasUnsavedCronChanges,
+    });
+  };
+
+  const executeDailyCronNow = async () => {
     setCronExecuting(true);
     try {
       const res = await fetch("/api/cron/daily-dispatch?force=true", { method: "POST" });
@@ -487,23 +523,26 @@ export default function ReportDispatchPage() {
     }
   };
 
-  const handleExecuteMonthlyCronNow = async () => {
-    if (
-      !confirm(
-        `Trigger the Monthly consolidated audit batch (${selectedMonth}) right now via Outlook Email & WhatsApp?`
-      )
-    ) {
-      return;
-    }
+  const handleExecuteMonthlyCronNow = () => {
+    setPendingConfirmAction({
+      type: "CRON_MONTHLY",
+      recipients,
+      cronSettings,
+      selectedMonth,
+      hasUnsavedChanges: hasUnsavedCronChanges,
+    });
+  };
+
+  const executeMonthlyCronNow = async (monthVal) => {
     setMonthlyCronExecuting(true);
     try {
-      const res = await fetch(`/api/cron/monthly-dispatch?force=true&month=${selectedMonth}`, {
+      const res = await fetch(`/api/cron/monthly-dispatch?force=true&month=${monthVal}`, {
         method: "POST",
       });
       const data = await res.json();
       if (data.success) {
         showToast(
-          `Monthly batch (${selectedMonth}): ${data.emailSent || 0} Outlook, ${data.whatsappSent || 0} WhatsApp sent.`
+          `Monthly batch (${monthVal}): ${data.emailSent || 0} Outlook, ${data.whatsappSent || 0} WhatsApp sent.`
         );
         fetchCronSettings();
         fetchRecipients();
@@ -515,6 +554,36 @@ export default function ReportDispatchPage() {
       showErrorToast("Error executing monthly cron.");
     } finally {
       setMonthlyCronExecuting(false);
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!pendingConfirmAction || confirmSubmitting || confirmationPlan?.canConfirm === false) {
+      return;
+    }
+
+    const action = pendingConfirmAction;
+    setConfirmSubmitting(true);
+    try {
+      if (action.type === "SINGLE_SEND") {
+        await executeSendSingleReport(
+          action.recipient,
+          action.channelMode,
+          action.periodType,
+          action.selectedMonth
+        );
+      } else if (action.type === "BATCH_SEND") {
+        await executeBatchDispatch(action.channelMode, action.periodType, action.selectedMonth);
+      } else if (action.type === "CRON_DAILY") {
+        await executeDailyCronNow();
+      } else if (action.type === "CRON_MONTHLY") {
+        await executeMonthlyCronNow(action.selectedMonth);
+      } else if (action.type === "DELETE_RECIPIENT") {
+        await executeDeleteRecipient(action.recipient);
+      }
+    } finally {
+      setConfirmSubmitting(false);
+      setPendingConfirmAction(null);
     }
   };
 
@@ -1136,7 +1205,7 @@ export default function ReportDispatchPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(r._id, r.name)}
+                          onClick={() => handleDelete(r)}
                           aria-label={`Delete ${r.name}`}
                           className="h-9 w-9 rounded-xl bg-rose-50/70 hover:bg-rose-100 border border-rose-200/60 text-rose-600 flex items-center justify-center transition active:scale-95 cursor-pointer"
                         >
@@ -1948,6 +2017,174 @@ export default function ReportDispatchPage() {
             </DialogFooter>
           </form>
         </DialogContent>
+      </Dialog>
+
+      {/* DISPATCH & ACTION CONFIRMATION MODAL */}
+      <Dialog
+        open={Boolean(confirmationPlan)}
+        onOpenChange={(open) => {
+          if (!open && !confirmSubmitting) {
+            setPendingConfirmAction(null);
+          }
+        }}
+      >
+        {confirmationPlan && (
+          <DialogContent
+            onClose={
+              confirmSubmitting
+                ? undefined
+                : () => setPendingConfirmAction(null)
+            }
+          >
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2.5 text-navy">
+                <span
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    confirmationPlan.variant === "destructive"
+                      ? "bg-rose-50 text-rose-600"
+                      : confirmationPlan.variant === "success"
+                      ? "bg-emerald-50 text-emerald-600"
+                      : "bg-blue-50 text-brand"
+                  }`}
+                >
+                  {confirmationPlan.variant === "destructive" ? (
+                    <AlertTriangle className="w-4 h-4" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                </span>
+                <span>{confirmationPlan.title}</span>
+              </DialogTitle>
+              <DialogDescription className="text-slate-700 font-medium text-xs sm:text-[13px] pt-1 leading-relaxed">
+                {confirmationPlan.question}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-500 leading-relaxed">{confirmationPlan.subtitle}</p>
+
+              {/* Delivery Summary Card */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2.5">
+                {confirmationPlan.recipientSummary && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5 shrink-0">
+                      <Users className="w-3.5 h-3.5 text-slate-400" />
+                      Target
+                    </span>
+                    <span className="font-bold text-slate-900 text-right break-words">
+                      {confirmationPlan.recipientSummary}
+                    </span>
+                  </div>
+                )}
+
+                {confirmationPlan.periodLabel && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5 shrink-0">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      Report
+                    </span>
+                    <span className="font-semibold text-navy text-right">
+                      {confirmationPlan.periodLabel}
+                    </span>
+                  </div>
+                )}
+
+                {confirmationPlan.deliveries.length > 0 && (
+                  <div className="pt-2 border-t border-slate-200/70 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                      Active Delivery Channels
+                    </span>
+                    <div className="space-y-1.5">
+                      {confirmationPlan.deliveries.map((d) => (
+                        <div
+                          key={d.channel}
+                          className="flex items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-xl px-2.5 py-1.5"
+                        >
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-bold text-[11px] ${
+                              d.channel === "WHATSAPP" ? "text-emerald-700" : "text-brand"
+                            }`}
+                          >
+                            {d.channel === "WHATSAPP" ? (
+                              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Mail className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>{d.label}</span>
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-700 truncate">
+                            {d.target}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {confirmationPlan.attachments.length > 0 && (
+                  <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                      Attachments
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {confirmationPlan.attachments.map((att) => (
+                        <span
+                          key={att}
+                          className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700"
+                        >
+                          {att}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Actionable Warnings */}
+              {confirmationPlan.warnings.length > 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-3 space-y-1">
+                  {confirmationPlan.warnings.map((warn, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-amber-900 text-[11px]">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <span className="font-medium leading-snug">{warn}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={confirmSubmitting}
+                onClick={() => setPendingConfirmAction(null)}
+                className="rounded-xl"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant={
+                  confirmationPlan.variant === "destructive"
+                    ? "destructive"
+                    : confirmationPlan.variant === "success"
+                    ? "success"
+                    : "default"
+                }
+                loading={confirmSubmitting}
+                disabled={!confirmationPlan.canConfirm || confirmSubmitting}
+                onClick={handleConfirmAction}
+                className="rounded-xl"
+              >
+                {confirmSubmitting
+                  ? confirmationPlan.loadingLabel
+                  : confirmationPlan.confirmLabel}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );

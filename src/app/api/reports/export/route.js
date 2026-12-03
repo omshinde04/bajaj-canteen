@@ -7,6 +7,7 @@ import {
   generatePdfBuffer,
 } from "@/lib/report-generator";
 import { authenticateRequest } from "@/lib/rbac";
+import { getISTDateStr } from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -17,7 +18,7 @@ export async function GET(req) {
 
     const { searchParams } = new URL(req.url);
     const type = (searchParams.get("type") || "daily").toLowerCase();
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const date = searchParams.get("date") || getISTDateStr();
     const month = searchParams.get("month") || date.slice(0, 7);
     const format = (searchParams.get("format") || "pdf").toLowerCase();
     const isInline = searchParams.get("inline") === "true";

@@ -34,6 +34,8 @@ import {
   UploadSuccessBadge,
   getUploadStageText,
 } from "@/components/PhotoUploadStatus";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { HistoricalDateBanner } from "@/components/DateFilterControl";
 
 const createEmptyMeal = () => ({
   status: "PENDING", // "PENDING", "OPEN", "CLOSED"
@@ -87,18 +89,18 @@ const SHIFT_TABS = [
 const SHIFT_META = {
   SHIFT_1: {
     title: "First Shift",
-    window: "06:00 – 14:00",
-    schedule: "Breakfast 07:30 • Lunch 11:30",
+    window: "06:30 – 15:30",
+    schedule: "Breakfast 07:30 • Lunch 12:00",
     icon: Clock,
     iconTone: "bg-blue-100 text-brand",
     meals: [
       { mealType: "BREAKFAST", title: "Breakfast Counter", subtitle: "Morning Service (07:30 – 09:30)", badge: "Shift 1 • Breakfast" },
-      { mealType: "LUNCH", title: "Lunch Counter", subtitle: "Afternoon Meal Service (11:30 – 13:30)", badge: "Shift 1 • Lunch" },
+      { mealType: "LUNCH", title: "Lunch Counter", subtitle: "Afternoon Meal Service (12:00 – 14:30)", badge: "Shift 1 • Lunch" },
     ],
   },
   GENERAL: {
     title: "General Shift",
-    window: "08:30 – 17:00",
+    window: "08:00 – 17:00",
     schedule: "Office Breakfast • Staff Lunch",
     icon: Sun,
     iconTone: "bg-amber-100 text-amber-700",
@@ -108,25 +110,25 @@ const SHIFT_META = {
     ],
   },
   SHIFT_2: {
-    title: "Shift 2",
-    window: "14:00 – 22:00",
-    schedule: "Snacks 16:00 • Dinner 19:30",
+    title: "2nd Shift",
+    window: "15:30 – 00:30",
+    schedule: "Snacks 16:30 • Dinner 20:00",
     icon: Layers,
     iconTone: "bg-sky-100 text-sky-700",
     meals: [
-      { mealType: "SNACKS", title: "Snacks Counter", subtitle: "Afternoon Refreshment (16:00 – 17:30)", badge: "Shift 2 • Snacks" },
-      { mealType: "DINNER", title: "Dinner Counter", subtitle: "Evening Meal Service (19:30 – 21:30)", badge: "Shift 2 • Dinner" },
+      { mealType: "SNACKS", title: "Snacks Counter", subtitle: "Afternoon Refreshment (16:30 – 18:00)", badge: "Shift 2 • Snacks" },
+      { mealType: "DINNER", title: "Dinner Counter", subtitle: "Evening Meal Service (20:00 – 22:30)", badge: "Shift 2 • Dinner" },
     ],
   },
   SHIFT_3: {
-    title: "Shift 3 Night",
-    window: "22:00 – 06:00",
-    schedule: "Night Snacks • Midnight Dinner",
+    title: "3rd Shift",
+    window: "00:30 – 06:00",
+    schedule: "Night Snacks • Late Night Meal",
     icon: Moon,
     iconTone: "bg-slate-200 text-navy",
     meals: [
-      { mealType: "SNACKS", title: "Night Snacks Counter", subtitle: "Night Shift Refreshments", badge: "Shift 3 • Night Snacks" },
-      { mealType: "DINNER", title: "Night Dinner Counter", subtitle: "Late Night Meal Service", badge: "Shift 3 • Night Dinner" },
+      { mealType: "SNACKS", title: "Night Snacks Counter", subtitle: "Night Shift Refreshments (00:30 – 02:30)", badge: "Shift 3 • Night Snacks" },
+      { mealType: "DINNER", title: "Night Dinner Counter", subtitle: "Late Night Meal Service (02:30 – 05:30)", badge: "Shift 3 • Night Dinner" },
     ],
   },
 };
@@ -213,9 +215,13 @@ function formatTime(isoString) {
 }
 
 export default function OperatorCountersPage() {
+  const {
+    selectedDate: date,
+    setSelectedDate: setDate,
+    todayStr,
+    goToToday,
+  } = useISTDateState();
   const [currentUser, setCurrentUser] = useState(null);
-  const [date, setDate] = useState("");
-  const [todayStr, setTodayStr] = useState("");
   const [activeTab, setActiveTab] = useState("SHIFT_1");
   const [activeVipTab, setActiveVipTab] = useState("BREAKFAST");
   const [logs, setLogs] = useState([]);
@@ -230,9 +236,6 @@ export default function OperatorCountersPage() {
   const [formsByShift, setFormsByShift] = useState(createInitialShiftForms);
 
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setTodayStr(today);
-    setDate(today);
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
@@ -979,13 +982,14 @@ export default function OperatorCountersPage() {
             <input
               type="date"
               value={date}
+              max={todayStr || undefined}
               onChange={(e) => setDate(e.target.value)}
               className="flex-1 bg-transparent text-xs sm:text-sm font-mono font-semibold text-slate-900 focus:outline-none tabular-nums"
             />
             {todayStr && date !== todayStr && (
               <button
                 type="button"
-                onClick={() => setDate(todayStr)}
+                onClick={goToToday}
                 className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
               >
                 Today
@@ -1004,6 +1008,12 @@ export default function OperatorCountersPage() {
           </button>
         </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={date}
+        todayStr={todayStr}
+        onBackToToday={goToToday}
+      />
 
       {/* FEEDBACK & ERROR BANNERS */}
       {feedback && (

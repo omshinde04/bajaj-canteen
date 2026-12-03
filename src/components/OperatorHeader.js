@@ -17,24 +17,20 @@ import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
 import { logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
+import { getCurrentISTShiftStatus, PLANT_SHIFTS } from "@/lib/shift-schedule";
 
 export default function OperatorHeader() {
   const router = useRouter();
   const { toggle } = useSidebar();
   const [currentTime, setCurrentTime] = useState("");
+  const [shiftStatus, setShiftStatus] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString("en-IN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        })
-      );
+      const status = getCurrentISTShiftStatus();
+      setCurrentTime(status.time24hSeconds);
+      setShiftStatus(status);
     };
     updateTime();
     const timer = setInterval(updateTime, 1000);
@@ -84,9 +80,13 @@ export default function OperatorHeader() {
       <div className="hidden md:flex items-center gap-2 sm:gap-3 px-3 py-1 rounded-full bg-primary-soft border border-primary-border text-xs text-brand font-mono">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span className="text-navy font-bold">Shift 1 &amp; Gen</span>
+          <span className="text-navy font-bold">
+            {shiftStatus?.shortLabel || PLANT_SHIFTS.SHIFT_1.shortName}
+          </span>
           <span className="text-brand/40 hidden sm:inline">•</span>
-          <span className="text-brand hidden sm:inline">06:00 – 14:00</span>
+          <span className="text-brand hidden sm:inline">
+            {shiftStatus?.window24h || PLANT_SHIFTS.SHIFT_1.window24h}
+          </span>
         </div>
         <div className="w-px h-3.5 bg-primary-border hidden lg:block" />
         <div className="hidden lg:flex items-center gap-1.5 text-brand">

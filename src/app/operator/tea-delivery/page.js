@@ -46,10 +46,18 @@ import {
   UploadSuccessBadge,
   getUploadStageText,
 } from "@/components/PhotoUploadStatus";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 export default function TeaDeliveryOperatorPage() {
+  const {
+    selectedDate: date,
+    setSelectedDate: setDate,
+    todayStr,
+    yesterdayStr,
+    goToToday,
+  } = useISTDateState();
   const [currentUser, setCurrentUser] = useState(null);
-  const [date, setDate] = useState("");
   const [data, setData] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +91,6 @@ export default function TeaDeliveryOperatorPage() {
   }, [date]);
 
   useEffect(() => {
-    setDate(new Date().toISOString().split("T")[0]);
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
@@ -262,21 +269,13 @@ export default function TeaDeliveryOperatorPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs shadow-xs flex-1 sm:flex-none">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <input
-              type="date"
-              value={date}
-              max={new Date().toISOString().split("T")[0]}
-              onChange={(e) => {
-                const val = e.target.value;
-                const today = new Date().toISOString().split("T")[0];
-                if (val > today) return;
-                setDate(val);
-              }}
-              className="bg-transparent text-slate-900 font-mono text-xs focus:outline-none w-full"
-            />
-          </div>
+          <DateFilterControl
+            selectedDate={date}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            onDateChange={setDate}
+            compact
+          />
 
           <Button
             onClick={() => setDeliveryModalOpen(true)}
@@ -291,6 +290,12 @@ export default function TeaDeliveryOperatorPage() {
           </Button>
         </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={date}
+        todayStr={todayStr}
+        onBackToToday={goToToday}
+      />
 
       {/* 4 TOP AUTOMATED KPI CARDS (2-GRID ON MOBILE) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

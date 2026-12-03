@@ -65,7 +65,12 @@ export function PwaPlatformProvider({ children }) {
 
     // 5. Register static PWA & Web Push service worker
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          reg?.update?.().catch(() => {});
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -136,7 +141,7 @@ export function PwaPlatformProvider({ children }) {
                 />
                 <div>
                   <div className="text-base font-bold text-navy">
-                    Install Savora Canteen OS
+                    Install Savora Canteen
                   </div>
                   <div className="text-xs text-slate-500">
                     Launch fullscreen from your Home Screen

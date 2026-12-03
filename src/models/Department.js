@@ -19,7 +19,7 @@ const DepartmentSchema = new mongoose.Schema(
       type: String,
       required: [true, "Plant / Location is required"],
       trim: true,
-      default: "Bajaj Auto Main Facility",
+      default: "Bajaj Plant II",
     },
     description: {
       type: String,

@@ -103,7 +103,7 @@ export default function SavoraSplash({ durationMs = 2200 }) {
           style={{ animationDelay: "140ms" }}
         >
           <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-[0.22em] text-amber-300/95">
-            Savora Hospitality &bull; Canteen OS
+            Savora Hospitality &bull; Bajaj Plant II
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-white">

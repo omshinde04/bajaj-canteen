@@ -26,9 +26,22 @@ import {
   RefreshCw,
   FileDown,
   PieChart,
+  Calendar,
 } from "lucide-react";
+import { getISTDateStr, getISTMonthStr } from "@/lib/ist-date";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 export default function AdminDashboardPage() {
+  const {
+    selectedDate,
+    setSelectedDate,
+    todayStr,
+    yesterdayStr,
+    isToday,
+    goToToday,
+  } = useISTDateState();
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState(null);
   const [teaDeliveryData, setTeaDeliveryData] = useState(null);
@@ -42,14 +55,33 @@ export default function AdminDashboardPage() {
   const [submittingTea, setSubmittingTea] = useState(false);
   const [allDepartments, setAllDepartments] = useState([]);
 
+  useEffect(() => {
+    if (selectedDate && !selectedMonth) {
+      setSelectedMonth(selectedDate.slice(0, 7));
+    }
+  }, [selectedDate, selectedMonth]);
+
   const fetchDashboardData = async () => {
+    if (!selectedDate) return;
     setLoading(true);
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const targetDate = selectedDate || getISTDateStr();
+      const targetMonth = selectedMonth || targetDate.slice(0, 7);
+      const summaryQuery =
+        chartPeriod === "monthly"
+          ? `type=monthly&month=${encodeURIComponent(targetMonth)}`
+          : `type=daily&date=${encodeURIComponent(targetDate)}`;
+      const teaQuery =
+        chartPeriod === "monthly"
+          ? `month=${encodeURIComponent(targetMonth)}`
+          : `date=${encodeURIComponent(targetDate)}`;
+
       const [repRes, teaRes, otRes] = await Promise.all([
-        fetch(`/api/reports/summary?type=${chartPeriod}`, { cache: "no-store" }).then((r) => r.json()),
-        fetch(`/api/tea-delivery?date=${todayStr}`, { cache: "no-store" }).then((r) => r.json()),
-        fetch(`/api/overtime?date=${todayStr}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/reports/summary?${summaryQuery}`, { cache: "no-store" }).then((r) => r.json()),
+        fetch(`/api/tea-delivery?${teaQuery}`, { cache: "no-store" }).then((r) => r.json()),
+        fetch(`/api/overtime?date=${encodeURIComponent(targetDate)}`, { cache: "no-store" })
+          .then((r) => r.json())
+          .catch(() => ({})),
       ]);
 
       if (repRes.success) setReportData(repRes);
@@ -69,21 +101,23 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [chartPeriod]);
+    if (selectedDate) {
+      fetchDashboardData();
+    }
+  }, [chartPeriod, selectedDate, selectedMonth]);
 
   const handleQuickLogTea = async (e) => {
     e.preventDefault();
     if (!selectedDeptId || !deliveredLitersInput) return;
     setSubmittingTea(true);
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const targetDate = selectedDate || getISTDateStr();
       const res = await fetch("/api/tea-delivery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           departmentId: selectedDeptId,
-          date: todayStr,
+          date: targetDate,
           shift: shiftInput,
           session: sessionInput,
           deliveredLiters: Number(deliveredLitersInput),
@@ -129,6 +163,27 @@ export default function AdminDashboardPage() {
         subtitle="Live checksheet compliance, kettle tea logistics & shift dispatch"
         actions={
           <>
+            {chartPeriod === "monthly" ? (
+              <div className="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl px-2.5 h-9 sm:h-10 shadow-2xs">
+                <Calendar className="w-3.5 h-3.5 text-brand shrink-0" />
+                <input
+                  type="month"
+                  value={selectedMonth || ""}
+                  max={getISTMonthStr()}
+                  onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                  aria-label="Filter dashboard month"
+                  className="bg-transparent text-xs font-mono font-semibold text-slate-900 focus:outline-none cursor-pointer"
+                />
+              </div>
+            ) : (
+              <DateFilterControl
+                selectedDate={selectedDate}
+                todayStr={todayStr}
+                yesterdayStr={yesterdayStr}
+                onDateChange={setSelectedDate}
+              />
+            )}
+
             <Button
               variant="default"
               size="default"
@@ -145,7 +200,7 @@ export default function AdminDashboardPage() {
               asChild
               className="flex-1 sm:flex-none"
             >
-              <Link href="/admin/reports">
+              <Link href={`/admin/reports${selectedDate ? `?date=${selectedDate}` : ""}`}>
                 <FileDown className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Reports</span>
               </Link>
@@ -164,6 +219,14 @@ export default function AdminDashboardPage() {
           </>
         }
       />
+
+      {chartPeriod === "daily" && (
+        <HistoricalDateBanner
+          selectedDate={selectedDate}
+          todayStr={todayStr}
+          onBackToToday={goToToday}
+        />
+      )}
 
       {/* TOP KPI CARDS (2-COL GRID ON MOBILE, 4-COL ON DESKTOP) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
@@ -274,7 +337,7 @@ export default function AdminDashboardPage() {
                     : "text-slate-500 hover:text-slate-900"
                 }`}
               >
-                Today
+                {isToday ? "Today" : "Daily"}
               </button>
               <button
                 onClick={() => setChartPeriod("monthly")}
@@ -645,9 +708,10 @@ export default function AdminDashboardPage() {
                   onChange={(e) => setShiftInput(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 text-xs focus:outline-none focus:border-amber-600 focus:bg-white"
                 >
-                  <option value="SHIFT_1">Shift 1</option>
-                  <option value="GENERAL">General</option>
-                  <option value="SHIFT_2">Shift 2</option>
+                  <option value="SHIFT_1">First Shift (06:30 - 15:30)</option>
+                  <option value="GENERAL">General (08:00 - 17:00)</option>
+                  <option value="SHIFT_2">2nd Shift (15:30 - 00:30)</option>
+                  <option value="SHIFT_3">3rd Shift (00:30 - 06:00)</option>
                 </select>
               </div>
 

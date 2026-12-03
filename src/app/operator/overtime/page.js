@@ -26,12 +26,14 @@ import {
   Plus,
   ChevronRight,
 } from "lucide-react";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { HistoricalDateBanner } from "@/components/DateFilterControl";
 
 const SHIFTS = [
-  { id: "GENERAL", short: "General", name: "General Shift", hours: "08:30 – 17:00" },
-  { id: "SHIFT_1", short: "Shift 1", name: "Shift 1", hours: "06:00 – 14:00" },
-  { id: "SHIFT_2", short: "Shift 2", name: "Shift 2", hours: "14:00 – 22:00" },
-  { id: "SHIFT_3", short: "Shift 3", name: "Shift 3", hours: "22:00 – 06:00" },
+  { id: "GENERAL", short: "General", name: "General Shift", hours: "08:00 – 17:00" },
+  { id: "SHIFT_1", short: "Shift 1", name: "First Shift", hours: "06:30 – 15:30" },
+  { id: "SHIFT_2", short: "Shift 2", name: "2nd Shift", hours: "15:30 – 00:30" },
+  { id: "SHIFT_3", short: "Shift 3", name: "3rd Shift", hours: "00:30 – 06:00" },
 ];
 
 const QUICK_ADD_STEPS = [5, 10, 25];
@@ -144,7 +146,12 @@ function HeadcountStepperCard({
 }
 
 export default function OvertimeOperatorPage() {
-  const [date, setDate] = useState("");
+  const {
+    selectedDate: date,
+    setSelectedDate: setDate,
+    todayStr: todayMax,
+    goToToday,
+  } = useISTDateState();
   const [selectedShift, setSelectedShift] = useState("GENERAL");
   const [selectedDeptId, setSelectedDeptId] = useState("");
   const [twoHourCount, setTwoHourCount] = useState(0);
@@ -162,7 +169,6 @@ export default function OvertimeOperatorPage() {
   const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
-    setDate(new Date().toISOString().split("T")[0]);
     const cached = getCachedUser();
     if (cached) {
       setCurrentUser(cached);
@@ -334,7 +340,6 @@ export default function OvertimeOperatorPage() {
     );
   }
 
-  const todayMax = new Date().toISOString().split("T")[0];
   const loggedShiftCount = Object.keys(shiftLogMap).length;
   const currentShiftObj = SHIFTS.find((s) => s.id === selectedShift) || SHIFTS[0];
 
@@ -370,13 +375,22 @@ export default function OvertimeOperatorPage() {
               <input
                 type="date"
                 value={date}
-                max={todayMax}
+                max={todayMax || undefined}
                 onChange={(e) => {
-                  if (e.target.value <= todayMax) setDate(e.target.value);
+                  if (!todayMax || e.target.value <= todayMax) setDate(e.target.value);
                 }}
                 aria-label="Select Overtime Date"
                 className="bg-transparent text-slate-900 font-mono text-xs font-bold focus:outline-none cursor-pointer w-full"
               />
+              {todayMax && date !== todayMax && (
+                <button
+                  type="button"
+                  onClick={goToToday}
+                  className="text-[10px] font-bold text-brand bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer shrink-0"
+                >
+                  Today
+                </button>
+              )}
             </div>
 
             <Button
@@ -392,6 +406,12 @@ export default function OvertimeOperatorPage() {
             </Button>
           </>
         }
+      />
+
+      <HistoricalDateBanner
+        selectedDate={date}
+        todayStr={todayMax}
+        onBackToToday={goToToday}
       />
 
       {/* FEEDBACK TOAST BANNER */}

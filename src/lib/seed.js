@@ -97,25 +97,32 @@ export async function seedDatabase() {
   // 2. Shifts
   const shifts = [
     {
-      name: "Shift A (Morning)",
+      name: "First Shift",
       code: "SHIFT_A",
-      startTime: "06:00",
-      endTime: "14:00",
-      description: "Morning operational shift",
+      startTime: "06:30",
+      endTime: "15:30",
+      description: "First shift operational window (6:30 AM – 3:30 PM)",
     },
     {
-      name: "Shift B (Evening)",
+      name: "2nd Shift",
       code: "SHIFT_B",
-      startTime: "14:00",
-      endTime: "22:00",
-      description: "Evening operational shift",
+      startTime: "15:30",
+      endTime: "00:30",
+      description: "Second shift operational window (3:30 PM – 12:30 AM)",
     },
     {
-      name: "Shift C (Night)",
+      name: "3rd Shift",
       code: "SHIFT_C",
-      startTime: "22:00",
+      startTime: "00:30",
       endTime: "06:00",
-      description: "Overnight sanitization shift",
+      description: "Third shift operational window (12:30 AM – 6:00 AM)",
+    },
+    {
+      name: "General Shift",
+      code: "GENERAL",
+      startTime: "08:00",
+      endTime: "17:00",
+      description: "General plant operational window (8:00 AM – 5:00 PM)",
     },
   ];
 

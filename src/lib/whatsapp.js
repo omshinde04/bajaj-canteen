@@ -4,6 +4,7 @@ import {
   generateExcelWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
+import { getISTDateStr } from "@/lib/ist-date";
 
 /**
  * META WHATSAPP BUSINESS CLOUD API INTEGRATION UTILITY (OPTION A)
@@ -383,7 +384,7 @@ export async function sendWhatsAppReportMessage({
   const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
-  const date = dateStr || new Date().toISOString().split("T")[0];
+  const date = dateStr || getISTDateStr();
   const hostUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || "http://localhost:3000";
 
   let auditData = reportData;
@@ -473,7 +474,7 @@ export async function sendWhatsAppReportMessage({
     `• Verified By: HACCP Quality Officer`,
     `• Authorized By: Bajaj Auto Plant II Admin`,
     ``,
-    `_Generated automatically via Savora Canteen Operations OS 2.0_`
+    `_Generated automatically for Bajaj Plant II Canteen Operations_`
   );
 
   const fullReportText = fullReportLines.join("\n");
@@ -624,7 +625,7 @@ export async function sendWhatsAppReportMessage({
 export function formatDailyReportParameters(summary = {}, recipientName = "Manager", dateStr = "") {
   return [
     recipientName || "Operations Manager",                                  // {{1}} Recipient Name
-    dateStr || new Date().toISOString().split("T")[0],                      // {{2}} Date
+    dateStr || getISTDateStr(),                      // {{2}} Date
     `${summary.fillupPercentage || 0}%`,                                    // {{3}} Checksheets SLA
     `${summary.totalDeliveredLiters || 0}L`,                                // {{4}} Tea Delivered
     `${summary.totalConsumedLiters || 0}L`,                                 // {{5}} Tea Consumed

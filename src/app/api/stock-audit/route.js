@@ -4,6 +4,7 @@ import StockAudit from "@/models/StockAudit";
 import Notification from "@/models/Notification";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDateStr } from "@/lib/ist-date";
 
 const PRODUCTS = [
   { id: "parle-g", name: "Parle-G" },
@@ -22,7 +23,7 @@ export async function GET(req) {
 
     await connectDB();
     const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const date = searchParams.get("date") || getISTDateStr();
     const productId = searchParams.get("productId");
 
     // Helper: find previous date closing stock for automatic carry-over
@@ -151,7 +152,7 @@ export async function POST(req) {
       );
     }
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getISTDateStr();
     if (date > todayStr) {
       return NextResponse.json(
         { error: `Cannot record stock audit for future date (${date}). Maximum allowable date is today (${todayStr}).` },

@@ -8,7 +8,7 @@ function getSmtpConfig() {
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
   const fromEmail = process.env.SMTP_FROM_EMAIL?.trim() || user || "noreply@bajajcanteen.local";
-  const fromName = process.env.SMTP_FROM_NAME?.trim() || "Bajaj Canteen Operations OS";
+  const fromName = process.env.SMTP_FROM_NAME?.trim() || "Bajaj Plant II Canteen";
 
   return { host, port, user, pass, fromEmail, fromName };
 }
@@ -156,7 +156,7 @@ export async function sendAdminOtpEmail({
             <td style="padding:26px;">
               <p style="margin:0 0 10px 0;font-size:14px;color:#0F172A;">Hello <strong>${safeName}</strong>,</p>
               <p style="margin:0 0 20px 0;font-size:13px;line-height:1.6;color:#475569;">
-                A request was initiated to authorize your <strong>${isUpdate ? "admin account password update" : "admin password reset"}</strong> for <strong>Bajaj Auto Plant II Canteen Operations OS</strong>. Enter the 6-digit verification code below:
+                A request was initiated to authorize your <strong>${isUpdate ? "admin account password update" : "admin password reset"}</strong> for <strong>Bajaj Plant II Canteen Portal</strong>. Enter the 6-digit verification code below:
               </p>
 
               <!-- OTP Box -->
@@ -186,7 +186,7 @@ export async function sendAdminOtpEmail({
           <tr>
             <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px 26px;text-align:center;">
               <div style="font-size:11px;font-weight:700;color:#475569;">Bajaj Auto Limited &bull; Bajaj Auto Plant II</div>
-              <div style="font-size:10px;color:#94A3B8;margin-top:3px;">Canteen Operations OS 2.0 &bull; Requested ${timestamp} IST</div>
+              <div style="font-size:10px;color:#94A3B8;margin-top:3px;">Bajaj Plant II Canteen Portal &bull; Requested ${timestamp} IST</div>
             </td>
           </tr>
         </table>
@@ -638,7 +638,7 @@ export async function sendOperationsReportEmail({
           <tr>
             <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:16px 28px;text-align:center;">
               <div style="font-size:11px;font-weight:700;color:#334155;">Bajaj Auto Limited &bull; Bajaj Auto Plant II</div>
-              <div style="font-size:10px;color:#94A3B8;margin-top:4px;">Generated automatically via Bajaj Canteen Operations OS 2.0 &bull; Confidential Internal Record</div>
+              <div style="font-size:10px;color:#94A3B8;margin-top:4px;">Generated automatically for Bajaj Plant II Canteen Operations &bull; Confidential Internal Record</div>
             </td>
           </tr>
 

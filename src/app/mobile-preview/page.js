@@ -203,7 +203,7 @@ export default function MobilePwaPreviewPage() {
                     </div>
                     <div>
                       <div className="text-base font-bold text-slate-900">
-                        Bajaj Canteen OS
+                        Bajaj Plant II Canteen
                       </div>
                       <div className="text-xs text-slate-500">
                         {platform === "ios"

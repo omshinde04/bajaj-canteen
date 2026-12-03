@@ -24,6 +24,7 @@ import {
 import { useSidebar } from "@/components/SidebarContext";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
+import { getCurrentISTShiftStatus, PLANT_SHIFTS } from "@/lib/shift-schedule";
 
 export default function OperatorSidebar() {
   const pathname = usePathname();
@@ -32,6 +33,9 @@ export default function OperatorSidebar() {
 
   const [user, setUser] = useState(null);
   const [shiftProgress, setShiftProgress] = useState(65);
+  const [shiftLabel, setShiftLabel] = useState(
+    `${PLANT_SHIFTS.SHIFT_1.name} (${PLANT_SHIFTS.SHIFT_1.startTime} - ${PLANT_SHIFTS.SHIFT_1.endTime})`
+  );
   const [currentTime, setCurrentTime] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -46,23 +50,12 @@ export default function OperatorSidebar() {
       if (active) setUser(resolvedUser);
     });
 
-    // Calculate live shift progress & time
+    // Calculate live IST shift progress & active shift window
     const updateShiftTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString("en-IN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      );
-
-      // Shift 1 runs from 06:00 to 14:00 (8 hours)
-      const currentHours = now.getHours() + now.getMinutes() / 60;
-      let progress = Math.round(((currentHours - 6) / 8) * 100);
-      if (progress < 0) progress = 10;
-      if (progress > 100) progress = 100;
-      setShiftProgress(progress);
+      const status = getCurrentISTShiftStatus();
+      setCurrentTime(status.time24h);
+      setShiftProgress(status.progress);
+      setShiftLabel(`${status.name} (${status.startTime} - ${status.endTime})`);
     };
 
     updateShiftTime();
@@ -299,7 +292,7 @@ export default function OperatorSidebar() {
 
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] font-medium text-slate-600">
-              <span>Shift 1 Active (06:00 - 14:00)</span>
+              <span>{shiftLabel}</span>
               <span className="font-mono text-brand font-bold">{shiftProgress}%</span>
             </div>
             <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">

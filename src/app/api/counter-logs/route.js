@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import CounterLog from "@/models/CounterLog";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDateStr } from "@/lib/ist-date";
 
 function formatShiftTitle(shift) {
   if (shift === "SHIFT_1") return "Shift 1";
@@ -23,7 +24,7 @@ export async function GET(req) {
 
     await connectDB();
     const { searchParams } = new URL(req.url);
-    const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
+    const date = searchParams.get("date") || getISTDateStr();
     const shift = searchParams.get("shift"); // "SHIFT_1", "GENERAL", "SHIFT_2", "SHIFT_3", "VIP"
 
     const filter = { date };

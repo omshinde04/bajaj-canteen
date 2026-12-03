@@ -4,6 +4,7 @@ import Notification from "@/models/Notification";
 import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDayRange, isValidDateStr } from "@/lib/ist-date";
 
 export async function GET(req) {
   try {
@@ -16,11 +17,18 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const channel = searchParams.get("channel"); // NORMAL, WHATSAPP, EMAIL
     const direction = searchParams.get("direction"); // INCOMING, OUTGOING
+    const dateParam = searchParams.get("date"); // YYYY-MM-DD or "ALL"
     const search = searchParams.get("search")?.trim() || "";
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "10", 10)));
 
-    const query = {};
+    const dateQuery = {};
+    if (dateParam && dateParam !== "ALL" && isValidDateStr(dateParam)) {
+      const { start, end } = getISTDayRange(dateParam);
+      dateQuery.createdAt = { $gte: start, $lte: end };
+    }
+
+    const query = { ...dateQuery };
     if (channel && channel !== "ALL") query.channel = channel;
     if (direction && direction !== "ALL") query.direction = direction;
     if (search) {
@@ -40,10 +48,10 @@ export async function GET(req) {
           .skip((page - 1) * limit)
           .limit(limit)
           .lean(),
-        Notification.countDocuments({ isRead: false }),
-        Notification.countDocuments(),
-        Notification.countDocuments({ direction: "INCOMING" }),
-        Notification.countDocuments({ direction: "OUTGOING" }),
+        Notification.countDocuments({ ...dateQuery, isRead: false }),
+        Notification.countDocuments(dateQuery),
+        Notification.countDocuments({ ...dateQuery, direction: "INCOMING" }),
+        Notification.countDocuments({ ...dateQuery, direction: "OUTGOING" }),
       ]);
 
     const totalPages = Math.max(1, Math.ceil(totalMatching / limit));

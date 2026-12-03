@@ -1,4 +1,4 @@
-const CACHE_NAME = "savora-canteen-pwa-v4";
+const CACHE_NAME = "savora-canteen-pwa-v5";
 const STATIC_ASSETS = [
   "/icons/apple-touch-icon.png",
   "/icons/savora-192.png",
@@ -32,9 +32,13 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  const isLocalDev =
+    self.location.hostname === "localhost" ||
+    self.location.hostname === "127.0.0.1";
 
-  // Never intercept or cache API calls, auth endpoints, or Next.js data requests
+  // Never intercept or cache API calls, auth endpoints, Next.js HMR, or local dev bundles
   if (
+    isLocalDev ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/_next/webpack-hmr")

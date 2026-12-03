@@ -16,12 +16,12 @@ const ShiftSchema = new mongoose.Schema(
     },
     startTime: {
       type: String,
-      required: [true, "Start time (HH:MM) is required"], // e.g. "06:00"
+      required: [true, "Start time (HH:MM) is required"], // e.g. "06:30"
       match: [/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"],
     },
     endTime: {
       type: String,
-      required: [true, "End time (HH:MM) is required"], // e.g. "14:00"
+      required: [true, "End time (HH:MM) is required"], // e.g. "15:30"
       match: [/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"],
     },
     description: {

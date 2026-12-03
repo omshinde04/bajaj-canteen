@@ -43,6 +43,8 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 // Relative time formatting helper
 function timeAgo(dateString) {
@@ -89,6 +91,13 @@ function getTopicIcon(title = "", message = "", channel = "NORMAL") {
 }
 
 export default function NotificationsPage() {
+  const {
+    selectedDate,
+    setSelectedDate,
+    todayStr,
+    yesterdayStr,
+    goToToday,
+  } = useISTDateState();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterChannel, setFilterChannel] = useState("ALL");
@@ -112,11 +121,13 @@ export default function NotificationsPage() {
   });
 
   const fetchNotifications = async () => {
+    if (!selectedDate) return;
     setLoading(true);
     try {
       const params = new URLSearchParams({
         channel: filterChannel,
         direction: filterDirection,
+        date: selectedDate,
         page: String(currentPage),
         limit: String(pageSize),
       });
@@ -148,8 +159,10 @@ export default function NotificationsPage() {
   };
 
   useEffect(() => {
-    fetchNotifications();
-  }, [filterChannel, filterDirection, currentPage, pageSize]);
+    if (selectedDate) {
+      fetchNotifications();
+    }
+  }, [filterChannel, filterDirection, selectedDate, currentPage, pageSize]);
 
   // Handle Search submit
   const handleSearchSubmit = (e) => {
@@ -243,6 +256,17 @@ export default function NotificationsPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <DateFilterControl
+            selectedDate={selectedDate}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            onDateChange={(val) => {
+              setSelectedDate(val);
+              setCurrentPage(1);
+            }}
+            allowAll
+          />
+
           <Button
             variant="default"
             size="default"
@@ -275,6 +299,15 @@ export default function NotificationsPage() {
           </Button>
         </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={selectedDate}
+        todayStr={todayStr}
+        onBackToToday={() => {
+          goToToday();
+          setCurrentPage(1);
+        }}
+      />
 
       {/* DEVICE PUSH BANNER */}
       <PushNotificationBanner variant="banner" />

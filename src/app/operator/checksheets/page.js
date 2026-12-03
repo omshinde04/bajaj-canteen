@@ -24,8 +24,19 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { getISTDateStr } from "@/lib/ist-date";
+import { useISTDateState } from "@/hooks/useIstDate";
+import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
 
 export default function OperatorChecksheetsPage() {
+  const {
+    selectedDate,
+    setSelectedDate,
+    todayStr,
+    yesterdayStr,
+    isHistorical,
+    goToToday,
+  } = useISTDateState();
   const [currentUser, setCurrentUser] = useState(null);
   const [checkSheets, setCheckSheets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -37,11 +48,14 @@ export default function OperatorChecksheetsPage() {
   const itemsPerPage = 9;
 
   const fetchData = async () => {
+    const targetDate = selectedDate || getISTDateStr();
     try {
       setLoading(true);
       const [csRes, subRes] = await Promise.all([
-        fetch("/api/checksheets").then((r) => r.json()).catch(() => ({})),
-        fetch("/api/submissions").then((r) => r.json()).catch(() => ({})),
+        fetch("/api/checksheets", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/submissions?date=${encodeURIComponent(targetDate)}&limit=200`, { cache: "no-store" })
+          .then((r) => r.json())
+          .catch(() => ({})),
       ]);
 
       setCheckSheets(csRes.checkSheets || []);
@@ -54,7 +68,6 @@ export default function OperatorChecksheetsPage() {
   };
 
   useEffect(() => {
-    fetchData();
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
@@ -62,6 +75,12 @@ export default function OperatorChecksheetsPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (selectedDate) {
+      fetchData();
+    }
+  }, [selectedDate]);
 
   // Map each checksheet with today's execution status
   const mappedSheets = checkSheets.map((cs) => {
@@ -181,7 +200,7 @@ export default function OperatorChecksheetsPage() {
   return (
     <div className="space-y-5 w-full min-w-0 max-w-7xl mx-auto pb-2">
       {/* Top Banner */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-navy text-white flex items-center justify-center shrink-0">
@@ -194,17 +213,39 @@ export default function OperatorChecksheetsPage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchData}
-          disabled={loading}
-          className="border-slate-200 self-start sm:self-auto"
-        >
-          <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin text-brand" : ""}`} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <DateFilterControl
+            selectedDate={selectedDate}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            onDateChange={(val) => {
+              setSelectedDate(val);
+              setCurrentPage(1);
+            }}
+            compact
+          />
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchData}
+            disabled={loading}
+            className="border-slate-200"
+          >
+            <RotateCcw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin text-brand" : ""}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
+
+      <HistoricalDateBanner
+        selectedDate={selectedDate}
+        todayStr={todayStr}
+        onBackToToday={() => {
+          goToToday();
+          setCurrentPage(1);
+        }}
+      />
 
       {/* KPI Overview Strip (2-Grid on Mobile) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
@@ -445,25 +486,31 @@ export default function OperatorChecksheetsPage() {
                   <div className="text-[11px] text-slate-500">
                     SLA: {sheet.slaHours ? `${sheet.slaHours}h target` : "2h target"}
                   </div>
-                  <Link href={`/operator/execute/${sheet._id}`}>
-                    <Button
-                      size="sm"
-                      className={`text-xs font-semibold h-8 px-3 ${
-                        sheet.taskStatus === "COMPLETED"
-                          ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                          : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-                      }`}
-                    >
-                      {sheet.taskStatus === "COMPLETED" ? (
-                        <>View Entry →</>
-                      ) : (
-                        <>
-                          <Camera className="w-3.5 h-3.5 mr-1.5" />
-                          Execute →
-                        </>
-                      )}
-                    </Button>
-                  </Link>
+                  {isHistorical && sheet.taskStatus === "DUE" ? (
+                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
+                      Not Logged
+                    </span>
+                  ) : (
+                    <Link href={`/operator/execute/${sheet._id}`}>
+                      <Button
+                        size="sm"
+                        className={`text-xs font-semibold h-8 px-3 ${
+                          sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW"
+                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                        }`}
+                      >
+                        {sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW" ? (
+                          <>View Entry →</>
+                        ) : (
+                          <>
+                            <Camera className="w-3.5 h-3.5 mr-1.5" />
+                            Execute →
+                          </>
+                        )}
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </div>
             );

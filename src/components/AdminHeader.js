@@ -15,6 +15,7 @@ import { useSidebar } from "@/components/SidebarContext";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
 import { logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
+import { getCurrentISTShiftStatus, PLANT_SHIFTS } from "@/lib/shift-schedule";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function AdminHeader() {
   const [headerSearch, setHeaderSearch] = useState("");
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [otpToast, setOtpToast] = useState("");
+  const [shiftStatus, setShiftStatus] = useState(null);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -34,6 +36,11 @@ export default function AdminHeader() {
         }
       })
       .catch(() => {});
+
+    const syncShift = () => setShiftStatus(getCurrentISTShiftStatus());
+    syncShift();
+    const timer = setInterval(syncShift, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   const handleLogout = async () => {
@@ -95,8 +102,12 @@ export default function AdminHeader() {
         {/* Live Shift Pill (Responsive) */}
         <div className="hidden xs:flex sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] sm:text-xs text-slate-700 shrink-0">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-          <span className="font-semibold text-slate-900">Shift A</span>
-          <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">(06:00 – 14:00)</span>
+          <span className="font-semibold text-slate-900">
+            {shiftStatus?.shortName || PLANT_SHIFTS.SHIFT_1.name}
+          </span>
+          <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
+            ({shiftStatus?.window24h || PLANT_SHIFTS.SHIFT_1.window24h})
+          </span>
         </div>
       </div>
 

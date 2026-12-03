@@ -46,6 +46,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { uploadEvidencePhoto } from "@/lib/image-upload";
+import { getISTDateStr } from "@/lib/ist-date";
 import {
   UploadSpinner,
   UploadSuccessBadge,
@@ -89,7 +90,7 @@ export default function TeaLogisticsAdminPage() {
   const [previewPhoto, setPreviewPhoto] = useState(null);
 
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getISTDateStr();
     setDate(today);
     setMonth(today.slice(0, 7)); // "YYYY-MM"
   }, []);
@@ -1094,9 +1095,10 @@ export default function TeaLogisticsAdminPage() {
                   onChange={(e) => setDispatchForm((p) => ({ ...p, shift: e.target.value }))}
                   className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 >
-                  <option value="SHIFT_1">Shift 1 (06:00 - 14:00)</option>
-                  <option value="GENERAL">General Shift (08:30 - 17:00)</option>
-                  <option value="SHIFT_2">Shift 2 (14:00 - 22:00)</option>
+                  <option value="SHIFT_1">First Shift (06:30 - 15:30)</option>
+                  <option value="GENERAL">General Shift (08:00 - 17:00)</option>
+                  <option value="SHIFT_2">2nd Shift (15:30 - 00:30)</option>
+                  <option value="SHIFT_3">3rd Shift (00:30 - 06:00)</option>
                 </select>
               </div>
 

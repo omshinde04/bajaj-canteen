@@ -8,6 +8,7 @@ import CheckSheet from "@/models/CheckSheet";
 import { requirePermission } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
 import { createAndDispatchNotification } from "@/lib/web-push";
+import { getISTDayRange, getISTCustomRange, isValidDateStr } from "@/lib/ist-date";
 
 
 const createSubmissionSchema = z.object({
@@ -51,14 +52,25 @@ export async function GET(req) {
     const shift = searchParams.get("shift");
     const checkSheetId = searchParams.get("checkSheetId");
     const search = searchParams.get("search");
+    const dateParam = searchParams.get("date"); // e.g. "2026-12-02" or "ALL"
+    const startDateParam = searchParams.get("startDate");
+    const endDateParam = searchParams.get("endDate");
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = Math.min(parseInt(searchParams.get("limit") || "20", 10), 100);
+    const limit = Math.min(parseInt(searchParams.get("limit") || "20", 10), 200);
 
     const filter = {};
     if (status && status !== "ALL") filter.status = status;
     if (department && department !== "ALL") filter.department = department;
     if (shift && shift !== "ALL") filter.shift = shift;
     if (checkSheetId) filter.checkSheet = checkSheetId;
+
+    if (startDateParam && endDateParam && isValidDateStr(startDateParam) && isValidDateStr(endDateParam)) {
+      const { start, end } = getISTCustomRange(startDateParam, endDateParam);
+      filter.submissionDate = { $gte: start, $lte: end };
+    } else if (dateParam && dateParam !== "ALL" && isValidDateStr(dateParam)) {
+      const { start, end } = getISTDayRange(dateParam);
+      filter.submissionDate = { $gte: start, $lte: end };
+    }
 
     const [total, submissions] = await Promise.all([
       Submission.countDocuments(filter),
@@ -87,8 +99,11 @@ export async function GET(req) {
       );
     }
 
-    // Status counts summary for UI tabs
+    // Status counts summary for UI tabs (scoped to active date/department/shift filters without status lock)
+    const countMatch = { ...filter };
+    delete countMatch.status;
     const statusCounts = await Submission.aggregate([
+      ...(Object.keys(countMatch).length > 0 ? [{ $match: countMatch }] : []),
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]);
     const countsMap = {
