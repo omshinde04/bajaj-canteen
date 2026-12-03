@@ -138,7 +138,8 @@ describe("Mobile Excel & Report Photo Links", () => {
 
     const wsPhotos = wb.getWorksheet("Photo Evidence");
     expect(wsPhotos).toBeDefined();
-    const photoRow1UrlCell = wsPhotos.getRow(2).getCell(7);
+    expect(wsPhotos.getRow(1).getCell(1).value).toBe("Photo Preview");
+    const photoRow1UrlCell = wsPhotos.getRow(2).getCell(8);
     expect(photoRow1UrlCell.value).toEqual({ text: p1, hyperlink: p1 });
 
     const wsExecuted = wb.getWorksheet("Executed Checksheets");
@@ -151,5 +152,45 @@ describe("Mobile Excel & Report Photo Links", () => {
     const wsCounters = wb.getWorksheet("Meal Counters");
     expect(wsCounters.getRow(2).getCell(7).value).toEqual({ text: openUrl, hyperlink: openUrl });
     expect(wsCounters.getRow(2).getCell(8).value).toEqual({ text: closeUrl, hyperlink: closeUrl });
+  });
+
+  it("embeds actual JPEG thumbnails into the Photo Evidence tab when embedImages is enabled", async () => {
+    const tinyJpg = Buffer.from(
+      "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+      "base64"
+    );
+    const origFetch = global.fetch;
+    global.fetch = async () => new Response(tinyJpg, { status: 200, headers: { "content-type": "image/jpeg" } });
+    try {
+      const p1 = "https://res.cloudinary.com/demo/image/upload/v1/embed_test.jpg";
+      const buffer = await generateExcelWorkbookBuffer(
+        {
+          date: "2026-12-03",
+          summary: { totalChecksheets: 1, filledChecksheets: 1, pendingChecksheets: 0, fillupPercentage: 100 },
+          photoEvidence: [
+            {
+              module: "Checksheet",
+              reference: "HK-01 • House Keeping",
+              stage: "Checkpoint: Cleanliness",
+              caption: "Verified",
+              capturedBy: "Ram Kale",
+              capturedAt: "03 Dec, 06:58 PM",
+              url: p1,
+            },
+          ],
+        },
+        { embedImages: true }
+      );
+
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buffer);
+      const wsPhotos = wb.getWorksheet("Photo Evidence");
+      const images = wsPhotos.getImages();
+      expect(images).toHaveLength(1);
+      expect(wsPhotos.getRow(2).height).toBe(78);
+      expect(wsPhotos.getRow(2).getCell(8).value).toEqual({ text: p1, hyperlink: p1 });
+    } finally {
+      global.fetch = origFetch;
+    }
   });
 });

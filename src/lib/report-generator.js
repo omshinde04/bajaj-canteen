@@ -59,6 +59,48 @@ function toThumbnailUrl(url) {
   return url;
 }
 
+function toExcelJpegThumbnailUrl(url) {
+  if (!url) return "";
+  if (url.includes("res.cloudinary.com/") && url.includes("/image/upload/")) {
+    if (url.includes("/image/upload/w_")) {
+      return url.replace(/\/image\/upload\/[^/]+\//, "/image/upload/w_320,h_240,c_limit,q_70,f_jpg/");
+    }
+    return url.replace("/image/upload/", "/image/upload/w_320,h_240,c_limit,q_70,f_jpg/");
+  }
+  return url;
+}
+
+function detectExcelImageExtension(buf) {
+  if (!buf || buf.length < 4) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8) return "jpeg";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  return null;
+}
+
+async function fetchExcelThumbnailBuffer(rawUrl, baseUrl = "") {
+  const normalized = normalizePhotoUrl(rawUrl, baseUrl);
+  if (!/^https?:\/\//i.test(normalized)) return null;
+  const targetUrl = toExcelJpegThumbnailUrl(normalized);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(targetUrl, { signal: controller.signal });
+      if (!res.ok) return null;
+      const arrayBuf = await res.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      if (!buffer.length || buffer.length > 512 * 1024) return null;
+      const extension = detectExcelImageExtension(buffer);
+      if (!extension) return null;
+      return { buffer, extension };
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return null;
+  }
+}
+
 function formatPhotoTimeIST(value, fallbackDate = "") {
   if (!value) return fallbackDate || "-";
   const d = new Date(value);
@@ -795,7 +837,10 @@ export function generateExcelBuffer(reportData, options = {}) {
  * Generate a genuine Microsoft Excel (.xlsx) Binary Workbook with styled tables and multi-sheet tabs.
  */
 export async function generateExcelWorkbookBuffer(reportData, options = {}) {
-  const { baseUrl = "" } = options;
+  const {
+    baseUrl = "",
+    embedImages = process.env.NODE_ENV !== "test",
+  } = options;
   const {
     date,
     summary = {},
@@ -1213,15 +1258,16 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     });
   }
 
-  // 7. PHOTO EVIDENCE TAB
+  // 7. PHOTO EVIDENCE TAB (Embed real JPEG thumbnails directly in Column A for mobile viewers + keep clickable URLs)
   const wsPhotos = wb.addWorksheet("Photo Evidence");
   wsPhotos.columns = [
-    { header: "Module", key: "module", width: 18 },
-    { header: "Reference", key: "ref", width: 32 },
+    { header: "Photo Preview", key: "preview", width: 21 },
+    { header: "Module", key: "module", width: 16 },
+    { header: "Reference", key: "ref", width: 30 },
     { header: "Stage / Proof Type", key: "stage", width: 22 },
-    { header: "Caption", key: "caption", width: 34 },
-    { header: "Captured By", key: "by", width: 22 },
-    { header: "Captured At", key: "at", width: 20 },
+    { header: "Caption", key: "caption", width: 32 },
+    { header: "Captured By", key: "by", width: 20 },
+    { header: "Captured At", key: "at", width: 18 },
     { header: "Photo Evidence (Tap / Click URL to Open)", key: "url", width: 64 },
   ];
   wsPhotos.getRow(1).eachCell((cell) => {
@@ -1229,9 +1275,29 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     cell.font = headerFont;
     cell.alignment = { vertical: "middle", horizontal: "center" };
   });
+
   if (xlsxPhotos.length > 0) {
+    const MAX_EMBEDDED_PHOTOS = 40;
+    const embeddedThumbMap = new Map();
+    if (embedImages) {
+      const targetPhotos = xlsxPhotos.slice(0, MAX_EMBEDDED_PHOTOS);
+      const settled = await Promise.allSettled(
+        targetPhotos.map(async (p) => ({
+          url: p.url,
+          img: await fetchExcelThumbnailBuffer(p.url, baseUrl),
+        }))
+      );
+      settled.forEach((entry) => {
+        if (entry.status === "fulfilled" && entry.value?.img) {
+          embeddedThumbMap.set(entry.value.url, entry.value.img);
+        }
+      });
+    }
+
     xlsxPhotos.forEach((p) => {
+      const thumbData = embeddedThumbMap.get(p.url);
       const row = wsPhotos.addRow({
+        preview: thumbData ? "" : "See Link ->",
         module: p.module,
         ref: p.reference,
         stage: p.stage,
@@ -1242,9 +1308,23 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
       });
       row.alignment = { vertical: "middle", wrapText: false };
       setHyperlinkCell(row.getCell("url"), p.url);
+
+      if (thumbData) {
+        row.height = 78;
+        const imageId = wb.addImage({
+          buffer: thumbData.buffer,
+          extension: thumbData.extension,
+        });
+        wsPhotos.addImage(imageId, {
+          tl: { col: 0, row: row.number - 1 },
+          ext: { width: 132, height: 94 },
+          editAs: "oneCell",
+        });
+      }
     });
   } else {
     wsPhotos.addRow({
+      preview: "-",
       module: "-",
       ref: "No operator photos uploaded for this period.",
       stage: "-",
