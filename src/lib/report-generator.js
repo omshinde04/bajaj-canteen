@@ -866,32 +866,18 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
         }))
       : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date, baseUrl });
 
-  // Use native Excel =HYPERLINK() formula so Mobile Excel (iOS/Android), Google Sheets Mobile,
-  // WPS Office, Apple Numbers, and Desktop Excel all open photos without relying on external
-  // OOXML relationship IDs (which mobile viewers often fail to resolve on tap).
-  const setHyperlinkCell = (cell, rawUrl, label = "Open Photo") => {
+  // Native OOXML external hyperlink with full HTTPS URL text so Desktop Excel, Mobile Excel,
+  // Google Sheets, Apple Numbers, and QuickLook/Drive viewers all recognize the link without
+  // failing on un-evaluated =HYPERLINK() formulas.
+  const setHyperlinkCell = (cell, rawUrl, { wrap = false } = {}) => {
     const url = normalizePhotoUrl(rawUrl, baseUrl);
     if (!url || /^data:image\//i.test(url)) {
       cell.value = url ? "Embedded Image" : "-";
       return;
     }
-    const displayText = String(label || "Open Photo").trim();
-    if (url.length <= 245 && displayText.length <= 245) {
-      const escapedUrl = url.replace(/"/g, '""');
-      const escapedLabel = displayText.replace(/"/g, '""');
-      cell.value = {
-        formula: `HYPERLINK("${escapedUrl}", "${escapedLabel}")`,
-        result: displayText,
-      };
-    } else {
-      cell.value = { text: displayText, hyperlink: url, tooltip: url };
-    }
-    cell.font = { color: { argb: "FF0052CC" }, underline: true, bold: displayText !== url };
-    cell.alignment = {
-      vertical: "middle",
-      horizontal: displayText === url ? "left" : "center",
-      wrapText: false,
-    };
+    cell.value = { text: url, hyperlink: url, tooltip: "Open Photo" };
+    cell.font = { color: { argb: "FF0052CC" }, underline: true };
+    cell.alignment = { vertical: "middle", wrapText: wrap };
   };
 
   const headerFill = {
@@ -1053,7 +1039,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
       { header: "Defects Summary", key: "summary", width: 45 },
       { header: "Quality Status", key: "status", width: 18 },
       { header: "Photos Count", key: "photoCount", width: 16 },
-      { header: "Photo Proof", key: "photo", width: 18 },
+      { header: "Photo Proof URL", key: "photo", width: 48 },
     ];
 
     wsExecuted.getRow(1).eachCell((cell) => {
@@ -1100,11 +1086,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
       }
       row.alignment = { vertical: "middle", wrapText: true };
       if (firstPhotoUrl) {
-        setHyperlinkCell(
-          row.getCell("photo"),
-          firstPhotoUrl,
-          uniqueSubUrls.length > 1 ? `Open Photo (1/${uniqueSubUrls.length})` : "Open Photo"
-        );
+        setHyperlinkCell(row.getCell("photo"), firstPhotoUrl, { wrap: true });
       }
     });
   }
@@ -1119,7 +1101,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     { header: "Consumed (L)", key: "con", width: 16 },
     { header: "Wastage (L)", key: "wst", width: 16 },
     { header: "Status", key: "status", width: 18 },
-    { header: "Delivery Photo", key: "photo", width: 20 },
+    { header: "Delivery Photo URL", key: "photo", width: 48 },
   ];
   wsTea.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -1138,7 +1120,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
         photo: "-",
       });
       if (t.deliveryPhoto) {
-        setHyperlinkCell(row.getCell("photo"), t.deliveryPhoto, "Open Photo");
+        setHyperlinkCell(row.getCell("photo"), t.deliveryPhoto, { wrap: true });
       }
     });
   }
@@ -1152,8 +1134,8 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     { header: "Prepared Plates", key: "prep", width: 16 },
     { header: "Consumed Plates", key: "cons", width: 16 },
     { header: "Balance Plates", key: "bal", width: 16 },
-    { header: "Opening Photo", key: "openPhoto", width: 20 },
-    { header: "Closing Photo", key: "closePhoto", width: 20 },
+    { header: "Opening Photo URL", key: "openPhoto", width: 48 },
+    { header: "Closing Photo URL", key: "closePhoto", width: 48 },
   ];
   wsCounters.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
@@ -1181,8 +1163,8 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
         openPhoto: "-",
         closePhoto: "-",
       });
-      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, "Open Opening");
-      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, "Open Closing");
+      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, { wrap: true });
+      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, { wrap: true });
     });
   }
 
@@ -1272,23 +1254,21 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     });
   }
 
-  // 7. PHOTO EVIDENCE TAB (Embedded JPEG preview + =HYPERLINK("url","Open Photo") + full HTTPS URL)
-  const wsPhotos = wb.addWorksheet("Photo Evidence");
+  // 7. PHOTO EVIDENCE TAB (Compact 5-column mobile-friendly layout: Embedded Preview + Native Hyperlink URL right at front)
+  const wsPhotos = wb.addWorksheet("Photo Evidence", {
+    pageSetup: { orientation: "landscape", fitToPage: false },
+  });
   wsPhotos.columns = [
-    { header: "Photo Preview", key: "preview", width: 21 },
-    { header: "Photo Link", key: "link", width: 18 },
-    { header: "Module", key: "module", width: 16 },
-    { header: "Reference", key: "ref", width: 30 },
-    { header: "Stage / Proof Type", key: "stage", width: 22 },
-    { header: "Caption", key: "caption", width: 32 },
-    { header: "Captured By", key: "by", width: 20 },
-    { header: "Captured At", key: "at", width: 18 },
-    { header: "Direct Photo URL", key: "url", width: 64 },
+    { header: "Photo Preview", key: "preview", width: 20 },
+    { header: "Photo URL (Tap / Open in Excel or Sheets)", key: "url", width: 46 },
+    { header: "Module & Stage", key: "stage", width: 26 },
+    { header: "Reference & Caption", key: "ref", width: 32 },
+    { header: "Captured By & Time", key: "by", width: 24 },
   ];
   wsPhotos.getRow(1).eachCell((cell) => {
     cell.fill = headerFill;
     cell.font = headerFont;
-    cell.alignment = { vertical: "middle", horizontal: "center" };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
   });
 
   if (xlsxPhotos.length > 0) {
@@ -1311,23 +1291,22 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
 
     xlsxPhotos.forEach((p) => {
       const thumbData = embeddedThumbMap.get(p.url);
+      const stageText = [p.module, p.stage].filter(Boolean).join(" — ");
+      const refText = [p.reference, p.caption].filter(Boolean).join("\n");
+      const byText = [p.capturedBy, p.capturedAt].filter(Boolean).join("\n");
+
       const row = wsPhotos.addRow({
-        preview: thumbData ? "" : "See Link ->",
-        link: "-",
-        module: p.module,
-        ref: p.reference,
-        stage: p.stage,
-        caption: p.caption,
-        by: p.capturedBy,
-        at: p.capturedAt,
+        preview: thumbData ? "" : "Preview unavailable",
         url: p.url || "-",
+        stage: stageText,
+        ref: refText,
+        by: byText,
       });
       if (thumbData) {
         row.height = 78;
       }
-      row.alignment = { vertical: "middle", wrapText: false };
-      setHyperlinkCell(row.getCell("link"), p.url, "Open Photo");
-      setHyperlinkCell(row.getCell("url"), p.url, p.url);
+      row.alignment = { vertical: "middle", wrapText: true };
+      setHyperlinkCell(row.getCell("url"), p.url, { wrap: true });
 
       if (thumbData) {
         const imageId = wb.addImage({
@@ -1336,7 +1315,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
         });
         wsPhotos.addImage(imageId, {
           tl: { col: 0, row: row.number - 1 },
-          ext: { width: 132, height: 94 },
+          ext: { width: 128, height: 92 },
           editAs: "oneCell",
         });
       }
@@ -1344,14 +1323,10 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
   } else {
     wsPhotos.addRow({
       preview: "-",
-      link: "-",
-      module: "-",
-      ref: "No operator photos uploaded for this period.",
-      stage: "-",
-      caption: "-",
-      by: "-",
-      at: "-",
       url: "-",
+      stage: "-",
+      ref: "No operator photos uploaded for this period.",
+      by: "-",
     });
   }
 
