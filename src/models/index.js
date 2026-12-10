@@ -13,6 +13,7 @@ import CounterLog from "./CounterLog.js";
 import TeaDeliveryLog from "./TeaDeliveryLog.js";
 import StockAudit from "./StockAudit.js";
 import OvertimeLog from "./OvertimeLog.js";
+import GarbageLog from "./GarbageLog.js";
 import DispatchSchedule from "./DispatchSchedule.js";
 import CronExecutionLog from "./CronExecutionLog.js";
 import PushSubscription from "./PushSubscription.js";
@@ -33,6 +34,7 @@ export {
   TeaDeliveryLog,
   StockAudit,
   OvertimeLog,
+  GarbageLog,
   DispatchSchedule,
   CronExecutionLog,
   PushSubscription,
@@ -54,6 +56,7 @@ export default {
   TeaDeliveryLog,
   StockAudit,
   OvertimeLog,
+  GarbageLog,
   DispatchSchedule,
   CronExecutionLog,
   PushSubscription,

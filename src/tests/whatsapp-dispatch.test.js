@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   cleanPhoneNumber,
   formatDailyReportParameters,
   formatDefectAlertParameters,
   sendWhatsAppTemplate,
   sendWhatsAppDocument,
+  sendWhatsAppReportMessage,
   uploadWhatsAppMedia,
 } from "@/lib/whatsapp";
 import { generateExcelBuffer, generateExcelWorkbookBuffer } from "@/lib/report-generator";
@@ -186,6 +187,13 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
     expect(xlsxBuffer[1]).toBe(0x4b); // 'K'
   });
 
+  afterEach(() => {
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    delete process.env.WHATSAPP_USE_TEMPLATE;
+    vi.restoreAllMocks();
+  });
+
   it("safely generates WhatsApp Document payload for PDF and Excel files", async () => {
     const docResult = await sendWhatsAppDocument({
       to: "+91 93735 45169",
@@ -196,5 +204,58 @@ describe("Meta WhatsApp Cloud API Service & Formatting", () => {
 
     expect(docResult.success).toBe(true);
     expect(docResult.filename).toBe("Bajaj_Canteen_Audit_2026-11-30.pdf");
+  });
+
+  it("defaults sendWhatsAppReportMessage to approved Meta template delivery (bypasses 24h window silent drop)", async () => {
+    process.env.WHATSAPP_ACCESS_TOKEN = "test_token";
+    process.env.WHATSAPP_PHONE_NUMBER_ID = "1502459286277896";
+    delete process.env.WHATSAPP_USE_TEMPLATE;
+
+    const sentPayloads = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      sentPayloads.push(JSON.parse(init.body));
+      return new Response(
+        JSON.stringify({
+          messaging_product: "whatsapp",
+          contacts: [{ wa_id: "917620096199" }],
+          messages: [{ id: "wamid.mock123" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await sendWhatsAppReportMessage({
+      to: "+91 7620096199",
+      recipientName: "Om Shinde",
+      dateStr: "2026-12-10",
+      templateName: "canteen_daily_report_v1",
+      includePdf: false,
+      includeExcel: false,
+      reportData: {
+        periodType: "DAILY",
+        summary: {
+          fillupPercentage: 100,
+          totalDeliveredLiters: 130,
+          totalWasteLiters: 8,
+          teaWastageRate: 6,
+          totalConsumedPlates: 540,
+          totalOvertimeCount: 18,
+        },
+      },
+    });
+
+    expect(res.success).toBe(true);
+    expect(sentPayloads).toHaveLength(1);
+    expect(sentPayloads[0].type).toBe("template");
+    expect(sentPayloads[0].template.name).toBe("canteen_daily_report_v1");
+    expect(sentPayloads[0].template.components[0].parameters.map((p) => p.text)).toEqual([
+      "Om Shinde",
+      "2026-12-10",
+      "100%",
+      "130",
+      "8",
+      "540",
+      "18",
+    ]);
   });
 });

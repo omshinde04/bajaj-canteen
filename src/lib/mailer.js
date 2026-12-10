@@ -257,6 +257,11 @@ export async function sendOperationsReportEmail({
   const stockAdded = Number(summary.totalStockAdded || 0);
   const stockConsumed = Number(summary.totalStockConsumed || 0);
   const stockClosing = Number(summary.totalStockClosing || 0);
+  const garbageFoodKg = Number(summary.totalFoodWasteKg || 0);
+  const garbageDryKg = Number(summary.totalDryWasteKg || 0);
+  const garbageWetKg = Number(summary.totalWetWasteKg || 0);
+  const garbageTotalKg = Number(summary.totalGarbageWasteKg || 0);
+  const garbageLogs = reportData?.garbageLogs || [];
 
   const hasDefects = totalDefects > 0;
   const statusBg = hasDefects ? "#FEE2E2" : "#DCFCE7";
@@ -512,15 +517,27 @@ export async function sendOperationsReportEmail({
                   </td>
                 </tr>
                 <tr style="background-color:#FFFFFF;">
-                  <td style="padding:11px 14px;">
+                  <td style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
                     <div style="font-weight:700;color:#0F172A;">Biscuit &amp; Pantry Stock Ledger</div>
                     <div style="font-size:11px;color:#64748B;">Open: ${stockOpening} pkts &bull; Added: +${stockAdded} pkts &bull; Close: ${stockClosing} pkts</div>
                   </td>
-                  <td align="right" style="padding:11px 14px;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#6D28D9;">
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#6D28D9;">
                     ${stockConsumed} Pkts Consumed
                   </td>
-                  <td align="right" style="padding:11px 14px;">
+                  <td align="right" style="padding:11px 14px;border-bottom:1px solid #E2E8F0;">
                     <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#EDE9FE;color:#5B21B6;font-size:10px;font-weight:700;">Bal: ${stockClosing} Pkts</span>
+                  </td>
+                </tr>
+                <tr style="background-color:#F8FAFC;">
+                  <td style="padding:11px 14px;">
+                    <div style="font-weight:700;color:#0F172A;">Garbage &amp; Waste Stored</div>
+                    <div style="font-size:11px;color:#64748B;">${garbageLogs.length} entry(s) &bull; Food: ${garbageFoodKg}kg | Dry: ${garbageDryKg}kg | Wet: ${garbageWetKg}kg</div>
+                  </td>
+                  <td align="right" style="padding:11px 14px;font-family:'Courier New',Consolas,monospace;font-weight:700;color:#047857;">
+                    ${garbageTotalKg} kg Total
+                  </td>
+                  <td align="right" style="padding:11px 14px;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:4px;background-color:#D1FAE5;color:#065F46;font-size:10px;font-weight:700;">Logged</span>
                   </td>
                 </tr>
               </table>

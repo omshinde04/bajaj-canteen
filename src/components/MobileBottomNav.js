@@ -23,6 +23,7 @@ import {
   ArrowLeftRight,
   Smartphone,
   X,
+  Trash2,
 } from "lucide-react";
 import { usePwa } from "@/components/PwaPlatformProvider";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
@@ -123,6 +124,7 @@ export default function MobileBottomNav({ mode = "operator" }) {
       { moduleKey: "tea-delivery", label: "Tea Kettles", subtitle: "Kettle liters & returns", href: "/operator/tea-delivery", icon: Coffee },
       { moduleKey: "biscuit-audit", label: "Biscuits", subtitle: "Opening & closing balance", href: "/operator/biscuit-audit", icon: PackageCheck },
       { moduleKey: "overtime", label: "OT Roster", subtitle: "Department OT logs", href: "/operator/overtime", icon: Clock },
+      { moduleKey: "garbage", label: "Garbage", subtitle: "Food, dry & wet waste", href: "/operator/garbage", icon: Trash2 },
     ].filter((item) => isAdmin || allowedSet.has(item.moduleKey));
 
     if (roleCode === "OT_SUPERVISOR" && mobileModuleTabs.length === 1 && mobileModuleTabs[0].moduleKey === "overtime") {

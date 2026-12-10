@@ -4,7 +4,12 @@ import ReportRecipient from "@/models/ReportRecipient";
 import { recordAuditLog } from "@/lib/audit";
 import { authenticateRequest } from "@/lib/rbac";
 import { executeReportBatchDispatch } from "@/lib/dispatch-service";
-import { getISTParts, getPreviousMonthStr } from "@/lib/cron-scheduler";
+import {
+  getISTParts,
+  getPreviousMonthStr,
+  acquireManualDispatchLock,
+  releaseManualDispatchLock,
+} from "@/lib/cron-scheduler";
 import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 export async function POST(req) {
@@ -38,7 +43,7 @@ export async function POST(req) {
       date,
       month,
       channels = ["WHATSAPP", "EMAIL"],
-      templateName = "canteen_daily_report_v1",
+      templateName = "daily_facility_report_v1",
     } = body;
 
     const effectivePeriodType = (periodType || frequency) === "MONTHLY" ? "MONTHLY" : "DAILY";
@@ -93,15 +98,33 @@ export async function POST(req) {
       });
     }
 
-    const dispatch = await executeReportBatchDispatch({
-      recipients: targetRecipients,
-      periodType: effectivePeriodType,
-      periodLabel,
-      channels: activeChannels,
-      senderName: auth.user?.name || "Bajaj Automated Dispatch System",
-      isCron: false,
-      templateName,
-    });
+    const lockKey = `${effectivePeriodType}:${recipientId || "BATCH_ALL"}:${periodLabel}`;
+    const lockAcquired = await acquireManualDispatchLock(lockKey);
+    if (!lockAcquired) {
+      return NextResponse.json(
+        {
+          success: false,
+          duplicatePrevented: true,
+          error: "A dispatch for this target is already in progress. Please wait a moment before trying again.",
+        },
+        { status: 409 }
+      );
+    }
+
+    let dispatch;
+    try {
+      dispatch = await executeReportBatchDispatch({
+        recipients: targetRecipients,
+        periodType: effectivePeriodType,
+        periodLabel,
+        channels: activeChannels,
+        senderName: auth.user?.name || "Bajaj Automated Dispatch System",
+        isCron: false,
+        templateName,
+      });
+    } finally {
+      await releaseManualDispatchLock(lockKey);
+    }
 
     await recordAuditLog({
       actor: auth.user._id,

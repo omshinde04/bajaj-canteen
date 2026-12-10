@@ -70,7 +70,7 @@ const DispatchScheduleSchema = new mongoose.Schema(
     },
     lastMonthlyRunStatus: {
       type: String,
-      enum: ["SUCCESS", "PARTIAL", "FAILED", "SKIPPED", "IDLE"],
+      enum: ["SUCCESS", "PARTIAL", "FAILED", "SKIPPED", "RUNNING", "IDLE"],
       default: "IDLE",
     },
     nextMonthlyRunAt: {
@@ -87,8 +87,12 @@ const DispatchScheduleSchema = new mongoose.Schema(
     },
     lastRunStatus: {
       type: String,
-      enum: ["SUCCESS", "PARTIAL", "FAILED", "SKIPPED", "IDLE"],
+      enum: ["SUCCESS", "PARTIAL", "FAILED", "SKIPPED", "RUNNING", "IDLE"],
       default: "IDLE",
+    },
+    manualDispatchLocks: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     lastRunSummary: {
       type: mongoose.Schema.Types.Mixed,

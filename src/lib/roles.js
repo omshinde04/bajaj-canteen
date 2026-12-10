@@ -9,6 +9,7 @@ export const OPERATOR_MODULE_KEYS = [
   "tea-delivery",
   "biscuit-audit",
   "overtime",
+  "garbage",
 ];
 
 export const OPERATOR_MODULES = [
@@ -51,6 +52,14 @@ export const OPERATOR_MODULES = [
     description: "BAL & Contract Labour 3-hour & 2-hour OT headcount logs",
     homePath: "/operator/overtime",
     pathPrefixes: ["/operator/overtime"],
+  },
+  {
+    key: "garbage",
+    label: "Garbage & Waste Log",
+    shortLabel: "Garbage Log",
+    description: "Food waste, dry waste & wet waste tracking with live photos",
+    homePath: "/operator/garbage",
+    pathPrefixes: ["/operator/garbage"],
   },
 ];
 

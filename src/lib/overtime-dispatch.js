@@ -10,29 +10,29 @@ import { sendOvertimeCategoryEmail } from "@/lib/mailer";
  *  - Contract Labour OT -> Canteen ONLY
  */
 export function resolveOvertimeEmailRecipients(recipients = []) {
-  const canteenRecipients = [];
+  const canteenMap = new Map();
   const transportRecipients = [];
   const balMap = new Map();
 
   for (const r of recipients) {
     if (!r || r.isActive === false || r.sendEmail === false) continue;
     const email = typeof r.email === "string" ? r.email.trim() : "";
-    if (!email) continue;
+    const emailKey = email.toLowerCase();
+    if (!emailKey) continue;
 
     const dept = String(r.departmentName || "").trim().toLowerCase();
     const isCanteen = dept.includes("canteen");
     const isTransport = dept.includes("transport");
 
-    if (isCanteen) {
-      canteenRecipients.push(r);
+    if (isCanteen && !canteenMap.has(emailKey)) {
+      canteenMap.set(emailKey, r);
     }
     if (isTransport) {
       transportRecipients.push(r);
     }
     if (isCanteen || isTransport) {
-      const key = String(r._id || email.toLowerCase());
-      if (!balMap.has(key)) {
-        balMap.set(key, {
+      if (!balMap.has(emailKey)) {
+        balMap.set(emailKey, {
           recipient: r,
           routeLabel:
             isCanteen && isTransport
@@ -41,9 +41,13 @@ export function resolveOvertimeEmailRecipients(recipients = []) {
               ? "Canteen"
               : "Transport",
         });
+      } else if (isCanteen && isTransport) {
+        balMap.get(emailKey).routeLabel = "Canteen & Transport";
       }
     }
   }
+
+  const canteenRecipients = Array.from(canteenMap.values());
 
   return {
     canteenRecipients,

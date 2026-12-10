@@ -1,6 +1,6 @@
 import ReportRecipient from "@/models/ReportRecipient";
 import Notification from "@/models/Notification";
-import { sendWhatsAppReportMessage } from "@/lib/whatsapp";
+import { cleanPhoneNumber, sendWhatsAppReportMessage } from "@/lib/whatsapp";
 import { sendOperationsReportEmail } from "@/lib/mailer";
 import {
   getOperationalAuditData,
@@ -21,7 +21,7 @@ export async function executeReportBatchDispatch({
   schedule = null,
   senderName = "Bajaj Automated Dispatch System",
   isCron = false,
-  templateName = "canteen_daily_report_v1",
+  templateName = "daily_facility_report_v1",
 }) {
   const isMonthly = periodType === "MONTHLY";
   const wantWhatsapp = channels.includes("WHATSAPP");
@@ -69,6 +69,8 @@ export async function executeReportBatchDispatch({
 
   const results = [];
   const attachmentsDelivered = new Set();
+  const seenEmails = new Set();
+  const seenPhones = new Set();
 
   for (const recipient of recipients) {
     const allowPdf = (schedule ? schedule.autoAttachPdf !== false : true) && recipient.includePdf !== false;
@@ -81,7 +83,8 @@ export async function executeReportBatchDispatch({
     // 1. WHATSAPP CHANNEL
     // -------------------------------------------------------------------------
     if (wantWhatsapp && recipient.sendWhatsapp !== false) {
-      if (!recipient.whatsapp) {
+      const normalizedPhone = cleanPhoneNumber(recipient.whatsapp);
+      if (!recipient.whatsapp || !normalizedPhone) {
         results.push({
           recipientId: String(recipient._id),
           name: recipient.name,
@@ -91,7 +94,19 @@ export async function executeReportBatchDispatch({
           status: "FAILED",
           error: "No WhatsApp number configured.",
         });
+      } else if (seenPhones.has(normalizedPhone)) {
+        results.push({
+          recipientId: String(recipient._id),
+          name: recipient.name,
+          channel: "WHATSAPP",
+          phone: recipient.whatsapp,
+          email: recipient.email || null,
+          status: "SKIPPED_DUPLICATE",
+          notice: `Skipped duplicate WhatsApp delivery to ${recipient.whatsapp} within this batch.`,
+          error: null,
+        });
       } else {
+        seenPhones.add(normalizedPhone);
         const waRes = await sendWhatsAppReportMessage({
           to: recipient.whatsapp,
           summary: summaryData,
@@ -159,7 +174,8 @@ export async function executeReportBatchDispatch({
     // 2. OUTLOOK / EMAIL CHANNEL (NODEMAILER SMTP)
     // -------------------------------------------------------------------------
     if (wantEmail && recipient.sendEmail !== false) {
-      if (!recipient.email) {
+      const normalizedEmail = typeof recipient.email === "string" ? recipient.email.trim().toLowerCase() : "";
+      if (!normalizedEmail) {
         results.push({
           recipientId: String(recipient._id),
           name: recipient.name,
@@ -169,7 +185,19 @@ export async function executeReportBatchDispatch({
           status: "FAILED",
           error: "No Outlook/Email address configured.",
         });
+      } else if (seenEmails.has(normalizedEmail)) {
+        results.push({
+          recipientId: String(recipient._id),
+          name: recipient.name,
+          channel: "EMAIL",
+          phone: recipient.whatsapp || null,
+          email: recipient.email,
+          status: "SKIPPED_DUPLICATE",
+          notice: `Skipped duplicate email delivery to ${recipient.email} within this batch.`,
+          error: null,
+        });
       } else {
+        seenEmails.add(normalizedEmail);
         const emailRes = await sendOperationsReportEmail({
           to: recipient.email,
           recipientName: recipient.name,

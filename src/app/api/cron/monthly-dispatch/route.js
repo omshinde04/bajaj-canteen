@@ -7,10 +7,12 @@ import { authenticateRequest } from "@/lib/rbac";
 import { executeReportBatchDispatch } from "@/lib/dispatch-service";
 import {
   getOrCreateDispatchSchedule,
+  acquireMonthlyCronLock,
   isMonthlyCronDueNow,
   calculateNextMonthlyRunTime,
   getPreviousMonthStr,
 } from "@/lib/cron-scheduler";
+import DispatchSchedule from "@/models/DispatchSchedule";
 
 async function executeMonthlyDispatch(req) {
   const startTime = Date.now();
@@ -92,15 +94,33 @@ async function executeMonthlyDispatch(req) {
       });
     }
 
-    const dispatch = await executeReportBatchDispatch({
-      recipients,
-      periodType: "MONTHLY",
-      periodLabel: targetMonth,
-      channels,
-      schedule,
-      senderName: "Scheduled Monthly Audit Cron Worker",
-      isCron: true,
-    });
+    const lockedSchedule = await acquireMonthlyCronLock(targetMonth, { isForced });
+    if (!lockedSchedule) {
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        reason: `Monthly dispatch for ${targetMonth} is already in progress or already completed.`,
+      });
+    }
+
+    let dispatch;
+    try {
+      dispatch = await executeReportBatchDispatch({
+        recipients,
+        periodType: "MONTHLY",
+        periodLabel: targetMonth,
+        channels,
+        schedule: lockedSchedule,
+        senderName: "Scheduled Monthly Audit Cron Worker",
+        isCron: true,
+      });
+    } catch (dispatchErr) {
+      await DispatchSchedule.updateOne(
+        { singletonKey: "DEFAULT_SCHEDULE" },
+        { $set: { lastMonthlyRunStatus: "FAILED" } }
+      ).catch(() => {});
+      throw dispatchErr;
+    }
 
     const durationMs = Date.now() - startTime;
     const executionStatus =

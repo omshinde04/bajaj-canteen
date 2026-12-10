@@ -24,6 +24,7 @@ import {
   Users,
   Activity,
   Droplets,
+  Trash2,
 } from "lucide-react";
 import { useISTDateState } from "@/hooks/useIstDate";
 import { DateFilterControl, HistoricalDateBanner } from "@/components/DateFilterControl";
@@ -83,6 +84,9 @@ export default function OperatorTaskboard() {
   // Overtime State (OT Supervisors & Admins)
   const [otSummary, setOtSummary] = useState(null);
 
+  // Garbage State (Garbage Operators & Admins)
+  const [garbageSummary, setGarbageSummary] = useState(null);
+
   useEffect(() => {
     const cached = getCachedUser();
     if (cached) {
@@ -111,6 +115,7 @@ export default function OperatorTaskboard() {
       const needTea = Boolean(currentUser) && (isAdminUser || allowedSet.has("tea-delivery"));
       const needStock = Boolean(currentUser) && (isAdminUser || allowedSet.has("biscuit-audit"));
       const needOT = Boolean(currentUser) && (isAdminUser || allowedSet.has("overtime"));
+      const needGarbage = Boolean(currentUser) && (isAdminUser || allowedSet.has("garbage"));
 
       if (needChecksheets) {
         promises.push(
@@ -169,6 +174,17 @@ export default function OperatorTaskboard() {
             .then((r) => r.json())
             .then((d) => {
               if (d.success) setOtSummary(d.summary || null);
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (needGarbage) {
+        promises.push(
+          fetch(`/api/garbage?date=${today}`, { cache: "no-store" })
+            .then((r) => r.json())
+            .then((d) => {
+              if (d.success) setGarbageSummary(d.summary || null);
             })
             .catch(() => {})
         );
@@ -402,6 +418,16 @@ export default function OperatorTaskboard() {
       pill: `${(otSummary?.totalTwoHourCount || 0) + (otSummary?.totalThreeHourCount || 0)} OT`,
       icon: Clock,
       iconTone: "bg-sky-100 text-sky-700",
+    });
+  }
+  if (hasModule("garbage")) {
+    modules.push({
+      href: "/operator/garbage",
+      title: "Garbage & Waste Log",
+      subtitle: "Food, dry & wet waste weights + live photos",
+      pill: `${garbageSummary?.grandTotalWasteKg || 0} kg`,
+      icon: Trash2,
+      iconTone: "bg-emerald-100 text-emerald-700",
     });
   }
 
