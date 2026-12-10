@@ -49,6 +49,7 @@ import {
   Share2,
   Camera,
   ExternalLink,
+  Trash2,
 } from "lucide-react";
 import { getISTDateStr } from "@/lib/ist-date";
 
@@ -276,6 +277,18 @@ export default function ReportsAndDownloadsPage() {
     );
   }, [data?.stockAuditLogs, tableSearch]);
 
+  const filteredGarbageLogs = useMemo(() => {
+    const logs = data?.garbageLogs || [];
+    if (!tableSearch.trim()) return logs;
+    const q = tableSearch.toLowerCase();
+    return logs.filter(
+      (g) =>
+        (g.date || "").toLowerCase().includes(q) ||
+        (g.loggedBy || "").toLowerCase().includes(q) ||
+        (g.remarks || "").toLowerCase().includes(q)
+    );
+  }, [data?.garbageLogs, tableSearch]);
+
   const filteredChecksheets = useMemo(() => {
     const sheets = data?.checksheets || [];
     if (!tableSearch.trim()) return sheets;
@@ -295,6 +308,7 @@ export default function ReportsAndDownloadsPage() {
       if (selectedModule === "TEA") return p.module === "Tea Logistics";
       if (selectedModule === "COUNTERS") return p.module === "Meal Counter";
       if (selectedModule === "CHECKSHEETS") return p.module === "Checksheet";
+      if (selectedModule === "GARBAGE") return p.module === "Garbage & Waste";
       return false;
     });
     if (!tableSearch.trim()) return byModule;
@@ -641,6 +655,7 @@ export default function ReportsAndDownloadsPage() {
               { id: "COUNTERS", label: "Plates & Counters" },
               { id: "OVERTIME", label: "Overtime (OT)" },
               { id: "BISCUITS", label: "Biscuit Stock" },
+              { id: "GARBAGE", label: "Garbage & Waste" },
               { id: "CHECKSHEETS", label: "Checksheets" },
               { id: "PHOTOS", label: `Photos (${data?.photoEvidence?.length || 0})` },
             ].map((m) => (
@@ -1473,6 +1488,83 @@ export default function ReportsAndDownloadsPage() {
           </div>
         )}
 
+        {/* 6B. MODULE D2: GARBAGE & WASTE STORAGE LOG */}
+        {(selectedModule === "ALL" || selectedModule === "GARBAGE") && (
+          <div className="space-y-2.5 pt-1">
+            <ReportSectionHeader
+              icon={Trash2}
+              iconTone="bg-emerald-100 text-emerald-700"
+              title="Garbage & Waste Log (kg)"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 shadow-2xs flex-wrap">
+                <span className="text-amber-700">Food: <b>{data?.summary?.totalFoodWasteKg || 0}kg</b></span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-blue-700">Dry: <b>{data?.summary?.totalDryWasteKg || 0}kg</b></span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-cyan-700">Wet: <b>{data?.summary?.totalWetWasteKg || 0}kg</b></span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-emerald-700 font-bold">Total: {data?.summary?.totalGarbageWasteKg || 0}kg</span>
+              </div>
+            </ReportSectionHeader>
+
+            {filteredGarbageLogs.length === 0 ? (
+              <ModuleEmptyState
+                icon={Trash2}
+                iconTone="bg-emerald-50 text-emerald-600"
+                title="No garbage entries logged"
+                subtitle="No food, dry, or wet waste entries recorded for this period."
+              />
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/80">
+                      <TableHead className="text-[11px] font-bold">Date</TableHead>
+                      <TableHead className="text-[11px] font-bold">Food (kg)</TableHead>
+                      <TableHead className="text-[11px] font-bold">Dry (kg)</TableHead>
+                      <TableHead className="text-[11px] font-bold">Wet (kg)</TableHead>
+                      <TableHead className="text-[11px] font-bold">Total (kg)</TableHead>
+                      <TableHead className="text-[11px] font-bold">Photos</TableHead>
+                      <TableHead className="text-[11px] font-bold">Logged By</TableHead>
+                      <TableHead className="text-[11px] font-bold">Remarks</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredGarbageLogs.map((g) => (
+                      <TableRow key={g._id}>
+                        <TableCell className="text-xs font-mono">{g.date}</TableCell>
+                        <TableCell className="text-xs font-mono">{g.foodWasteKg || 0} kg</TableCell>
+                        <TableCell className="text-xs font-mono">{g.dryWasteKg || 0} kg</TableCell>
+                        <TableCell className="text-xs font-mono">{g.wetWasteKg || 0} kg</TableCell>
+                        <TableCell className="text-xs font-mono font-bold text-emerald-700">
+                          {g.totalWasteKg || 0} kg
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {(g.photos || []).map((p, idx) => (
+                              <a
+                                key={p.url + idx}
+                                href={p.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold hover:bg-emerald-100"
+                              >
+                                Photo #{idx + 1}
+                              </a>
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-700">{g.loggedBy || "Operator"}</TableCell>
+                        <TableCell className="text-xs text-slate-500 max-w-xs truncate">{g.remarks || "-"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 7. MODULE E: CHECKSHEET COMPLIANCE STATUS BREAKDOWN */}
         {(selectedModule === "ALL" || selectedModule === "CHECKSHEETS") && (
           <div className="space-y-2.5 pt-1">
@@ -1609,6 +1701,7 @@ export default function ReportsAndDownloadsPage() {
           selectedModule === "PHOTOS" ||
           selectedModule === "TEA" ||
           selectedModule === "COUNTERS" ||
+          selectedModule === "GARBAGE" ||
           selectedModule === "CHECKSHEETS") && (
           <div className="space-y-2.5 pt-1 print:hidden">
             <ReportSectionHeader

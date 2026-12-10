@@ -45,7 +45,7 @@ const UserSchema = new mongoose.Schema(
     },
     assignedModules: {
       type: [String],
-      enum: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime"],
+      enum: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime", "garbage"],
       default: undefined,
     },
     phoneNumber: {

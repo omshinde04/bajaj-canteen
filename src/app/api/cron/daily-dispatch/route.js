@@ -7,10 +7,12 @@ import { authenticateRequest } from "@/lib/rbac";
 import { executeReportBatchDispatch } from "@/lib/dispatch-service";
 import {
   getOrCreateDispatchSchedule,
+  acquireDailyCronLock,
   isCronDueNow,
   calculateNextRunTime,
   getISTParts,
 } from "@/lib/cron-scheduler";
+import DispatchSchedule from "@/models/DispatchSchedule";
 
 async function executeDailyDispatch(req) {
   const startTime = Date.now();
@@ -88,15 +90,34 @@ async function executeDailyDispatch(req) {
       });
     }
 
-    const dispatch = await executeReportBatchDispatch({
-      recipients,
-      periodType: "DAILY",
-      periodLabel: todayStr,
-      channels,
-      schedule,
-      senderName: "Scheduled Daily EOD Cron Worker",
-      isCron: true,
-    });
+    // Atomically acquire daily lock before running 20-30s batch dispatch so concurrent cron triggers cannot double-send
+    const lockedSchedule = await acquireDailyCronLock(todayStr, { isForced });
+    if (!lockedSchedule) {
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        reason: `Daily dispatch is already in progress or already completed for ${todayStr}.`,
+      });
+    }
+
+    let dispatch;
+    try {
+      dispatch = await executeReportBatchDispatch({
+        recipients,
+        periodType: "DAILY",
+        periodLabel: todayStr,
+        channels,
+        schedule: lockedSchedule,
+        senderName: "Scheduled Daily EOD Cron Worker",
+        isCron: true,
+      });
+    } catch (dispatchErr) {
+      await DispatchSchedule.updateOne(
+        { singletonKey: "DEFAULT_SCHEDULE" },
+        { $set: { lastRunStatus: "FAILED" } }
+      ).catch(() => {});
+      throw dispatchErr;
+    }
 
     const durationMs = Date.now() - startTime;
     const executionStatus =

@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Trash2,
 } from "lucide-react";
 import { useSidebar } from "@/components/SidebarContext";
 import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
@@ -134,6 +135,14 @@ export default function OperatorSidebar() {
             ? "6 Depts"
             : "2h & 3h OT",
         badgeColor: "bg-blue-50 text-blue-700 border-blue-100",
+      },
+      {
+        moduleKey: "garbage",
+        label: "Garbage & Waste Log",
+        href: "/operator/garbage",
+        icon: Trash2,
+        badge: "Food/Dry/Wet",
+        badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-100",
       },
     ];
 

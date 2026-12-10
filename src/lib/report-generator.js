@@ -8,6 +8,7 @@ import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import CounterLog from "@/models/CounterLog";
 import OvertimeLog from "@/models/OvertimeLog";
 import StockAudit from "@/models/StockAudit";
+import GarbageLog from "@/models/GarbageLog";
 import puppeteer from "puppeteer-core";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
@@ -129,6 +130,7 @@ export function collectPhotoEvidence({
   submissions = [],
   counterLogs = [],
   teaLogs = [],
+  garbageLogs = [],
   periodLabel = "",
   baseUrl = "",
 } = {}) {
@@ -248,6 +250,23 @@ export function collectPhotoEvidence({
     }
   });
 
+  // 4. Garbage & Waste Photos (GarbageLog.photos[])
+  (garbageLogs || []).forEach((g) => {
+    const ref = `Waste Log • ${g.date || periodLabel}`;
+    const summaryCaption = `Food: ${g.foodWasteKg || 0}kg | Dry: ${g.dryWasteKg || 0}kg | Wet: ${g.wetWasteKg || 0}kg (Total: ${g.totalWasteKg || 0}kg)`;
+    (g.photos || []).forEach((p, idx) => {
+      pushPhoto({
+        module: "Garbage & Waste",
+        reference: ref,
+        stage: `Waste Proof #${idx + 1}`,
+        caption: p.caption || summaryCaption,
+        capturedBy: g.loggedBy || "Garbage Operator",
+        capturedAt: formatPhotoTimeIST(p.uploadedAt || g.createdAt, g.date || periodLabel),
+        url: p.url,
+      });
+    });
+  });
+
   return items;
 }
 
@@ -272,6 +291,7 @@ async function buildOperationalAuditPayload({
     counterLogs,
     overtimeLogs,
     stockAuditLogs,
+    garbageLogs,
   ] = await Promise.all([
     CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
     Submission.find(submissionFilter)
@@ -285,6 +305,7 @@ async function buildOperationalAuditPayload({
     CounterLog.find(resolvedCounterFilter).lean(),
     OvertimeLog.find(logDateFilter).lean(),
     StockAudit.find(resolvedStockFilter).sort({ date: 1, productName: 1 }).lean(),
+    GarbageLog.find(logDateFilter).sort({ date: -1, createdAt: -1 }).lean(),
   ]);
 
   const totalChecksheets = checksheets.length;
@@ -414,10 +435,16 @@ async function buildOperationalAuditPayload({
   const totalStockConsumed = stockProductSummary.reduce((acc, s) => acc + (s.totalConsumption || 0), 0);
   const totalStockClosing = stockProductSummary.reduce((acc, s) => acc + (s.closingStock || 0), 0);
 
+  const totalFoodWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.foodWasteKg) || 0), 0) * 100) / 100;
+  const totalDryWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.dryWasteKg) || 0), 0) * 100) / 100;
+  const totalWetWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.wetWasteKg) || 0), 0) * 100) / 100;
+  const totalGarbageWasteKg = Math.round((totalFoodWasteKg + totalDryWasteKg + totalWetWasteKg) * 100) / 100;
+
   const photoEvidence = collectPhotoEvidence({
     submissions,
     counterLogs,
     teaLogs,
+    garbageLogs,
     periodLabel,
     baseUrl,
   });
@@ -455,6 +482,11 @@ async function buildOperationalAuditPayload({
     totalStockConsumed,
     totalStockClosing,
     stockEntriesCount: stockAuditLogs.length,
+    totalFoodWasteKg,
+    totalDryWasteKg,
+    totalWetWasteKg,
+    totalGarbageWasteKg,
+    garbageEntriesCount: garbageLogs.length,
     totalPhotosCount: photoEvidence.length,
   };
 
@@ -470,6 +502,7 @@ async function buildOperationalAuditPayload({
     overtimeLogs,
     stockAuditLogs,
     stockProductSummary,
+    garbageLogs,
     photoEvidence,
   };
 }
@@ -615,6 +648,7 @@ export function generateExcelBuffer(reportData, options = {}) {
     overtimeLogs,
     stockAuditLogs = [],
     stockProductSummary = [],
+    garbageLogs = [],
   } = reportData;
 
   const rows = [];
@@ -650,6 +684,7 @@ export function generateExcelBuffer(reportData, options = {}) {
   rows.push(["Biscuit Pantry Opening / Added (Pkts)", `${summary.totalStockOpening || 0} Open / +${summary.totalStockAdded || 0} Added`, "-", "Roll-Over Inventory"]);
   rows.push(["Biscuits Consumed (Pkts)", summary.totalStockConsumed || 0, "-", `Shift 1: ${summary.totalStockShift1 || 0} | Shift 2: ${summary.totalStockShift2 || 0}`]);
   rows.push(["Biscuit Closing Balance (Pkts)", summary.totalStockClosing || 0, "-", "Carried Forward"]);
+  rows.push(["Garbage & Waste Stored (kg)", `${summary.totalGarbageWasteKg || 0} kg`, "-", `Food: ${summary.totalFoodWasteKg || 0}kg | Dry: ${summary.totalDryWasteKg || 0}kg | Wet: ${summary.totalWetWasteKg || 0}kg`]);
 
   const csvPhotos =
     Array.isArray(reportData.photoEvidence) && reportData.photoEvidence.length > 0
@@ -657,7 +692,7 @@ export function generateExcelBuffer(reportData, options = {}) {
           ...p,
           url: normalizePhotoUrl(p.url, baseUrl),
         }))
-      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date, baseUrl });
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, garbageLogs, periodLabel: date, baseUrl });
 
   rows.push(["Operator Photo Evidence", `${csvPhotos.length} Photo(s)`, "-", "Checksheets / Counters / Tea"]);
   rows.push([]);
@@ -794,6 +829,29 @@ export function generateExcelBuffer(reportData, options = {}) {
   }
   rows.push([]);
 
+  // SECTION 5B2: GARBAGE & WASTE LOG
+  rows.push(["================================================================="]);
+  rows.push(["5B-II. GARBAGE & WASTE STORAGE LOG (KG)"]);
+  rows.push(["================================================================="]);
+  rows.push(["Date", "Food Waste (kg)", "Dry Waste (kg)", "Wet Waste (kg)", "Total Waste (kg)", "Photos Count", "Logged By", "Remarks"]);
+  if (garbageLogs && garbageLogs.length > 0) {
+    garbageLogs.forEach((g) => {
+      rows.push([
+        g.date || date,
+        g.foodWasteKg || 0,
+        g.dryWasteKg || 0,
+        g.wetWasteKg || 0,
+        g.totalWasteKg || 0,
+        Array.isArray(g.photos) ? g.photos.length : 0,
+        g.loggedBy || "Garbage Operator",
+        g.remarks || "",
+      ]);
+    });
+  } else {
+    rows.push(["No garbage & waste entries logged for this period.", "", "", "", "", "", "", ""]);
+  }
+  rows.push([]);
+
   // SECTION 5C: OPERATOR VISUAL PHOTO EVIDENCE
   rows.push(["================================================================="]);
   rows.push(["5C. OPERATOR PHOTO EVIDENCE & TIMESTAMPS"]);
@@ -852,6 +910,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     overtimeLogs,
     stockAuditLogs = [],
     stockProductSummary = [],
+    garbageLogs = [],
   } = reportData;
 
   const wb = new ExcelJS.Workbook();
@@ -864,7 +923,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
           ...p,
           url: normalizePhotoUrl(p.url, baseUrl),
         }))
-      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, periodLabel: date, baseUrl });
+      : collectPhotoEvidence({ submissions, counterLogs, teaLogs, garbageLogs, periodLabel: date, baseUrl });
 
   // Native OOXML external hyperlink with full HTTPS URL text so Desktop Excel, Mobile Excel,
   // Google Sheets, Apple Numbers, and QuickLook/Drive viewers all recognize the link without
@@ -1254,6 +1313,50 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     });
   }
 
+  // 6C. GARBAGE & WASTE LOG SHEET
+  const wsGarbage = wb.addWorksheet("Garbage & Waste");
+  wsGarbage.columns = [
+    { header: "Date", key: "date", width: 15 },
+    { header: "Food Waste (kg)", key: "food", width: 17 },
+    { header: "Dry Waste (kg)", key: "dry", width: 17 },
+    { header: "Wet Waste (kg)", key: "wet", width: 17 },
+    { header: "Total Waste (kg)", key: "total", width: 18 },
+    { header: "Photos Count", key: "photosCount", width: 14 },
+    { header: "Logged By", key: "by", width: 22 },
+    { header: "Remarks", key: "remarks", width: 30 },
+  ];
+  wsGarbage.getRow(1).eachCell((cell) => {
+    cell.fill = headerFill;
+    cell.font = headerFont;
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  if (garbageLogs && garbageLogs.length > 0) {
+    garbageLogs.forEach((g) => {
+      const row = wsGarbage.addRow({
+        date: g.date || date,
+        food: g.foodWasteKg || 0,
+        dry: g.dryWasteKg || 0,
+        wet: g.wetWasteKg || 0,
+        total: g.totalWasteKg || 0,
+        photosCount: Array.isArray(g.photos) ? g.photos.length : 0,
+        by: g.loggedBy || "Garbage Operator",
+        remarks: g.remarks || "",
+      });
+      row.getCell("total").font = { bold: true, color: { argb: "FF166534" } };
+    });
+  } else {
+    wsGarbage.addRow({
+      date: date || "-",
+      food: 0,
+      dry: 0,
+      wet: 0,
+      total: 0,
+      photosCount: 0,
+      by: "No garbage & waste entries logged.",
+      remarks: "",
+    });
+  }
+
   // 7. PHOTO EVIDENCE TAB (Compact 5-column mobile-friendly layout: Embedded Preview + Native Hyperlink URL right at front)
   const wsPhotos = wb.addWorksheet("Photo Evidence", {
     pageSetup: { orientation: "landscape", fitToPage: false },
@@ -1373,6 +1476,7 @@ export async function generatePdfBuffer(reportData) {
     overtimeLogs,
     stockAuditLogs = [],
     stockProductSummary = [],
+    garbageLogs = [],
   } = reportData;
 
   const html = `<!DOCTYPE html>
@@ -1673,6 +1777,43 @@ export async function generatePdfBuffer(reportData) {
     </tbody>
   </table>
 
+  <!-- SECTION 5B: GARBAGE & WASTE LOG -->
+  <div class="section-title">5B. Garbage &amp; Waste Storage Log (kg)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Food Waste (kg)</th>
+        <th>Dry Waste (kg)</th>
+        <th>Wet Waste (kg)</th>
+        <th>Total Stored (kg)</th>
+        <th>Photos</th>
+        <th>Logged By</th>
+        <th>Remarks</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        garbageLogs && garbageLogs.length > 0
+          ? garbageLogs
+              .map(
+                (g) => `<tr>
+                  <td>${g.date || date}</td>
+                  <td>${g.foodWasteKg || 0} kg</td>
+                  <td>${g.dryWasteKg || 0} kg</td>
+                  <td>${g.wetWasteKg || 0} kg</td>
+                  <td style="font-weight:700; color:#166534;">${g.totalWasteKg || 0} kg</td>
+                  <td>${Array.isArray(g.photos) ? g.photos.length : 0} photo(s)</td>
+                  <td>${escapePdfHtml(g.loggedBy || "Garbage Operator")}</td>
+                  <td>${escapePdfHtml(g.remarks || "-")}</td>
+                </tr>`
+              )
+              .join("")
+          : `<tr><td colspan="8" style="text-align:center; color:#64748b">No garbage &amp; waste entries logged for this period.</td></tr>`
+      }
+    </tbody>
+  </table>
+
   <!-- SECTION 6: 3-TIER GOVERNANCE SIGN-OFF -->
   <div class="sign-section">
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #334155; margin-bottom: 8px;">
@@ -1785,6 +1926,7 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
     overtimeLogs = [],
     stockAuditLogs = [],
     stockProductSummary = [],
+    garbageLogs = [],
   } = reportData;
 
   return new Promise((resolve, reject) => {
@@ -1958,6 +2100,23 @@ export async function generatePdfKitReportBuffer(reportData = {}) {
       });
     } else {
       doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No biscuit pantry stock audit records logged for this period.");
+    }
+
+    // Section 5B: Garbage & Waste Log
+    drawSectionHeading("5B. Garbage & Waste Storage Log (kg)");
+    if (garbageLogs.length > 0) {
+      garbageLogs.forEach((g) => {
+        ensureSpace(22);
+        doc
+          .font("Helvetica")
+          .fontSize(9)
+          .fillColor("#0F172A")
+          .text(
+            `• ${g.date || date} — Food: ${g.foodWasteKg || 0} kg | Dry: ${g.dryWasteKg || 0} kg | Wet: ${g.wetWasteKg || 0} kg | Total: ${g.totalWasteKg || 0} kg (${Array.isArray(g.photos) ? g.photos.length : 0} photos) by ${g.loggedBy || "Operator"}`
+          );
+      });
+    } else {
+      doc.font("Helvetica").fontSize(9).fillColor("#64748B").text("No garbage & waste entries logged for this period.");
     }
 
     // Section 6: 3-Tier Sign-Off

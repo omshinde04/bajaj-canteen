@@ -360,15 +360,38 @@ export async function sendWhatsAppDocument({
 }
 
 /**
+ * Build positional {{1}}..{{7}} body parameters matching the approved Meta template schema.
+ */
+function buildReportTemplateParameters(templateName, { recipientName, date, summary }) {
+  const wasteVal = summary.totalWasteLiters || 0;
+  const wastageParam =
+    templateName === "canteen_daily_report_v1"
+      ? `${wasteVal}` // template renders "(Wastage: {{5}}L)"
+      : `${wasteVal}L (${summary.teaWastageRate || 0}%)`;
+
+  return [
+    recipientName,
+    date,
+    `${summary.fillupPercentage || 0}%`,
+    summary.totalDeliveredLiters || 0,
+    wastageParam,
+    summary.totalConsumedPlates || 0,
+    summary.totalOvertimeCount || 0,
+  ];
+}
+
+/**
  * Dispatch full verified operational report to WhatsApp.
- * First tries sending full rich formatted text dossier (works within active conversation window).
- * If window is closed, seamlessly falls back to pre-approved / pending Meta template.
+ * Defaults to an approved Meta Utility template first because Meta Cloud API
+ * returns 200 OK synchronously for free-form text outside the 24h window and
+ * drops delivery silently via webhook (error 131047).
  */
 export async function sendWhatsAppReportMessage({
   to,
   summary = {},
   recipientName = "Operations Manager",
   dateStr = "",
+  templateName = "daily_facility_report_v1",
   includePdf = true,
   includeExcel = true,
   reportData = null,
@@ -429,6 +452,7 @@ export async function sendWhatsAppReportMessage({
     `• 🍽️ *Meal Service Plates:* ${effectiveSummary.totalConsumedPlates || 0} Consumed (Balance: ${effectiveSummary.totalBalancePlates || 0})`,
     `• 🍪 *Biscuit Pantry:* ${effectiveSummary.totalStockConsumed || 0} Pkts Used (Open: ${effectiveSummary.totalStockOpening || 0} | Added: +${effectiveSummary.totalStockAdded || 0} | Close: ${effectiveSummary.totalStockClosing || 0})`,
     `• ⏱️ *Factory Overtime:* ${effectiveSummary.totalOvertimeCount || 0} Workers (Meal Allocated)`,
+    `• 🗑️ *Garbage & Waste:* ${effectiveSummary.totalGarbageWasteKg || 0} kg (Food: ${effectiveSummary.totalFoodWasteKg || 0}kg | Dry: ${effectiveSummary.totalDryWasteKg || 0}kg | Wet: ${effectiveSummary.totalWetWasteKg || 0}kg)`,
     `• 📸 *Live Photo Evidence:* ${photoEvidence.length} Photo(s) Captured`,
     ``,
   ];
@@ -493,11 +517,15 @@ export async function sendWhatsAppReportMessage({
       const endpoint = `https://graph.facebook.com/${apiVersion}/${phoneId}/messages`;
       let primaryResult = { success: false, messageId: null };
 
-      // Dispatch a single rich operational dossier (no duplicate template summary alongside it).
-      // Falls back cleanly to 'daily_facility_report_v1' only when forced or if direct text API fails.
-      const forceTemplate = process.env.WHATSAPP_USE_TEMPLATE === "true";
+      // Default to approved Utility template delivery: free-form type:"text" returns HTTP 200 OK
+      // synchronously even when the 24h customer-service window is closed, and is silently dropped
+      // asynchronously by Meta (error 131047). Allow opting into free-form text only when
+      // explicitly set (WHATSAPP_USE_TEMPLATE=false).
+      const preferFreeformText = process.env.WHATSAPP_USE_TEMPLATE === "false";
+      const resolvedTemplate =
+        process.env.WHATSAPP_REPORT_TEMPLATE?.trim() || templateName || "daily_facility_report_v1";
 
-      if (!forceTemplate) {
+      if (preferFreeformText) {
         try {
           const textRes = await fetch(endpoint, {
             method: "POST",
@@ -538,17 +566,13 @@ export async function sendWhatsAppReportMessage({
       if (!primaryResult.success) {
         primaryResult = await sendWhatsAppTemplate({
           to: formattedPhone,
-          templateName: "daily_facility_report_v1",
+          templateName: resolvedTemplate,
           languageCode: "en_US",
-          bodyParameters: [
+          bodyParameters: buildReportTemplateParameters(resolvedTemplate, {
             recipientName,
             date,
-            `${effectiveSummary.fillupPercentage || 0}%`,
-            effectiveSummary.totalDeliveredLiters || 0,
-            `${effectiveSummary.totalWasteLiters || 0}L (${effectiveSummary.teaWastageRate || 0}%)`,
-            effectiveSummary.totalConsumedPlates || 0,
-            effectiveSummary.totalOvertimeCount || 0,
-          ],
+            summary: effectiveSummary,
+          }),
         });
       }
 

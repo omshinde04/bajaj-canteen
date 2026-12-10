@@ -6,6 +6,7 @@ import CounterLog from "@/models/CounterLog";
 import TeaDeliveryLog from "@/models/TeaDeliveryLog";
 import StockAudit from "@/models/StockAudit";
 import OvertimeLog from "@/models/OvertimeLog";
+import GarbageLog from "@/models/GarbageLog";
 import { authenticateRequest } from "@/lib/rbac";
 import {
   getISTDateStr,
@@ -102,6 +103,7 @@ export async function GET(req) {
     }
 
     const stockQuery = { ...stringDateFilter };
+    const garbageQuery = { ...stringDateFilter };
 
     const otQuery = { ...stringDateFilter };
     if (departmentFilter !== "ALL") {
@@ -129,6 +131,7 @@ export async function GET(req) {
       counterLogs,
       stockAuditLogs,
       overtimeLogs,
+      garbageLogs,
       teaRecords,
     ] = await Promise.all([
       getCachedMasterDepartments(),
@@ -151,6 +154,9 @@ export async function GET(req) {
         .lean(),
       OvertimeLog.find(otQuery)
         .sort({ date: -1, departmentName: 1 })
+        .lean(),
+      GarbageLog.find(garbageQuery)
+        .sort({ date: -1, createdAt: -1 })
         .lean(),
       TeaCount.find(legacyTeaQuery).sort({ date: -1 }).lean(),
     ]);
@@ -328,10 +334,16 @@ export async function GET(req) {
       ),
     }));
 
+    const totalFoodWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.foodWasteKg) || 0), 0) * 100) / 100;
+    const totalDryWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.dryWasteKg) || 0), 0) * 100) / 100;
+    const totalWetWasteKg = Math.round(garbageLogs.reduce((acc, g) => acc + (Number(g.wetWasteKg) || 0), 0) * 100) / 100;
+    const totalGarbageWasteKg = Math.round((totalFoodWasteKg + totalDryWasteKg + totalWetWasteKg) * 100) / 100;
+
     const photoEvidence = collectPhotoEvidence({
       submissions: sanitizedSubmissions,
       counterLogs,
       teaLogs: teaDeliveryLogs,
+      garbageLogs,
       periodLabel,
       baseUrl,
     });
@@ -385,6 +397,11 @@ export async function GET(req) {
         totalContractTwoHourOT,
         totalContractOT,
         totalOvertimeCount,
+        totalFoodWasteKg,
+        totalDryWasteKg,
+        totalWetWasteKg,
+        totalGarbageWasteKg,
+        garbageEntriesCount: garbageLogs.length,
         totalPhotosCount: photoEvidence.length,
       },
       teaLitersSummary: {
@@ -408,6 +425,11 @@ export async function GET(req) {
         totalContractTwoHourOT,
         totalContractOT,
         totalOvertimeCount,
+        totalFoodWasteKg,
+        totalDryWasteKg,
+        totalWetWasteKg,
+        totalGarbageWasteKg,
+        garbageEntriesCount: garbageLogs.length,
         totalPhotosCount: photoEvidence.length,
       },
       periodicBreakdown,
@@ -417,6 +439,7 @@ export async function GET(req) {
       counterLogs,
       stockAuditLogs,
       overtimeLogs,
+      garbageLogs,
       submissions: sanitizedSubmissions,
       checksheets,
       teaRecords,

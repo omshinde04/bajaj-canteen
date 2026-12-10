@@ -305,7 +305,7 @@ export async function seedDatabase() {
       deptCode: "DEPT_KITCHEN",
       shiftCode: "SHIFT_A",
       phoneNumber: "+91 98000 00000",
-      assignedModules: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime"],
+      assignedModules: ["counters", "checksheets", "tea-delivery", "biscuit-audit", "overtime", "garbage"],
     },
   ];
 

@@ -113,6 +113,17 @@ export function isCronDueNow(schedule, now = new Date()) {
   }
 
   if (
+    schedule.lastRunStatus === "RUNNING" &&
+    schedule.lastRunAt &&
+    now.getTime() - new Date(schedule.lastRunAt).getTime() < 3 * 60 * 1000
+  ) {
+    return {
+      isDue: false,
+      reason: "Daily dispatch is already in progress.",
+    };
+  }
+
+  if (
     schedule.lastRunDate === todayStr &&
     (schedule.lastRunStatus === "SUCCESS" || schedule.lastRunStatus === "PARTIAL")
   ) {
@@ -174,6 +185,17 @@ export function isMonthlyCronDueNow(schedule, now = new Date()) {
   }
 
   const targetReportMonth = getPreviousMonthStr(now);
+  if (
+    schedule.lastMonthlyRunStatus === "RUNNING" &&
+    schedule.lastMonthlyRunAt &&
+    now.getTime() - new Date(schedule.lastMonthlyRunAt).getTime() < 3 * 60 * 1000
+  ) {
+    return {
+      isDue: false,
+      reason: "Monthly dispatch is already in progress.",
+    };
+  }
+
   if (
     schedule.lastMonthlyRunMonth === targetReportMonth &&
     (schedule.lastMonthlyRunStatus === "SUCCESS" || schedule.lastMonthlyRunStatus === "PARTIAL")
@@ -271,4 +293,129 @@ export async function getOrCreateDispatchSchedule() {
   }
 
   return schedule;
+}
+
+/**
+ * Atomically claim the daily cron execution lock in MongoDB so concurrent cron requests
+ * cannot send duplicate batches while a run is in progress or already completed for today.
+ */
+export async function acquireDailyCronLock(todayStr, { isForced = false, now = new Date() } = {}) {
+  await connectDB();
+  await getOrCreateDispatchSchedule();
+
+  const staleBefore = new Date(now.getTime() - 3 * 60 * 1000);
+  const notRunningFilter = {
+    $or: [
+      { lastRunStatus: { $ne: "RUNNING" } },
+      { lastRunAt: null },
+      { lastRunAt: { $lt: staleBefore } },
+    ],
+  };
+
+  const conditions = [notRunningFilter];
+  if (!isForced) {
+    conditions.push({
+      $or: [
+        { lastRunDate: { $ne: todayStr } },
+        { lastRunStatus: { $in: ["FAILED", "IDLE"] } },
+      ],
+    });
+  }
+
+  return DispatchSchedule.findOneAndUpdate(
+    {
+      singletonKey: "DEFAULT_SCHEDULE",
+      $and: conditions,
+    },
+    {
+      $set: {
+        lastRunDate: todayStr,
+        lastRunStatus: "RUNNING",
+        lastRunAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+}
+
+/**
+ * Atomically claim the monthly cron execution lock in MongoDB.
+ */
+export async function acquireMonthlyCronLock(targetMonth, { isForced = false, now = new Date() } = {}) {
+  await connectDB();
+  await getOrCreateDispatchSchedule();
+
+  const staleBefore = new Date(now.getTime() - 3 * 60 * 1000);
+  const notRunningFilter = {
+    $or: [
+      { lastMonthlyRunStatus: { $ne: "RUNNING" } },
+      { lastMonthlyRunAt: null },
+      { lastMonthlyRunAt: { $lt: staleBefore } },
+    ],
+  };
+
+  const conditions = [notRunningFilter];
+  if (!isForced) {
+    conditions.push({
+      $or: [
+        { lastMonthlyRunMonth: { $ne: targetMonth } },
+        { lastMonthlyRunStatus: { $in: ["FAILED", "IDLE"] } },
+      ],
+    });
+  }
+
+  return DispatchSchedule.findOneAndUpdate(
+    {
+      singletonKey: "DEFAULT_SCHEDULE",
+      $and: conditions,
+    },
+    {
+      $set: {
+        lastMonthlyRunMonth: targetMonth,
+        lastMonthlyRunStatus: "RUNNING",
+        lastMonthlyRunAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+}
+
+/**
+ * Atomically claim a short-lived lock for manual report dispatches (guards double-clicks & retries).
+ */
+export async function acquireManualDispatchLock(lockKey, { now = new Date(), ttlMs = 45000 } = {}) {
+  await connectDB();
+  await getOrCreateDispatchSchedule();
+
+  const safeKey = String(lockKey || "DEFAULT").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fieldPath = `manualDispatchLocks.${safeKey}`;
+  const expiresAt = new Date(now.getTime() + ttlMs);
+
+  const lockedDoc = await DispatchSchedule.findOneAndUpdate(
+    {
+      singletonKey: "DEFAULT_SCHEDULE",
+      $or: [
+        { [fieldPath]: { $exists: false } },
+        { [fieldPath]: null },
+        { [fieldPath]: { $lt: now } },
+      ],
+    },
+    {
+      $set: { [fieldPath]: expiresAt },
+    },
+    { returnDocument: "after" }
+  );
+
+  return Boolean(lockedDoc);
+}
+
+export async function releaseManualDispatchLock(lockKey) {
+  await connectDB();
+  const safeKey = String(lockKey || "DEFAULT").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fieldPath = `manualDispatchLocks.${safeKey}`;
+
+  await DispatchSchedule.updateOne(
+    { singletonKey: "DEFAULT_SCHEDULE" },
+    { $unset: { [fieldPath]: "" } }
+  ).catch(() => {});
 }

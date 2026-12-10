@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -140,6 +140,7 @@ export default function ReportDispatchPage() {
   // Production confirmation flow before triggering Email / WhatsApp dispatch or deletion
   const [pendingConfirmAction, setPendingConfirmAction] = useState(null);
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
+  const confirmLockRef = useRef(false);
 
   const confirmationPlan = useMemo(
     () => buildDispatchConfirmationPlan(pendingConfirmAction),
@@ -593,10 +594,11 @@ export default function ReportDispatchPage() {
   };
 
   const handleConfirmAction = async () => {
-    if (!pendingConfirmAction || confirmSubmitting || confirmationPlan?.canConfirm === false) {
+    if (!pendingConfirmAction || confirmLockRef.current || confirmSubmitting || confirmationPlan?.canConfirm === false) {
       return;
     }
 
+    confirmLockRef.current = true;
     const action = pendingConfirmAction;
     setConfirmSubmitting(true);
     try {
@@ -617,6 +619,7 @@ export default function ReportDispatchPage() {
         await executeDeleteRecipient(action.recipient);
       }
     } finally {
+      confirmLockRef.current = false;
       setConfirmSubmitting(false);
       setPendingConfirmAction(null);
     }
