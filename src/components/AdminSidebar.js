@@ -197,7 +197,7 @@ export default function AdminSidebar() {
             <span>Bajaj Auto Plant II</span>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Standardized factory operations: 54 checksheets, meal counters, kettle logistics, and automatic report dispatch.
+            Standardized factory operations: department checksheets, meal counters, kettle logistics, garbage logs, and automatic report dispatch.
           </p>
         </div>
       </div>

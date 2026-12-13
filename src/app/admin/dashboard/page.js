@@ -136,10 +136,12 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const totalChecksheets = reportData?.summary?.totalChecksheets ?? 54;
+  const isInitialLoading = loading && !reportData;
+  const totalChecksheets = reportData?.summary?.totalChecksheets ?? 0;
   const filledChecksheets = reportData?.summary?.filledChecksheets ?? 0;
   const pendingChecksheets = Math.max(0, totalChecksheets - filledChecksheets);
   const fillupPct = totalChecksheets > 0 ? Math.round((filledChecksheets / totalChecksheets) * 100) : 0;
+  const departmentCount = reportData?.allDepartments?.length ?? allDepartments.length;
   
   const teaLitersSummary = teaDeliveryData?.summary || {
     totalDeliveredLiters: 0,
@@ -241,8 +243,12 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">{fillupPct}%</span>
-            <span className="text-[11px] text-slate-500 tabular-nums">({filledChecksheets}/{totalChecksheets})</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
+              {isInitialLoading ? "—" : `${fillupPct}%`}
+            </span>
+            <span className="text-[11px] text-slate-500 tabular-nums">
+              {isInitialLoading ? "(Loading...)" : `(${filledChecksheets}/${totalChecksheets})`}
+            </span>
           </div>
           <div className="w-full bg-slate-100 h-1.5 sm:h-2 rounded-full overflow-hidden">
             <div
@@ -263,7 +269,9 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-xl sm:text-2xl font-extrabold text-amber-600 tabular-nums">{pendingChecksheets}</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-amber-600 tabular-nums">
+              {isInitialLoading ? "—" : pendingChecksheets}
+            </span>
             <span className="text-[11px] text-slate-500">Due</span>
           </div>
           <p className="text-[11px] text-slate-400 truncate">Floor operator entry</p>
@@ -303,7 +311,7 @@ export default function AdminDashboardPage() {
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
-              {allDepartments.length || 10}
+              {isInitialLoading && departmentCount === 0 ? "—" : departmentCount}
             </span>
             <span className="text-[11px] text-slate-500">Units</span>
           </div>
@@ -380,7 +388,7 @@ export default function AdminDashboardPage() {
               {/* Center Metrics Text */}
               <div className="absolute flex flex-col items-center justify-center text-center">
                 <span className="text-2xl font-extrabold text-slate-900 tracking-tight font-mono">
-                  {fillupPct}%
+                  {isInitialLoading ? "—" : `${fillupPct}%`}
                 </span>
                 <span className="text-[10px] uppercase font-bold text-slate-400">
                   {chartPeriod === "daily" ? "Daily SLA" : "Monthly"}
@@ -395,7 +403,9 @@ export default function AdminDashboardPage() {
                   <span className="w-3 h-3 rounded-full bg-indigo-600" />
                   <span className="text-slate-700 font-medium">Filled Up Checksheets:</span>
                 </div>
-                <span className="font-bold text-slate-900 font-mono">{filledChecksheets}</span>
+                <span className="font-bold text-slate-900 font-mono">
+                  {isInitialLoading ? "—" : filledChecksheets}
+                </span>
               </div>
 
               <div className="flex items-center justify-between sm:justify-start gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -403,7 +413,9 @@ export default function AdminDashboardPage() {
                   <span className="w-3 h-3 rounded-full bg-slate-300" />
                   <span className="text-slate-700 font-medium">Pending (Not Filled):</span>
                 </div>
-                <span className="font-bold text-amber-600 font-mono">{pendingChecksheets}</span>
+                <span className="font-bold text-amber-600 font-mono">
+                  {isInitialLoading ? "—" : pendingChecksheets}
+                </span>
               </div>
 
               <div className="flex items-center justify-between sm:justify-start gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -411,7 +423,9 @@ export default function AdminDashboardPage() {
                   <span className="w-3 h-3 rounded-full bg-emerald-500" />
                   <span className="text-slate-700 font-medium">Total Scheduled:</span>
                 </div>
-                <span className="font-bold text-slate-900 font-mono">{totalChecksheets}</span>
+                <span className="font-bold text-slate-900 font-mono">
+                  {isInitialLoading ? "—" : totalChecksheets}
+                </span>
               </div>
             </div>
           </div>

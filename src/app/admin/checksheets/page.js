@@ -623,7 +623,7 @@ function CheckSheetsContent() {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
-              Manage 54 inspection templates, points, tolerances &amp; live fill-up status.
+              Manage {pagination.total || checkSheets.length} inspection templates, points, tolerances &amp; live fill-up status.
             </p>
           </div>
         </div>

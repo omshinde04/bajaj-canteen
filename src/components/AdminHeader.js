@@ -13,14 +13,14 @@ import {
 import NotificationBell from "@/components/NotificationBell";
 import { useSidebar } from "@/components/SidebarContext";
 import AdminOtpPasswordModal from "@/components/AdminOtpPasswordModal";
-import { logoutSession } from "@/lib/client-session";
+import { getCachedUser, fetchCurrentUser, logoutSession } from "@/lib/client-session";
 import { BrandMark } from "@/components/ui/app-ui";
 import { getCurrentISTShiftStatus, PLANT_SHIFTS } from "@/lib/shift-schedule";
 
 export default function AdminHeader() {
   const router = useRouter();
   const { toggle } = useSidebar();
-  const [user, setUser] = useState({ name: "Admin", role: { name: "Admin" }, email: "admin@bajaj.com" });
+  const [user, setUser] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
@@ -28,19 +28,23 @@ export default function AdminHeader() {
   const [shiftStatus, setShiftStatus] = useState(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.authenticated && data.user) {
-          setUser(data.user);
-        }
+    let active = true;
+    const cached = getCachedUser();
+    if (cached) setUser(cached);
+
+    fetchCurrentUser()
+      .then((resolvedUser) => {
+        if (active && resolvedUser) setUser(resolvedUser);
       })
       .catch(() => {});
 
     const syncShift = () => setShiftStatus(getCurrentISTShiftStatus());
     syncShift();
     const timer = setInterval(syncShift, 30000);
-    return () => clearInterval(timer);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -119,11 +123,15 @@ export default function AdminHeader() {
         {/* User Badge */}
         <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-slate-200">
           <div className="w-8 h-8 rounded-full sm:rounded-xl bg-navy flex items-center justify-center font-bold text-xs text-white shadow-xs shrink-0">
-            {user.name?.[0] || "A"}
+            {user?.name?.[0] || "A"}
           </div>
           <div className="hidden md:block text-left">
-            <div className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">{user.name}</div>
-            <div className="text-[10px] text-brand font-semibold">{user.role?.name || "Admin"}</div>
+            <div className="text-xs font-semibold text-slate-900 truncate max-w-[120px]">
+              {user?.name || "Loading..."}
+            </div>
+            <div className="text-[10px] text-brand font-semibold">
+              {user?.role?.name || "Administrator"}
+            </div>
           </div>
 
           <button
