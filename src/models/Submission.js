@@ -115,6 +115,10 @@ const SubmissionSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    startedAt: {
+      type: Date,
+      default: Date.now,
+    },
     submissionDate: {
       type: Date,
       default: Date.now,

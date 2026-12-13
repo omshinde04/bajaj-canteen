@@ -3,6 +3,7 @@ import {
   getPeriodOperationalAuditData,
   generateExcelBuffer,
   generateExcelWorkbookBuffer,
+  generateChecklistMatrixWorkbookBuffer,
   generatePdfBuffer,
 } from "@/lib/report-generator";
 import { authenticateRequest } from "@/lib/rbac";
@@ -36,6 +37,7 @@ export async function GET(req) {
     const department = searchParams.get("department") || "ALL";
     const shift = searchParams.get("shift") || "ALL";
     const format = (searchParams.get("format") || "pdf").toLowerCase();
+    const mode = (searchParams.get("mode") || "").toLowerCase();
     const isInline = searchParams.get("inline") === "true";
 
     const origin = getRequestOrigin(req);
@@ -51,10 +53,27 @@ export async function GET(req) {
       baseUrl: origin,
     });
     const periodLabel = String(reportData.date || date).replace(/[\s/:]+/g, "_");
+    const deptSlug = reportData.departmentName
+      ? `_${String(reportData.departmentName)
+          .trim()
+          .replace(/[^a-zA-Z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "")}`
+      : "";
 
     if (format === "excel" || format === "xlsx") {
-      const buffer = await generateExcelWorkbookBuffer(reportData, { baseUrl: origin });
-      const filename = `Bajaj_Canteen_Ledger_${periodLabel}.xlsx`;
+      const isMatrixMode = mode === "checklist-matrix" || mode === "matrix";
+      const buffer = isMatrixMode
+        ? await generateChecklistMatrixWorkbookBuffer(reportData, {
+            baseUrl: origin,
+            reportUserName: auth.user?.name || "Savora Canteen Operations",
+          })
+        : await generateExcelWorkbookBuffer(reportData, {
+            baseUrl: origin,
+            reportUserName: auth.user?.name || "Savora Canteen Operations",
+          });
+      const filename = isMatrixMode
+        ? `Checklist_Execution_Report${deptSlug || "_All_Departments"}_${periodLabel}.xlsx`
+        : `Bajaj_Canteen${deptSlug}_Ledger_${periodLabel}.xlsx`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
       return new NextResponse(buffer, {
@@ -69,7 +88,7 @@ export async function GET(req) {
 
     if (format === "csv") {
       const buffer = generateExcelBuffer(reportData, { baseUrl: origin });
-      const filename = `Bajaj_Canteen_Ledger_${periodLabel}.csv`;
+      const filename = `Bajaj_Canteen${deptSlug}_Ledger_${periodLabel}.csv`;
       const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
       return new NextResponse(buffer, {
@@ -84,7 +103,7 @@ export async function GET(req) {
 
     // Default: PDF format
     const buffer = await generatePdfBuffer(reportData);
-    const filename = `Bajaj_Canteen_Audit_${periodLabel}.pdf`;
+    const filename = `Bajaj_Canteen${deptSlug}_Audit_${periodLabel}.pdf`;
     const disposition = isInline ? `inline; filename="${filename}"` : `attachment; filename="${filename}"`;
 
     return new NextResponse(buffer, {

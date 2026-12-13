@@ -110,6 +110,7 @@ export default function ReportsAndDownloadsPage() {
   const [currentYear, setCurrentYear] = useState("2026");
   const [isPrinting, setIsPrinting] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingMatrix, setExportingMatrix] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState(null);
 
   // 4. Pagination States for Individual Tables
@@ -323,6 +324,14 @@ export default function ReportsAndDownloadsPage() {
     );
   }, [data?.photoEvidence, selectedModule, tableSearch]);
 
+  const selectedDeptName = useMemo(() => {
+    if (selectedDepartment === "ALL") return "";
+    const match = (data?.allDepartments || []).find(
+      (d) => String(d._id) === String(selectedDepartment)
+    );
+    return match?.name || "";
+  }, [data?.allDepartments, selectedDepartment]);
+
   const buildExportParams = (format) => {
     const params = new URLSearchParams();
     params.set("format", format);
@@ -339,17 +348,28 @@ export default function ReportsAndDownloadsPage() {
     return params;
   };
 
-  // Export genuine multi-tab Excel (.xlsx) workbook with clickable mobile photo links
-  const handleDownloadExcel = async () => {
-    if (!data || exportingExcel) return;
-    setExportingExcel(true);
+  // Export genuine multi-tab Excel (.xlsx) workbook or standalone Checklist Matrix (.xlsx)
+  const downloadExcelByMode = async ({ matrixOnly = false } = {}) => {
+    if (!data) return;
+    if (matrixOnly && exportingMatrix) return;
+    if (!matrixOnly && exportingExcel) return;
+
+    if (matrixOnly) setExportingMatrix(true);
+    else setExportingExcel(true);
+
     try {
       const params = buildExportParams("excel");
+      if (matrixOnly) params.set("mode", "checklist-matrix");
       const res = await fetch(`/api/reports/export?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to generate Excel workbook");
       const blob = await res.blob();
       const safePeriod = (data.period || date || getISTDateStr()).replace(/[\s/:]+/g, "_");
-      const filename = `Bajaj_Canteen_Ledger_${safePeriod}.xlsx`;
+      const deptSlug = selectedDeptName
+        ? `_${selectedDeptName.trim().replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`
+        : "";
+      const filename = matrixOnly
+        ? `Checklist_Execution_Report${deptSlug || "_All_Departments"}_${safePeriod}.xlsx`
+        : `Bajaj_Canteen${deptSlug}_Ledger_${safePeriod}.xlsx`;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -362,9 +382,13 @@ export default function ReportsAndDownloadsPage() {
       console.error("Excel download failed:", e);
       alert(e?.message || "Failed to download Excel file. Please try again.");
     } finally {
-      setExportingExcel(false);
+      if (matrixOnly) setExportingMatrix(false);
+      else setExportingExcel(false);
     }
   };
+
+  const handleDownloadExcel = () => downloadExcelByMode({ matrixOnly: false });
+  const handleDownloadMatrixExcel = () => downloadExcelByMode({ matrixOnly: true });
 
   // Export Raw Structured JSON format via Blob URL (works reliably across mobile & desktop)
   const handleDownloadJSON = () => {
@@ -472,18 +496,59 @@ export default function ReportsAndDownloadsPage() {
           </div>
         </div>
 
-        {/* Clean Single-Row Action Bar */}
-        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2">
+        {/* Clean Single-Row Action Bar with Department-Wise Download Selector */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
+          <div className="relative col-span-2 sm:w-56">
+            <select
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+              aria-label="Filter export by department"
+              className="w-full h-9 appearance-none bg-white border border-emerald-200 rounded-xl pl-3 pr-8 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
+            >
+              <option value="ALL">Download: All Depts (Separate Tabs)</option>
+              {(data?.allDepartments || []).map((d) => (
+                <option key={d._id} value={d._id}>
+                  Only {d.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-emerald-700 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+
           <Button
             variant="default"
             size="sm"
             onClick={handleDownloadExcel}
             disabled={exportingExcel || loading}
             className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs cursor-pointer gap-1.5"
-            title="Download full multi-sheet Excel (.xlsx) workbook with Photo Evidence links"
+            title="Download full Excel (.xlsx) workbook with Checklist Matrix & Photo Evidence"
           >
             {exportingExcel ? <Spinner size="sm" /> : <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />}
-            <span>{exportingExcel ? "Exporting..." : "Excel"}</span>
+            <span className="truncate">
+              {exportingExcel
+                ? "Exporting..."
+                : selectedDeptName
+                ? `Excel: ${selectedDeptName}`
+                : "Excel (All Depts)"}
+            </span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadMatrixExcel}
+            disabled={exportingMatrix || loading}
+            className="h-9 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-semibold shadow-xs cursor-pointer gap-1.5"
+            title="Download Checklist Execution Report Matrix (.xlsx) — separate tab per department when All Depts, or single department sheet"
+          >
+            {exportingMatrix ? <Spinner size="sm" /> : <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />}
+            <span className="truncate">
+              {exportingMatrix
+                ? "Exporting..."
+                : selectedDeptName
+                ? `Matrix: ${selectedDeptName}`
+                : "Matrix (Dept Tabs)"}
+            </span>
           </Button>
 
           <Button

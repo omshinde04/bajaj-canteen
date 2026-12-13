@@ -102,6 +102,418 @@ async function fetchExcelThumbnailBuffer(rawUrl, baseUrl = "") {
   }
 }
 
+function formatDisplayDateDDMMYYYY(dateStr = "") {
+  const s = String(dateStr || "").trim();
+  const match = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  return s || getISTDateStr().split("-").reverse().join("/");
+}
+
+function formatISTTimeHHMM(value, fallback = "-") {
+  if (!value) return fallback;
+  if (typeof value === "string" && /^\d{1,2}:\d{2}$/.test(value.trim())) {
+    return value.trim().padStart(5, "0");
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return d.toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function formatMatrixCellValue(resp) {
+  if (!resp) return "-";
+  if (resp.fieldType === "boolean") {
+    const rawStr = String(resp.value ?? "").trim().toUpperCase();
+    if (rawStr === "NA" || rawStr === "N/A") return "NA";
+    if (resp.value === true || rawStr === "YES" || rawStr === "PASS" || rawStr.includes("OK")) {
+      return "Yes";
+    }
+    if (resp.value === false || rawStr === "NO" || rawStr === "DEFECT") {
+      return "No";
+    }
+    return String(resp.value || "Yes");
+  }
+  if (resp.value === undefined || resp.value === null || resp.value === "") return "-";
+  return resp.unit ? `${resp.value} ${resp.unit}` : String(resp.value);
+}
+
+function getExcelColLetter(colNumber) {
+  let num = colNumber;
+  let letter = "";
+  while (num > 0) {
+    const rem = (num - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    num = Math.floor((num - 1) / 26);
+  }
+  return letter || "A";
+}
+
+function sanitizeWorksheetName(rawName = "Checklist Report", usedNames = new Set()) {
+  let clean = String(rawName || "Checklist Report")
+    .replace(/[\\/?*[\]:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) clean = "Checklist Report";
+  let base = clean.slice(0, 31).trim();
+  let candidate = base;
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = ` (${counter})`;
+    candidate = `${base.slice(0, Math.max(1, 31 - suffix.length)).trim()}${suffix}`;
+    counter += 1;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+/**
+ * Append a "Checklist Execution Report" Matrix Worksheet (without any logo) matching
+ * Savora Canteen / Bajaj Auto Plant II operational audit layout.
+ */
+export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, options = {}) {
+  const {
+    baseUrl = "",
+    embedImages = process.env.NODE_ENV !== "test",
+    reportUserName = "",
+    sheetName = "Checklist Execution Report",
+    departmentLabel = reportData?.departmentName || "",
+    submissionsOverride = null,
+  } = options;
+  const { date = getISTDateStr() } = reportData;
+  const submissions = Array.isArray(submissionsOverride)
+    ? submissionsOverride
+    : reportData.submissions || [];
+
+  const ws = wb.addWorksheet(sheetName, {
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+
+  // 1. Collect all unique checkpoint labels across executed checksheets in order
+  const checkpointLabels = [];
+  const labelSeen = new Set();
+  const submissionPhotosList = [];
+  let maxPhotos = 2;
+
+  (submissions || []).forEach((s) => {
+    (s.responses || []).forEach((r) => {
+      const label = String(r?.label || "").trim();
+      if (label && !labelSeen.has(label)) {
+        labelSeen.add(label);
+        checkpointLabels.push(label);
+      }
+    });
+
+    const urls = Array.from(
+      new Set([
+        ...(s.responses || []).map((r) => normalizePhotoUrl(r?.photoUrl, baseUrl)).filter(Boolean),
+        ...(s.photos || []).map((p) => normalizePhotoUrl(p?.url, baseUrl)).filter(Boolean),
+      ])
+    ).filter((u) => !/^data:image\//i.test(u));
+
+    submissionPhotosList.push(urls);
+    if (urls.length > maxPhotos) maxPhotos = urls.length;
+  });
+
+  if (checkpointLabels.length === 0) {
+    checkpointLabels.push(
+      "Visual Cleanliness & Surface Hygiene Check",
+      "Operating Temperature / Pressure Reading",
+      "Safety Guard / Valve / Interlock Functioning"
+    );
+  }
+
+  const imageHeaders = Array.from({ length: maxPhotos }, (_, i) => `Work Completion Image ${i + 1}`);
+  const metaHeaders = ["User Name", "Name", "Process Name", "Start Time", "End Time", "Location", "Area"];
+  const allHeaders = [...metaHeaders, ...checkpointLabels, ...imageHeaders, "Remark"];
+  const totalCols = allHeaders.length;
+  const lastCol = getExcelColLetter(totalCols);
+
+  const thinBorder = {
+    top: { style: "thin", color: { argb: "FFCBD5E1" } },
+    left: { style: "thin", color: { argb: "FFCBD5E1" } },
+    bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+    right: { style: "thin", color: { argb: "FFCBD5E1" } },
+  };
+
+  // Column widths
+  const colWidths = [
+    16, // User Name (Savora Canteen)
+    32, // Name
+    22, // Process Name
+    12, // Start Time
+    12, // End Time
+    22, // Location
+    28, // Area
+    ...checkpointLabels.map(() => 18),
+    ...imageHeaders.map(() => 22),
+    28, // Remark
+  ];
+  ws.columns = colWidths.map((width) => ({ width }));
+
+  const firstOperatorName =
+    reportUserName ||
+    submissions?.[0]?.submittedBy?.name ||
+    "Savora Canteen Admin";
+  const displayDate = formatDisplayDateDDMMYYYY(date);
+
+  // ROWS 1–3: Clean Text-Only Banner (NO LOGO, left-aligned so immediately visible in Numbers & Excel)
+  ws.mergeCells(`A1:${lastCol}2`);
+  const titleCell = ws.getCell("A1");
+  titleCell.value = "Checklist Execution Report";
+  titleCell.font = { name: "Calibri", size: 16, bold: true, color: { argb: "FF0F172A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  titleCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  ws.getRow(1).height = 24;
+  ws.getRow(2).height = 22;
+
+  ws.mergeCells(`A3:${lastCol}3`);
+  const unitCell = ws.getCell("A3");
+  unitCell.value = departmentLabel
+    ? `Unit Bajaj Auto Chakan Plant 2 — Savora Canteen Operations (${departmentLabel})`
+    : "Unit Bajaj Auto Chakan Plant 2 — Savora Canteen Operations";
+  unitCell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF1E293B" } };
+  unitCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+  unitCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  ws.getRow(3).height = 22;
+
+  // ROWS 4–6: Report User & Date Metadata
+  ws.mergeCells("A4:B4");
+  ws.getCell("A4").value = `User Name: ${firstOperatorName}`;
+  ws.getCell("A4").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+  ws.mergeCells("A5:B5");
+  ws.getCell("A5").value = `Date: ${displayDate}`;
+  ws.getCell("A5").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+  ws.mergeCells("A6:B6");
+  ws.getCell("A6").value = `Execution Date: ${displayDate}`;
+  ws.getCell("A6").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+
+  // ROW 7: Color-coded Table Header (A7:G7 Lilac #FFF2CBF7, Rest Soft Green #FFA6E3AB)
+  const headerRow = ws.getRow(7);
+  headerRow.height = 30;
+  allHeaders.forEach((hdr, i) => {
+    const colIdx = i + 1;
+    const cell = headerRow.getCell(colIdx);
+    cell.value = hdr;
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: colIdx <= 7 ? "FFF2CBF7" : "FFA6E3AB" },
+    };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = thinBorder;
+  });
+
+  // Pre-fetch row completion thumbnails in parallel when embedding is enabled
+  const embeddedMap = new Map();
+  if (embedImages && submissions.length > 0) {
+    const allUrlsToFetch = Array.from(new Set(submissionPhotosList.flat())).slice(0, 50);
+    const settled = await Promise.allSettled(
+      allUrlsToFetch.map(async (url) => ({
+        url,
+        img: await fetchExcelThumbnailBuffer(url, baseUrl),
+      }))
+    );
+    settled.forEach((entry) => {
+      if (entry.status === "fulfilled" && entry.value?.img) {
+        embeddedMap.set(entry.value.url, entry.value.img);
+      }
+    });
+  }
+
+  // ROWS 8+: One row per submission
+  if (!submissions || submissions.length === 0) {
+    const emptyRow = ws.getRow(8);
+    emptyRow.getCell(1).value = "Savora Canteen";
+    emptyRow.getCell(2).value = "No checksheet executions logged for this period.";
+    emptyRow.height = 24;
+    return ws;
+  }
+
+  submissions.forEach((s, idx) => {
+    const rowIdx = 8 + idx;
+    const row = ws.getRow(rowIdx);
+
+    const responseByLabel = new Map(
+      (s.responses || [])
+        .filter((r) => r?.label)
+        .map((r) => [String(r.label).trim(), r])
+    );
+
+    const remarkNotes = [];
+    (s.responses || []).forEach((r) => {
+      if (r?.remarks) remarkNotes.push(`${r.label}: ${r.remarks}`);
+    });
+    if (s.notes) remarkNotes.push(s.notes);
+
+    const startTimeStr = formatISTTimeHHMM(
+      s.startedAt,
+      formatISTTimeHHMM(s.shift?.startTime, formatISTTimeHHMM(s.createdAt, "-"))
+    );
+    const endTimeStr = formatISTTimeHHMM(
+      s.submissionDate || s.createdAt,
+      formatISTTimeHHMM(s.shift?.endTime, "-")
+    );
+
+    const metaValues = [
+      "Savora Canteen",
+      s.checkSheet?.title || "Operational Checksheet",
+      s.checkSheet?.category || s.checkSheet?.code || "Operations",
+      startTimeStr,
+      endTimeStr,
+      s.department?.name || "Plant II",
+      s.checkSheet?.area || s.checkSheet?.title || "-",
+    ];
+
+    metaValues.forEach((val, mIdx) => {
+      const cell = row.getCell(mIdx + 1);
+      cell.value = val;
+      cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+      cell.alignment = { vertical: "middle", horizontal: mIdx === 3 || mIdx === 4 ? "center" : "left", wrapText: true };
+      cell.border = thinBorder;
+    });
+
+    // Checkpoint Columns (Yes = Bright Green #FF00FF00, NA = Yellow #FFFFFF00)
+    checkpointLabels.forEach((label, cIdx) => {
+      const colIdx = 8 + cIdx;
+      const cell = row.getCell(colIdx);
+      const resp = responseByLabel.get(label);
+      const valText = formatMatrixCellValue(resp);
+      cell.value = valText;
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cell.border = thinBorder;
+
+      if (valText === "Yes") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF00FF00" } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+      } else if (valText === "NA") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+      } else if (valText === "No") {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF991B1B" } };
+      } else {
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
+      }
+    });
+
+    // Embedded Work Completion Image Columns + Native Clickable Hyperlinks
+    const rowUrls = submissionPhotosList[idx] || [];
+    let hasEmbeddedImg = false;
+    for (let imgSlot = 0; imgSlot < maxPhotos; imgSlot++) {
+      const colIdx = 8 + checkpointLabels.length + imgSlot;
+      const cell = row.getCell(colIdx);
+      const imgUrl = rowUrls[imgSlot] || "";
+      cell.border = thinBorder;
+
+      if (imgUrl) {
+        const thumb = embeddedMap.get(imgUrl);
+        if (thumb) {
+          hasEmbeddedImg = true;
+          const imageId = wb.addImage({
+            buffer: thumb.buffer,
+            extension: thumb.extension,
+          });
+          ws.addImage(imageId, {
+            tl: { col: colIdx - 1 + 0.08, row: rowIdx - 1 + 0.08 },
+            ext: { width: 96, height: 64 },
+            editAs: "oneCell",
+          });
+          cell.value = { text: `Photo ${imgSlot + 1}`, hyperlink: imgUrl, tooltip: "Open full completion photo" };
+          cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
+          cell.alignment = { vertical: "bottom", horizontal: "center" };
+        } else {
+          cell.value = { text: imgUrl, hyperlink: imgUrl, tooltip: "Open completion photo" };
+          cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
+          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+        }
+      } else {
+        cell.value = "";
+      }
+    }
+
+    // Remark Column
+    const remarkColIdx = totalCols;
+    const remarkCell = row.getCell(remarkColIdx);
+    remarkCell.value = remarkNotes.join("; ");
+    remarkCell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+    remarkCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    remarkCell.border = thinBorder;
+
+    row.height = hasEmbeddedImg ? 64 : rowUrls.length > 0 ? 34 : 24;
+  });
+
+  return ws;
+}
+
+/**
+ * Group submissions into separate department buckets so each department can render its own clean matrix sheet.
+ */
+export function groupSubmissionsByDepartment(submissions = []) {
+  const buckets = new Map();
+  (submissions || []).forEach((s) => {
+    const deptName = String(s.department?.name || "General Operations").trim() || "General Operations";
+    if (!buckets.has(deptName)) {
+      buckets.set(deptName, []);
+    }
+    buckets.get(deptName).push(s);
+  });
+  return Array.from(buckets.entries()).map(([departmentName, deptSubmissions]) => ({
+    departmentName,
+    submissions: deptSubmissions,
+  }));
+}
+
+/**
+ * Generate a "Checklist Execution Report" Excel (.xlsx) workbook.
+ * - When filtered to a single department (e.g. House Keeping), generates 1 sheet containing ONLY that department's logs.
+ * - When All Departments are selected and multiple departments have submissions, generates a separate sheet tab per department.
+ */
+export async function generateChecklistMatrixWorkbookBuffer(reportData = {}, options = {}) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Savora Canteen Operations";
+  wb.created = new Date();
+
+  const usedNames = new Set();
+  const singleDeptName = String(reportData?.departmentName || "").trim();
+  const submissions = Array.isArray(reportData?.submissions) ? reportData.submissions : [];
+
+  if (singleDeptName || submissions.length === 0) {
+    await addChecklistExecutionMatrixSheet(wb, reportData, {
+      ...options,
+      sheetName: "Checklist Execution Report",
+      departmentLabel: singleDeptName || "",
+    });
+  } else {
+    const groups = groupSubmissionsByDepartment(submissions);
+    if (groups.length === 1) {
+      await addChecklistExecutionMatrixSheet(wb, reportData, {
+        ...options,
+        sheetName: "Checklist Execution Report",
+        departmentLabel: groups[0].departmentName,
+        submissionsOverride: groups[0].submissions,
+      });
+    } else {
+      for (const group of groups) {
+        const sheetName = sanitizeWorksheetName(group.departmentName, usedNames);
+        await addChecklistExecutionMatrixSheet(wb, reportData, {
+          ...options,
+          sheetName,
+          departmentLabel: group.departmentName,
+          submissionsOverride: group.submissions,
+        });
+      }
+    }
+  }
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
 function formatPhotoTimeIST(value, fallbackDate = "") {
   if (!value) return fallbackDate || "-";
   const d = new Date(value);
@@ -279,12 +691,20 @@ async function buildOperationalAuditPayload({
   logDateFilter,
   counterDateFilter,
   stockDateFilter,
+  garbageDateFilter,
+  departmentFilterId = null,
   periodType = "DAILY",
   baseUrl = "",
 }) {
   const resolvedCounterFilter = counterDateFilter || logDateFilter;
   const resolvedStockFilter = stockDateFilter || logDateFilter;
+  const resolvedGarbageFilter = garbageDateFilter || resolvedStockFilter;
+  const checksheetQuery = departmentFilterId
+    ? { isActive: true, isDeleted: { $ne: true }, department: departmentFilterId }
+    : { isActive: true, isDeleted: { $ne: true } };
+
   const [
+    departmentDoc,
     checksheets,
     submissions,
     teaLogs,
@@ -293,19 +713,20 @@ async function buildOperationalAuditPayload({
     stockAuditLogs,
     garbageLogs,
   ] = await Promise.all([
-    CheckSheet.find({ isActive: true }).select("code title category frequency slaHours").lean(),
+    departmentFilterId ? Department.findById(departmentFilterId).select("name code").lean() : Promise.resolve(null),
+    CheckSheet.find(checksheetQuery).select("code title category area frequency slaHours").lean(),
     Submission.find(submissionFilter)
-      .populate("checkSheet", "code title category frequency slaHours")
+      .populate("checkSheet", "code title category area frequency slaHours")
       .populate("department", "name code")
-      .populate("shift", "name code")
+      .populate("shift", "name code startTime endTime")
       .populate("submittedBy", "name employeeId role")
       .sort({ createdAt: -1 })
       .lean(),
     TeaDeliveryLog.find(logDateFilter).lean(),
-    CounterLog.find(resolvedCounterFilter).lean(),
+    departmentFilterId ? Promise.resolve([]) : CounterLog.find(resolvedCounterFilter).lean(),
     OvertimeLog.find(logDateFilter).lean(),
-    StockAudit.find(resolvedStockFilter).sort({ date: 1, productName: 1 }).lean(),
-    GarbageLog.find(logDateFilter).sort({ date: -1, createdAt: -1 }).lean(),
+    departmentFilterId ? Promise.resolve([]) : StockAudit.find(resolvedStockFilter).sort({ date: 1, productName: 1 }).lean(),
+    departmentFilterId ? Promise.resolve([]) : GarbageLog.find(resolvedGarbageFilter).sort({ date: -1, createdAt: -1 }).lean(),
   ]);
 
   const totalChecksheets = checksheets.length;
@@ -493,6 +914,8 @@ async function buildOperationalAuditPayload({
   return {
     date: periodLabel,
     periodType,
+    departmentId: departmentFilterId ? String(departmentFilterId) : null,
+    departmentName: departmentDoc?.name || "",
     summary,
     checksheets,
     submissions,
@@ -610,8 +1033,10 @@ export async function getPeriodOperationalAuditData({
   const submissionFilter = { createdAt: { $gte: rangeStart, $lte: rangeEnd } };
   const logDateFilter = { ...stringDateFilter };
   const counterDateFilter = { ...stringDateFilter };
+  let departmentFilterId = null;
 
   if (department && department !== "ALL") {
+    departmentFilterId = department;
     submissionFilter.department = department;
     logDateFilter.department = department;
   }
@@ -626,6 +1051,8 @@ export async function getPeriodOperationalAuditData({
     logDateFilter,
     counterDateFilter,
     stockDateFilter: { ...stringDateFilter },
+    garbageDateFilter: { ...stringDateFilter },
+    departmentFilterId,
     periodType,
     baseUrl,
   });
@@ -1083,6 +1510,43 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     });
   }
 
+  // 2B. CHECKLIST EXECUTION REPORT (SEPARATE TAB PER DEPARTMENT WHEN MULTIPLE DEPARTMENTS EXIST — NO LOGO)
+  const matrixUsedNames = new Set(wb.worksheets.map((s) => s.name.toLowerCase()));
+  const singleMatrixDept = String(reportData?.departmentName || "").trim();
+  if (singleMatrixDept || !submissions || submissions.length === 0) {
+    await addChecklistExecutionMatrixSheet(wb, reportData, {
+      baseUrl,
+      embedImages,
+      reportUserName: options.reportUserName || "",
+      sheetName: sanitizeWorksheetName("Checklist Execution Report", matrixUsedNames),
+      departmentLabel: singleMatrixDept,
+    });
+  } else {
+    const deptGroups = groupSubmissionsByDepartment(submissions);
+    if (deptGroups.length === 1) {
+      await addChecklistExecutionMatrixSheet(wb, reportData, {
+        baseUrl,
+        embedImages,
+        reportUserName: options.reportUserName || "",
+        sheetName: sanitizeWorksheetName("Checklist Execution Report", matrixUsedNames),
+        departmentLabel: deptGroups[0].departmentName,
+        submissionsOverride: deptGroups[0].submissions,
+      });
+    } else {
+      for (const group of deptGroups) {
+        const tabName = sanitizeWorksheetName(group.departmentName, matrixUsedNames);
+        await addChecklistExecutionMatrixSheet(wb, reportData, {
+          baseUrl,
+          embedImages,
+          reportUserName: options.reportUserName || "",
+          sheetName: tabName,
+          departmentLabel: group.departmentName,
+          submissionsOverride: group.submissions,
+        });
+      }
+    }
+  }
+
   // 3. EXECUTED CHECKSHEETS WORKSHEET
   if (submissions && submissions.length > 0) {
     const wsExecuted = wb.addWorksheet("Executed Checksheets");
@@ -1184,7 +1648,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     });
   }
 
-  // 5. MEAL COUNTERS SHEET
+  // 5. MEAL COUNTERS SHEET (Always includes Breakfast, Lunch, Snacks & Dinner)
   const wsCounters = wb.addWorksheet("Meal Counters");
   wsCounters.columns = [
     { header: "Counter / Meal", key: "name", width: 26 },
@@ -1200,32 +1664,79 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
     cell.fill = headerFill;
     cell.font = headerFont;
   });
-  if (counterLogs && counterLogs.length > 0) {
-    counterLogs.forEach((c) => {
-      const openUrl =
-        c.openingPhoto ||
-        c.photos?.find((p) => p?.subShift === "OPENING")?.url ||
-        c.photos?.[0]?.url ||
-        "";
-      const closeUrl =
-        c.closingPhoto ||
-        c.photos?.find((p) => p?.subShift === "CLOSING")?.url ||
-        c.photos?.[1]?.url ||
-        "";
-      const row = wsCounters.addRow({
-        name: c.counterName || c.mealType || "Main Counter",
-        shift: c.shift || "Shift A",
-        status: c.status || "Ready",
-        prep: c.totalPlates || 0,
-        cons: c.consumedPlates || 0,
-        bal: c.balancePlates || 0,
-        openPhoto: "-",
-        closePhoto: "-",
-      });
-      if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, { wrap: true });
-      if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, { wrap: true });
+
+  const standardMeals = [
+    { key: "BREAKFAST", label: "Breakfast" },
+    { key: "LUNCH", label: "Lunch" },
+    { key: "SNACKS", label: "Snacks" },
+    { key: "DINNER", label: "Dinner" },
+  ];
+  const safeCounterLogs = Array.isArray(counterLogs) ? counterLogs : [];
+  const presentMealKeys = new Set();
+
+  // Render all logged counter entries first so actual data & photo links sit at the top
+  safeCounterLogs.forEach((c) => {
+    const haystack = String(c.mealType || c.counterName || "").toUpperCase();
+    standardMeals.forEach(({ key }) => {
+      if (haystack.includes(key)) presentMealKeys.add(key);
     });
-  }
+
+    const openUrl =
+      c.openingPhoto ||
+      c.photos?.find((p) => p?.subShift === "OPENING")?.url ||
+      c.photos?.[0]?.url ||
+      "";
+    const closeUrl =
+      c.closingPhoto ||
+      c.photos?.find((p) => p?.subShift === "CLOSING")?.url ||
+      c.photos?.[1]?.url ||
+      "";
+    const row = wsCounters.addRow({
+      name: c.counterName || c.mealType || "Main Counter",
+      shift: c.shift || "-",
+      status: c.status || "Ready",
+      prep: Number(c.totalPlates) || 0,
+      cons: Number(c.consumedPlates) || 0,
+      bal: Number(c.balancePlates) || 0,
+      openPhoto: "-",
+      closePhoto: "-",
+    });
+    if (openUrl) setHyperlinkCell(row.getCell("openPhoto"), openUrl, { wrap: true });
+    if (closeUrl) setHyperlinkCell(row.getCell("closePhoto"), closeUrl, { wrap: true });
+  });
+
+  // Always show any unlogged standard meal slots (Breakfast, Lunch, Snacks, Dinner)
+  standardMeals.forEach(({ key, label }) => {
+    if (presentMealKeys.has(key)) return;
+    wsCounters.addRow({
+      name: label,
+      shift: "-",
+      status: "Not Logged",
+      prep: 0,
+      cons: 0,
+      bal: 0,
+      openPhoto: "-",
+      closePhoto: "-",
+    });
+  });
+
+  const totalPrep = safeCounterLogs.reduce((acc, c) => acc + (Number(c.totalPlates) || 0), 0);
+  const totalCons = safeCounterLogs.reduce((acc, c) => acc + (Number(c.consumedPlates) || 0), 0);
+  const totalBal = safeCounterLogs.reduce((acc, c) => acc + (Number(c.balancePlates) || 0), 0);
+  const totalRow = wsCounters.addRow({
+    name: "TOTAL",
+    shift: "All Shifts",
+    status: "-",
+    prep: totalPrep,
+    cons: totalCons,
+    bal: totalBal,
+    openPhoto: "",
+    closePhoto: "",
+  });
+  totalRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FF0F172A" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  });
 
   // 6. OVERTIME SHEET
   const wsOvertime = wb.addWorksheet("Factory Overtime");

@@ -19,6 +19,7 @@ const checkSheetSchema = z.object({
   code: z.string().min(2, "Code is required").toUpperCase(),
   category: z.string().min(2, "Category is required"),
   department: z.string().min(1, "Department ID is required"),
+  area: z.string().optional().default(""),
   allowedShifts: z.array(z.string()).optional().default([]),
   frequency: z.enum(["per_shift", "daily", "weekly", "monthly"]).default("daily"),
   mandatoryPhotoCount: z.number().min(0).default(0),

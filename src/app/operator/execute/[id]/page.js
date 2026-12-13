@@ -45,6 +45,7 @@ export default function CheckSheetExecutionWizard({ params }) {
   const [fieldPhotos, setFieldPhotos] = useState({});
   const [operatorNotes, setOperatorNotes] = useState("");
   const [digitalSignChecked, setDigitalSignChecked] = useState(false);
+  const [startedAtIso] = useState(() => new Date().toISOString());
 
   useEffect(() => {
     const loadData = async () => {
@@ -69,7 +70,7 @@ export default function CheckSheetExecutionWizard({ params }) {
             let defValue = "";
             let defConforming = true;
             if (f.fieldType === "boolean") {
-              defValue = true; // Default to pass
+              defValue = "Yes"; // Default to Yes (Yes / NA)
             } else if (f.fieldType === "number") {
               defValue = f.minValue !== null && f.minValue !== undefined ? f.minValue : "";
             } else if (f.fieldType === "select" && f.options?.length > 0) {
@@ -109,7 +110,8 @@ export default function CheckSheetExecutionWizard({ params }) {
         isConforming = false;
       }
     } else if (field.fieldType === "boolean") {
-      isConforming = Boolean(val);
+      // Only Yes and NA options: both are valid inspection states
+      isConforming = true;
     }
 
     setResponses((prev) => ({
@@ -157,11 +159,28 @@ export default function CheckSheetExecutionWizard({ params }) {
     });
   };
 
+  const isFieldValueNA = (resp) => {
+    const str = String(resp?.value ?? "").trim().toUpperCase();
+    return str === "NA" || str === "N/A";
+  };
+
   // Per-point live photo list for evidence counts & submission
   const pointPhotoList = (checkSheet?.fields || [])
     .map((f) => fieldPhotos[f.fieldId])
     .filter((p) => Boolean(p?.url));
   const totalAttachedPhotosCount = pointPhotoList.length;
+
+  // Effective mandatory photo count (NA selections waive photo requirement)
+  const hasPerPointRequired = (checkSheet?.fields || []).some((f) => f.requiresPhoto);
+  const applicableRequiredPointsCount = (checkSheet?.fields || []).filter(
+    (f) => f.requiresPhoto && !isFieldValueNA(responses[f.fieldId])
+  ).length;
+  const applicableFieldsCount = (checkSheet?.fields || []).filter(
+    (f) => !isFieldValueNA(responses[f.fieldId])
+  ).length;
+  const effectiveMandatoryPhotoCount = hasPerPointRequired
+    ? Math.min(checkSheet?.mandatoryPhotoCount || 0, applicableRequiredPointsCount)
+    : Math.min(checkSheet?.mandatoryPhotoCount || 0, applicableFieldsCount);
 
   // Calculate live compliance score
   const responseList = Object.values(responses);
@@ -177,9 +196,9 @@ export default function CheckSheetExecutionWizard({ params }) {
     e.preventDefault();
     setErrorMessage("");
 
-    // 1. Validate per-point mandatory photos
+    // 1. Validate per-point mandatory photos (optional when operator selects NA)
     const missingPointPhotos = (checkSheet.fields || []).filter(
-      (f) => f.requiresPhoto && !fieldPhotos[f.fieldId]?.url
+      (f) => f.requiresPhoto && !isFieldValueNA(responses[f.fieldId]) && !fieldPhotos[f.fieldId]?.url
     );
     if (missingPointPhotos.length > 0) {
       setErrorMessage(
@@ -190,10 +209,10 @@ export default function CheckSheetExecutionWizard({ params }) {
       return;
     }
 
-    // 2. Validate overall mandatory photo count across checkpoints
-    if (checkSheet.mandatoryPhotoCount > 0 && pointPhotoList.length < checkSheet.mandatoryPhotoCount) {
+    // 2. Validate overall mandatory photo count across applicable (non-NA) checkpoints
+    if (effectiveMandatoryPhotoCount > 0 && pointPhotoList.length < effectiveMandatoryPhotoCount) {
       setErrorMessage(
-        `Please capture at least ${checkSheet.mandatoryPhotoCount} live checkpoint photograph(s) before submitting.`
+        `Please capture at least ${effectiveMandatoryPhotoCount} live checkpoint photograph(s) before submitting.`
       );
       return;
     }
@@ -237,6 +256,7 @@ export default function CheckSheetExecutionWizard({ params }) {
           fileSizeKb: p.fileSizeKb,
           mimeType: p.mimeType,
         })),
+        startedAt: startedAtIso,
         notes: operatorNotes,
       };
 
@@ -447,10 +467,10 @@ export default function CheckSheetExecutionWizard({ params }) {
             <Clock className="w-3.5 h-3.5 text-slate-400" />
             <span>Target SLA: {checkSheet.slaHours}h</span>
           </div>
-          {checkSheet.mandatoryPhotoCount > 0 && (
+          {effectiveMandatoryPhotoCount > 0 && (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-semibold">
               <Camera className="w-3.5 h-3.5 text-indigo-600" />
-              <span>{checkSheet.mandatoryPhotoCount} Mandatory Photo</span>
+              <span>{effectiveMandatoryPhotoCount} Mandatory Photo</span>
             </div>
           )}
         </div>
@@ -485,6 +505,8 @@ export default function CheckSheetExecutionWizard({ params }) {
               {(checkSheet.fields || []).map((field, idx) => {
                 const currentResp = responses[field.fieldId] || {};
                 const isNonConforming = currentResp.isConforming === false;
+                const isNA = isFieldValueNA(currentResp);
+                const isPhotoRequired = Boolean(field.requiresPhoto && !isNA);
 
                 return (
                   <div
@@ -504,8 +526,14 @@ export default function CheckSheetExecutionWizard({ params }) {
                             <span className="text-[10px] text-rose-500 font-bold">*</span>
                           )}
                           {field.requiresPhoto && (
-                            <span className="text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200">
-                              Photo
+                            <span
+                              className={`text-[9px] px-1.5 py-0.2 rounded border ${
+                                isNA
+                                  ? "text-slate-500 bg-slate-100 border-slate-200"
+                                  : "text-indigo-700 bg-indigo-50 border-indigo-200"
+                              }`}
+                            >
+                              {isNA ? "Photo Optional" : "Photo"}
                             </span>
                           )}
                         </div>
@@ -521,30 +549,30 @@ export default function CheckSheetExecutionWizard({ params }) {
 
                       {/* Controls */}
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 w-full sm:w-auto justify-start sm:justify-end">
-                        {/* 1. Boolean Toggle */}
+                        {/* 1. Yes / NA Toggle */}
                         {field.fieldType === "boolean" && (
                           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white border border-slate-200">
                             <button
                               type="button"
-                              onClick={() => handleValueChange(field, true)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                currentResp.value === true
+                              onClick={() => handleValueChange(field, "Yes")}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                currentResp.value === "Yes" || currentResp.value === true
                                   ? "bg-emerald-600 text-white shadow-xs"
                                   : "text-slate-500 hover:text-slate-900"
                               }`}
                             >
-                              Pass
+                              Yes
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleValueChange(field, false)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                currentResp.value === false
-                                  ? "bg-rose-600 text-white shadow-xs"
+                              onClick={() => handleValueChange(field, "NA")}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                currentResp.value === "NA"
+                                  ? "bg-amber-400 text-slate-950 shadow-xs"
                                   : "text-slate-500 hover:text-slate-900"
                               }`}
                             >
-                              Defect
+                              NA
                             </button>
                           </div>
                         )}
@@ -611,15 +639,17 @@ export default function CheckSheetExecutionWizard({ params }) {
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             fieldPhotos[field.fieldId]?.url
                               ? "bg-emerald-100 text-emerald-700"
-                              : field.requiresPhoto
+                              : isPhotoRequired
                               ? "bg-amber-100 text-amber-800"
                               : "bg-slate-100 text-slate-500"
                           }`}
                         >
                           {fieldPhotos[field.fieldId]?.url
                             ? "Captured"
-                            : field.requiresPhoto
+                            : isPhotoRequired
                             ? "Required"
+                            : isNA && field.requiresPhoto
+                            ? "Optional (NA)"
                             : "Optional"}
                         </span>
                       </div>
@@ -636,7 +666,7 @@ export default function CheckSheetExecutionWizard({ params }) {
                               }
                             : null
                         }
-                        label={field.requiresPhoto ? "Capture Required Live Photo" : "Capture Live Photo"}
+                        label={isPhotoRequired ? "Capture Required Live Photo" : "Capture Live Photo"}
                         onUploaded={(data) => handleFieldPhotoUploaded(field, data)}
                         onRemove={() => handleRemoveFieldPhoto(field.fieldId)}
                         onError={(msg) => setErrorMessage(msg)}
@@ -722,12 +752,12 @@ export default function CheckSheetExecutionWizard({ params }) {
               </h3>
               <span
                 className={`text-[10px] font-mono font-bold ${
-                  totalAttachedPhotosCount >= (checkSheet.mandatoryPhotoCount || 0)
+                  totalAttachedPhotosCount >= effectiveMandatoryPhotoCount
                     ? "text-emerald-600"
                     : "text-amber-600"
                 }`}
               >
-                {totalAttachedPhotosCount} / {checkSheet.mandatoryPhotoCount || 0} Minimum
+                {totalAttachedPhotosCount} / {effectiveMandatoryPhotoCount} Minimum
               </span>
             </div>
 

@@ -123,9 +123,10 @@ export async function GET(req) {
       legacyTeaQuery.date = date;
     }
 
+    const isSingleDept = departmentFilter !== "ALL";
     const [
       rawDepartments,
-      checksheets,
+      rawChecksheets,
       submissions,
       teaDeliveryLogs,
       counterLogs,
@@ -137,29 +138,30 @@ export async function GET(req) {
       getCachedMasterDepartments(),
       getCachedActiveChecksheets(),
       Submission.find(submissionQuery)
-        .populate("checkSheet", "code title category frequency")
+        .populate("checkSheet", "code title category area frequency")
         .populate("department", "name code")
-        .populate("shift", "name code")
+        .populate("shift", "name code startTime endTime")
         .populate("submittedBy", "name employeeId")
         .sort({ createdAt: -1 })
         .lean(),
       TeaDeliveryLog.find(teaLitersQuery)
         .sort({ date: -1, shift: 1 })
         .lean(),
-      CounterLog.find(counterQuery)
-        .sort({ date: -1, shift: 1, mealType: 1 })
-        .lean(),
-      StockAudit.find(stockQuery)
-        .sort({ date: -1, productId: 1 })
-        .lean(),
+      isSingleDept ? Promise.resolve([]) : CounterLog.find(counterQuery).sort({ date: -1, shift: 1, mealType: 1 }).lean(),
+      isSingleDept ? Promise.resolve([]) : StockAudit.find(stockQuery).sort({ date: -1, productId: 1 }).lean(),
       OvertimeLog.find(otQuery)
         .sort({ date: -1, departmentName: 1 })
         .lean(),
-      GarbageLog.find(garbageQuery)
-        .sort({ date: -1, createdAt: -1 })
-        .lean(),
-      TeaCount.find(legacyTeaQuery).sort({ date: -1 }).lean(),
+      isSingleDept ? Promise.resolve([]) : GarbageLog.find(garbageQuery).sort({ date: -1, createdAt: -1 }).lean(),
+      isSingleDept ? Promise.resolve([]) : TeaCount.find(legacyTeaQuery).sort({ date: -1 }).lean(),
     ]);
+
+    const checksheets = isSingleDept
+      ? (rawChecksheets || []).filter((cs) => {
+          const csDeptId = cs.department?._id ? String(cs.department._id) : cs.department ? String(cs.department) : "";
+          return csDeptId === String(departmentFilter);
+        })
+      : rawChecksheets;
 
     const allDepartments = (rawDepartments || []).map((d) => ({
       _id: d._id,

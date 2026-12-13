@@ -160,6 +160,7 @@ function CheckSheetsContent() {
     code: "",
     category: "PNG Kitchen Equipment",
     department: "",
+    area: "",
     allowedShifts: [],
     frequency: "daily",
     mandatoryPhotoCount: 1,
@@ -272,6 +273,7 @@ function CheckSheetsContent() {
       code: "",
       category: categories[0]?.name || "",
       department: departments[0]?._id || "",
+      area: "",
       allowedShifts: shifts.map((s) => s._id),
       frequency: "daily",
       mandatoryPhotoCount: 1,
@@ -308,6 +310,7 @@ function CheckSheetsContent() {
       code: cs.code || "",
       category: cs.category || categories[0]?.name || "",
       department: deptId,
+      area: cs.area || "",
       allowedShifts: shiftIds,
       frequency: cs.frequency || "daily",
       mandatoryPhotoCount: cs.mandatoryPhotoCount !== undefined ? cs.mandatoryPhotoCount : 1,
@@ -529,6 +532,7 @@ function CheckSheetsContent() {
         code: formData.code.trim().toUpperCase(),
         category: formData.category,
         department: formData.department,
+        area: (formData.area || "").trim(),
         allowedShifts:
           formData.allowedShifts && formData.allowedShifts.length > 0
             ? formData.allowedShifts
@@ -1366,7 +1370,7 @@ function CheckSheetsContent() {
                               }
                               className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-slate-900 text-xs focus:outline-none focus:border-indigo-600 focus:bg-white"
                             >
-                              <option value="boolean">Pass / Defect (Yes/No Toggle)</option>
+                              <option value="boolean">Yes / NA Toggle</option>
                               <option value="number">Numeric Tolerance (Min / Max)</option>
                               <option value="remarks">Remarks / Observation Text</option>
                               <option value="select">Selection Dropdown</option>
@@ -1382,7 +1386,7 @@ function CheckSheetsContent() {
                             <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
                               <span>Numeric Guardrail Tolerances (Auto-evaluated for Quality Index)</span>
                               <span className="font-mono text-indigo-600 text-[10px]">
-                                In Range = Pass • Out of Range = Defect
+                                In Range = Yes • Out of Range = Alert
                               </span>
                             </div>
                             <div className="grid grid-cols-3 gap-3">
@@ -1549,6 +1553,18 @@ function CheckSheetsContent() {
                   </div>
                 </div>
 
+                <div className="space-y-1">
+                  <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                    Area / Zone (Optional — Shown in Checklist Execution Report)
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="e.g. Oil coolant room / Tea Room / All Washrooms"
+                    value={formData.area || ""}
+                    onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
@@ -1641,6 +1657,18 @@ function CheckSheetsContent() {
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
+                    Area / Zone (Optional — Shown in Checklist Execution Report)
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="e.g. Oil coolant room / Tea Room / All Washrooms"
+                    value={formData.area || ""}
+                    onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

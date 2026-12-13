@@ -46,6 +46,7 @@ const createSubmissionSchema = z.object({
     )
     .optional()
     .default([]),
+  startedAt: z.string().optional(),
   notes: z.string().optional().default(""),
 });
 
@@ -190,7 +191,7 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       );
     }
 
-    const { checkSheetId, departmentId, shiftId, responses, photos, notes } =
+    const { checkSheetId, departmentId, shiftId, responses, photos, notes, startedAt } =
       parsed.data;
 
     const checkSheet = await CheckSheet.findById(checkSheetId);
@@ -204,11 +205,42 @@ export const POST = requirePermission("add")(async (req, { user }) => {
     const deptDenied = checkDepartmentChecksheetAuthorization(user, checkSheet);
     if (deptDenied) return deptDenied;
 
-    // Mandatory Photo Validation
-    if (checkSheet.mandatoryPhotoCount > 0 && photos.length < checkSheet.mandatoryPhotoCount) {
+    const normalizedResponses = responses.map((r) => {
+      if (r.fieldType === "boolean") {
+        const strVal = String(r.value ?? "").trim().toUpperCase();
+        const isNa = strVal === "NA" || strVal === "N/A";
+        const isYes = r.value === true || strVal === "YES" || strVal === "PASS";
+        return {
+          ...r,
+          value: isNa ? "NA" : isYes ? "Yes" : String(r.value ?? "Yes"),
+          isConforming: isNa || isYes ? true : r.isConforming !== false,
+        };
+      }
+      return r;
+    });
+
+    // Mandatory Photo Validation (NA selections waive photo requirement; photo remains optional)
+    const responseByFieldId = new Map(normalizedResponses.map((r) => [r.fieldId, r]));
+    const isRespNA = (resp) => {
+      const str = String(resp?.value ?? "").trim().toUpperCase();
+      return str === "NA" || str === "N/A";
+    };
+    const templateFields = checkSheet.fields || [];
+    const hasPerPointRequired = templateFields.some((f) => f.requiresPhoto);
+    const applicableRequiredPointsCount = templateFields.filter(
+      (f) => f.requiresPhoto && !isRespNA(responseByFieldId.get(f.fieldId))
+    ).length;
+    const applicableFieldsCount = templateFields.filter(
+      (f) => !isRespNA(responseByFieldId.get(f.fieldId))
+    ).length;
+    const effectiveMandatoryPhotoCount = hasPerPointRequired
+      ? Math.min(checkSheet.mandatoryPhotoCount || 0, applicableRequiredPointsCount)
+      : Math.min(checkSheet.mandatoryPhotoCount || 0, applicableFieldsCount);
+
+    if (effectiveMandatoryPhotoCount > 0 && photos.length < effectiveMandatoryPhotoCount) {
       return NextResponse.json(
         {
-          error: `This check sheet requires at least ${checkSheet.mandatoryPhotoCount} photograph(s) as digital evidence.`,
+          error: `This check sheet requires at least ${effectiveMandatoryPhotoCount} photograph(s) as digital evidence.`,
         },
         { status: 400 }
       );
@@ -219,8 +251,8 @@ export const POST = requirePermission("add")(async (req, { user }) => {
     const slaTargetTime = new Date(Date.now() + slaHours * 60 * 60 * 1000);
 
     // Calculate Compliance Score
-    const nonConformingCount = responses.filter((r) => r.isConforming === false).length;
-    const totalFields = responses.length || 1;
+    const nonConformingCount = normalizedResponses.filter((r) => r.isConforming === false).length;
+    const totalFields = normalizedResponses.length || 1;
     const complianceScore = Math.max(
       0,
       Math.round(((totalFields - nonConformingCount) / totalFields) * 100)
@@ -229,13 +261,14 @@ export const POST = requirePermission("add")(async (req, { user }) => {
 
     const userId = user._id || user.id;
     const scopedDeptId = getScopedDepartmentId(user);
+    const parsedStartedAt = startedAt && !Number.isNaN(Date.parse(startedAt)) ? new Date(startedAt) : new Date();
 
     const submission = await Submission.create({
       checkSheet: checkSheetId,
       department: scopedDeptId || departmentId,
       shift: shiftId,
       submittedBy: userId,
-      responses,
+      responses: normalizedResponses,
       photos,
       notes,
       complianceScore,
@@ -243,6 +276,7 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       status: "PENDING_APPROVAL",
       slaTargetTime,
       isSlaBreached: false,
+      startedAt: parsedStartedAt,
       submissionDate: new Date(),
     });
 

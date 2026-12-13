@@ -71,6 +71,11 @@ const CheckSheetSchema = new mongoose.Schema(
       ref: "Department",
       required: [true, "Department reference is required"],
     },
+    area: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     allowedShifts: [
       {
         type: mongoose.Schema.Types.ObjectId,
