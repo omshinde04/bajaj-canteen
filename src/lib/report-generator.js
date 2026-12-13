@@ -104,9 +104,28 @@ async function fetchExcelThumbnailBuffer(rawUrl, baseUrl = "") {
 
 function formatDisplayDateDDMMYYYY(dateStr = "") {
   const s = String(dateStr || "").trim();
-  const match = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const fullMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (fullMatch) return `${fullMatch[3]}/${fullMatch[2]}/${fullMatch[1]}`;
+  const monthMatch = s.match(/^(\d{4})-(\d{2})$/);
+  if (monthMatch) {
+    const year = Number(monthMatch[1]);
+    const month = Number(monthMatch[2]);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return `01/${monthMatch[2]}/${monthMatch[1]} to ${String(lastDay).padStart(2, "0")}/${monthMatch[2]}/${monthMatch[1]}`;
+  }
+  const rangeMatch = s.match(/^(\d{4}-\d{2}-\d{2})\s*(?:_?to_?|-|–)\s*(\d{4}-\d{2}-\d{2})$/i);
+  if (rangeMatch) {
+    return `${formatDisplayDateDDMMYYYY(rangeMatch[1])} to ${formatDisplayDateDDMMYYYY(rangeMatch[2])}`;
+  }
   return s || getISTDateStr().split("-").reverse().join("/");
+}
+
+function formatISTDateDDMMYYYY(value, fallback = "") {
+  if (!value) return fallback || formatDisplayDateDDMMYYYY(getISTDateStr());
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return fallback || formatDisplayDateDDMMYYYY(String(value));
+  const istStr = getISTDateStr(d);
+  return formatDisplayDateDDMMYYYY(istStr);
 }
 
 function formatISTTimeHHMM(value, fallback = "-") {
@@ -227,7 +246,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
   }
 
   const imageHeaders = Array.from({ length: maxPhotos }, (_, i) => `Work Completion Image ${i + 1}`);
-  const metaHeaders = ["User Name", "Name", "Process Name", "Start Time", "End Time", "Location", "Area"];
+  const metaHeaders = ["User Name", "Name", "Process Name", "Date", "Start Time", "End Time", "Location", "Area"];
   const allHeaders = [...metaHeaders, ...checkpointLabels, ...imageHeaders, "Remark"];
   const totalCols = allHeaders.length;
   const lastCol = getExcelColLetter(totalCols);
@@ -244,6 +263,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     16, // User Name (Savora Canteen)
     32, // Name
     22, // Process Name
+    14, // Date (DD/MM/YYYY)
     12, // Start Time
     12, // End Time
     22, // Location
@@ -259,6 +279,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     submissions?.[0]?.submittedBy?.name ||
     "Savora Canteen Admin";
   const displayDate = formatDisplayDateDDMMYYYY(date);
+  const isPeriodRange = displayDate.includes(" to ");
 
   // ROWS 1–3: Clean Text-Only Banner (NO LOGO, left-aligned so immediately visible in Numbers & Excel)
   ws.mergeCells(`A1:${lastCol}2`);
@@ -281,17 +302,17 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
   ws.getRow(3).height = 22;
 
   // ROWS 4–6: Report User & Date Metadata
-  ws.mergeCells("A4:B4");
+  ws.mergeCells("A4:C4");
   ws.getCell("A4").value = `User Name: ${firstOperatorName}`;
   ws.getCell("A4").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
-  ws.mergeCells("A5:B5");
-  ws.getCell("A5").value = `Date: ${displayDate}`;
+  ws.mergeCells("A5:C5");
+  ws.getCell("A5").value = isPeriodRange ? `Date Range: ${displayDate}` : `Date: ${displayDate}`;
   ws.getCell("A5").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
-  ws.mergeCells("A6:B6");
-  ws.getCell("A6").value = `Execution Date: ${displayDate}`;
+  ws.mergeCells("A6:C6");
+  ws.getCell("A6").value = isPeriodRange ? `Execution Period: ${displayDate}` : `Execution Date: ${displayDate}`;
   ws.getCell("A6").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
 
-  // ROW 7: Color-coded Table Header (A7:G7 Lilac #FFF2CBF7, Rest Soft Green #FFA6E3AB)
+  // ROW 7: Color-coded Table Header (A7:H7 Lilac #FFF2CBF7, Rest Soft Green #FFA6E3AB)
   const headerRow = ws.getRow(7);
   headerRow.height = 30;
   allHeaders.forEach((hdr, i) => {
@@ -302,7 +323,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     cell.fill = {
       type: "pattern",
       pattern: "solid",
-      fgColor: { argb: colIdx <= 7 ? "FFF2CBF7" : "FFA6E3AB" },
+      fgColor: { argb: colIdx <= metaHeaders.length ? "FFF2CBF7" : "FFA6E3AB" },
     };
     cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     cell.border = thinBorder;
@@ -350,6 +371,10 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     });
     if (s.notes) remarkNotes.push(s.notes);
 
+    const rowDateStr = formatISTDateDDMMYYYY(
+      s.submissionDate || s.createdAt || s.startedAt,
+      isPeriodRange ? "-" : displayDate
+    );
     const startTimeStr = formatISTTimeHHMM(
       s.startedAt,
       formatISTTimeHHMM(s.shift?.startTime, formatISTTimeHHMM(s.createdAt, "-"))
@@ -363,6 +388,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
       "Savora Canteen",
       s.checkSheet?.title || "Operational Checksheet",
       s.checkSheet?.category || s.checkSheet?.code || "Operations",
+      rowDateStr,
       startTimeStr,
       endTimeStr,
       s.department?.name || "Plant II",
@@ -373,13 +399,17 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
       const cell = row.getCell(mIdx + 1);
       cell.value = val;
       cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
-      cell.alignment = { vertical: "middle", horizontal: mIdx === 3 || mIdx === 4 ? "center" : "left", wrapText: true };
+      cell.alignment = {
+        vertical: "middle",
+        horizontal: mIdx === 3 || mIdx === 4 || mIdx === 5 ? "center" : "left",
+        wrapText: true,
+      };
       cell.border = thinBorder;
     });
 
     // Checkpoint Columns (Yes = Bright Green #FF00FF00, NA = Yellow #FFFFFF00)
     checkpointLabels.forEach((label, cIdx) => {
-      const colIdx = 8 + cIdx;
+      const colIdx = metaHeaders.length + 1 + cIdx;
       const cell = row.getCell(colIdx);
       const resp = responseByLabel.get(label);
       const valText = formatMatrixCellValue(resp);
@@ -405,7 +435,7 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     const rowUrls = submissionPhotosList[idx] || [];
     let hasEmbeddedImg = false;
     for (let imgSlot = 0; imgSlot < maxPhotos; imgSlot++) {
-      const colIdx = 8 + checkpointLabels.length + imgSlot;
+      const colIdx = metaHeaders.length + 1 + checkpointLabels.length + imgSlot;
       const cell = row.getCell(colIdx);
       const imgUrl = rowUrls[imgSlot] || "";
       cell.border = thinBorder;
@@ -1556,6 +1586,7 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
       { header: "Department", key: "dept", width: 26 },
       { header: "Shift", key: "shift", width: 16 },
       { header: "Submitted By", key: "by", width: 22 },
+      { header: "Date", key: "date", width: 14 },
       { header: "Time", key: "time", width: 14 },
       { header: "Score", key: "score", width: 14 },
       { header: "Defects", key: "defects", width: 14 },
@@ -1592,7 +1623,8 @@ export async function generateExcelWorkbookBuffer(reportData, options = {}) {
         dept: s.department?.name || "General Bay",
         shift: s.shift?.name || "Shift A",
         by: s.submittedBy?.name || "Operator",
-        time: s.createdAt ? new Date(s.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-",
+        date: formatISTDateDDMMYYYY(s.submissionDate || s.createdAt, formatDisplayDateDDMMYYYY(date)),
+        time: formatISTTimeHHMM(s.submissionDate || s.createdAt, "-"),
         score: `${s.complianceScore != null ? s.complianceScore : 100}%`,
         defects: isDef ? (failed.length || 1) : 0,
         summary: defSummary,

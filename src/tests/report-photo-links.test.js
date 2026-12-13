@@ -146,8 +146,9 @@ describe("Mobile Excel & Report Photo Links", () => {
     });
 
     const wsExecuted = wb.getWorksheet("Executed Checksheets");
-    expect(wsExecuted.getRow(2).getCell(11).value).toBe("2 Photo(s)");
-    expect(wsExecuted.getRow(2).getCell(12).value).toEqual({
+    expect(wsExecuted.getRow(2).getCell(6).value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(wsExecuted.getRow(2).getCell(12).value).toBe("2 Photo(s)");
+    expect(wsExecuted.getRow(2).getCell(13).value).toEqual({
       text: p1,
       hyperlink: p1,
     });

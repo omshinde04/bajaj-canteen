@@ -83,37 +83,41 @@ describe("Checklist Execution Matrix Report (No Logo, Yes/NA Highlights, Savora 
     expect(ws.getCell("A4").value).toBe("User Name: Ram Kale");
     expect(ws.getCell("A5").value).toBe("Date: 13/12/2026");
 
-    // Verify row 7 headers
+    // Verify row 7 headers (with Date column at D)
     expect(ws.getCell("A7").value).toBe("User Name");
-    expect(ws.getCell("F7").value).toBe("Location");
-    expect(ws.getCell("G7").value).toBe("Area");
-    expect(ws.getCell("H7").value).toBe("Dusting");
-    expect(ws.getCell("I7").value).toBe("Dry Mopping");
-    expect(ws.getCell("J7").value).toBe("W/C & Urinal");
-    expect(ws.getCell("K7").value).toBe("Work Completion Image 1");
-    expect(ws.getCell("L7").value).toBe("Work Completion Image 2");
-    expect(ws.getCell("M7").value).toBe("Remark");
+    expect(ws.getCell("D7").value).toBe("Date");
+    expect(ws.getCell("E7").value).toBe("Start Time");
+    expect(ws.getCell("F7").value).toBe("End Time");
+    expect(ws.getCell("G7").value).toBe("Location");
+    expect(ws.getCell("H7").value).toBe("Area");
+    expect(ws.getCell("I7").value).toBe("Dusting");
+    expect(ws.getCell("J7").value).toBe("Dry Mopping");
+    expect(ws.getCell("K7").value).toBe("W/C & Urinal");
+    expect(ws.getCell("L7").value).toBe("Work Completion Image 1");
+    expect(ws.getCell("M7").value).toBe("Work Completion Image 2");
+    expect(ws.getCell("N7").value).toBe("Remark");
 
     // Verify row 8 values & styling
     expect(ws.getCell("A8").value).toBe("Savora Canteen");
     expect(ws.getCell("B8").value).toBe("Section - 1");
     expect(ws.getCell("C8").value).toBe("HK");
-    expect(ws.getCell("D8").value).toBe("08:00");
-    expect(ws.getCell("E8").value).toBe("17:00");
-    expect(ws.getCell("F8").value).toBe("House Keeping");
-    expect(ws.getCell("G8").value).toBe("Oil coolant room / Kaizen Room");
+    expect(ws.getCell("D8").value).toBe("13/12/2026");
+    expect(ws.getCell("E8").value).toBe("08:00");
+    expect(ws.getCell("F8").value).toBe("17:00");
+    expect(ws.getCell("G8").value).toBe("House Keeping");
+    expect(ws.getCell("H8").value).toBe("Oil coolant room / Kaizen Room");
 
     // Yes -> bright green #FF00FF00, NA -> yellow #FFFFFF00
-    expect(ws.getCell("H8").value).toBe("Yes");
-    expect(ws.getCell("H8").fill?.fgColor?.argb).toBe("FF00FF00");
     expect(ws.getCell("I8").value).toBe("Yes");
-    expect(ws.getCell("J8").value).toBe("NA");
-    expect(ws.getCell("J8").fill?.fgColor?.argb).toBe("FFFFFF00");
+    expect(ws.getCell("I8").fill?.fgColor?.argb).toBe("FF00FF00");
+    expect(ws.getCell("J8").value).toBe("Yes");
+    expect(ws.getCell("K8").value).toBe("NA");
+    expect(ws.getCell("K8").fill?.fgColor?.argb).toBe("FFFFFF00");
 
     // Images & Remark
-    expect(ws.getCell("K8").value?.hyperlink).toBe("https://res.cloudinary.com/demo/image/upload/v1/hk_dusting.jpg");
-    expect(ws.getCell("L8").value?.hyperlink).toBe("https://res.cloudinary.com/demo/image/upload/v1/hk_area_2.jpg");
-    expect(ws.getCell("M8").value).toBe("Completed on schedule");
+    expect(ws.getCell("L8").value?.hyperlink).toBe("https://res.cloudinary.com/demo/image/upload/v1/hk_dusting.jpg");
+    expect(ws.getCell("M8").value?.hyperlink).toBe("https://res.cloudinary.com/demo/image/upload/v1/hk_area_2.jpg");
+    expect(ws.getCell("N8").value).toBe("Completed on schedule");
   });
 
   it("also includes the Checklist Execution Report tab inside the full multi-tab Excel workbook", async () => {
@@ -161,9 +165,9 @@ describe("Checklist Execution Matrix Report (No Logo, Yes/NA Highlights, Savora 
     expect(hkSheet).toBeDefined();
     expect(msSheet).toBeDefined();
     expect(hkSheet.getCell("A3").value).toContain("House Keeping");
-    expect(hkSheet.getCell("H7").value).toBe("Dusting");
+    expect(hkSheet.getCell("I7").value).toBe("Dusting");
     expect(msSheet.getCell("A3").value).toContain("Machine Shop");
-    expect(msSheet.getCell("H7").value).toBe("Oil Tray Check");
+    expect(msSheet.getCell("I7").value).toBe("Oil Tray Check");
   });
 
   it("creates a single department-only sheet when filtered to House Keeping", async () => {
@@ -223,5 +227,29 @@ describe("Checklist Execution Matrix Report (No Logo, Yes/NA Highlights, Savora 
     expect(mealSheet.getCell("A4").value).toBe("Snacks");
     expect(mealSheet.getCell("A5").value).toBe("Dinner");
     expect(mealSheet.getCell("A6").value).toBe("TOTAL");
+  });
+
+  it("displays From-To date range for Monthly reports and per-row Date across all checksheets", async () => {
+    const monthlyData = {
+      ...sampleReportData,
+      date: "2026-12",
+      periodType: "MONTHLY",
+    };
+
+    const buf = await generateExcelWorkbookBuffer(monthlyData, { embedImages: false });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+
+    const matrixSheet = wb.getWorksheet("Checklist Execution Report");
+    expect(matrixSheet).toBeDefined();
+    expect(matrixSheet.getCell("A5").value).toBe("Date Range: 01/12/2026 to 31/12/2026");
+    expect(matrixSheet.getCell("A6").value).toBe("Execution Period: 01/12/2026 to 31/12/2026");
+    expect(matrixSheet.getCell("D7").value).toBe("Date");
+    expect(matrixSheet.getCell("D8").value).toBe("13/12/2026");
+
+    const execSheet = wb.getWorksheet("Executed Checksheets");
+    expect(execSheet).toBeDefined();
+    expect(execSheet.getCell("F1").value).toBe("Date");
+    expect(execSheet.getCell("F2").value).toBe("13/12/2026");
   });
 });
