@@ -14,7 +14,7 @@ import {
 import { getScopedDepartmentId, isAdminRole } from "@/lib/roles";
 import { recordAuditLog } from "@/lib/audit";
 import { createAndDispatchNotification } from "@/lib/web-push";
-import { getISTDayRange, getISTCustomRange, isValidDateStr } from "@/lib/ist-date";
+import { getISTDateStr, getISTDayRange, getISTCustomRange, isValidDateStr } from "@/lib/ist-date";
 import { createApiContext, apiSuccess, handleApiException } from "@/lib/api-handler";
 
 
@@ -47,6 +47,7 @@ const createSubmissionSchema = z.object({
     .optional()
     .default([]),
   startedAt: z.string().optional(),
+  submissionDate: z.string().optional(),
   notes: z.string().optional().default(""),
 });
 
@@ -191,7 +192,7 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       );
     }
 
-    const { checkSheetId, departmentId, shiftId, responses, photos, notes, startedAt } =
+    const { checkSheetId, departmentId, shiftId, responses, photos, notes, startedAt, submissionDate } =
       parsed.data;
 
     const checkSheet = await CheckSheet.findById(checkSheetId);
@@ -263,6 +264,31 @@ export const POST = requirePermission("add")(async (req, { user }) => {
     const scopedDeptId = getScopedDepartmentId(user);
     const parsedStartedAt = startedAt && !Number.isNaN(Date.parse(startedAt)) ? new Date(startedAt) : new Date();
 
+    // Resolve submissionDate (supports backdated YYYY-MM-DD entries up to today in IST)
+    const todayIST = getISTDateStr();
+    let resolvedSubmissionDate = new Date();
+    if (submissionDate && isValidDateStr(submissionDate)) {
+      if (submissionDate > todayIST) {
+        return NextResponse.json(
+          { error: "Cannot submit checksheet for a future date." },
+          { status: 400 }
+        );
+      }
+      if (submissionDate !== todayIST) {
+        const nowISTTime = new Date().toLocaleTimeString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        });
+        const backdated = new Date(`${submissionDate}T${nowISTTime}.000+05:30`);
+        if (!Number.isNaN(backdated.getTime())) {
+          resolvedSubmissionDate = backdated;
+        }
+      }
+    }
+
     const submission = await Submission.create({
       checkSheet: checkSheetId,
       department: scopedDeptId || departmentId,
@@ -277,7 +303,7 @@ export const POST = requirePermission("add")(async (req, { user }) => {
       slaTargetTime,
       isSlaBreached: false,
       startedAt: parsedStartedAt,
-      submissionDate: new Date(),
+      submissionDate: resolvedSubmissionDate,
     });
 
     await recordAuditLog({

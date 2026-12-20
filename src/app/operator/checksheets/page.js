@@ -508,31 +508,25 @@ export default function OperatorChecksheetsPage() {
                   <div className="text-[11px] text-slate-500">
                     SLA: {sheet.slaHours ? `${sheet.slaHours}h target` : "2h target"}
                   </div>
-                  {isHistorical && sheet.taskStatus === "DUE" ? (
-                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
-                      Not Logged
-                    </span>
-                  ) : (
-                    <Link href={`/operator/execute/${sheet._id}`}>
-                      <Button
-                        size="sm"
-                        className={`text-xs font-semibold h-8 px-3 ${
-                          sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW"
-                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-                        }`}
-                      >
-                        {sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW" ? (
-                          <>View Entry →</>
-                        ) : (
-                          <>
-                            <Camera className="w-3.5 h-3.5 mr-1.5" />
-                            Execute →
-                          </>
-                        )}
-                      </Button>
-                    </Link>
-                  )}
+                  <Link href={`/operator/execute/${sheet._id}?date=${encodeURIComponent(selectedDate || todayStr)}`}>
+                    <Button
+                      size="sm"
+                      className={`text-xs font-semibold h-8 px-3 ${
+                        sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW"
+                          ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                      }`}
+                    >
+                      {sheet.taskStatus === "COMPLETED" || sheet.taskStatus === "PENDING_REVIEW" ? (
+                        <>View Entry →</>
+                      ) : (
+                        <>
+                          <Camera className="w-3.5 h-3.5 mr-1.5" />
+                          {isHistorical ? "Fill Backdated →" : "Execute →"}
+                        </>
+                      )}
+                    </Button>
+                  </Link>
                 </div>
               </div>
             );

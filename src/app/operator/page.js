@@ -994,7 +994,7 @@ export default function OperatorTaskboard() {
                 {paginatedTasks.map((task) => (
                   <Link
                     key={task._id}
-                    href={`/operator/execute/${task._id}`}
+                    href={`/operator/execute/${task._id}?date=${encodeURIComponent(selectedDate || todayStr)}`}
                     className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
@@ -1072,7 +1072,7 @@ export default function OperatorTaskboard() {
 
                     <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
                       <span className="text-[11px] text-slate-400">{task.fields?.length || 0} checkpoints</span>
-                      <Link href={`/operator/execute/${task._id}`}>
+                      <Link href={`/operator/execute/${task._id}?date=${encodeURIComponent(selectedDate || todayStr)}`}>
                         <button
                           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                             task.taskStatus === "COMPLETED"

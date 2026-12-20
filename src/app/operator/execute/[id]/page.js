@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Calendar,
   Camera,
   CheckCircle2,
   AlertTriangle,
@@ -26,11 +27,17 @@ import {
   getRoleHomePath,
   canAccessDepartmentChecksheet,
 } from "@/lib/roles";
+import { getISTDateStr, isValidDateStr } from "@/lib/ist-date";
 
 export default function CheckSheetExecutionWizard({ params }) {
   const unwrappedParams = use(params);
   const checkSheetId = unwrappedParams.id;
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const todayStr = getISTDateStr();
+  const initialQueryDate = searchParams?.get("date");
+  const resolvedInitialDate =
+    isValidDateStr(initialQueryDate) && initialQueryDate <= todayStr ? initialQueryDate : todayStr;
 
   const [checkSheet, setCheckSheet] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
@@ -38,6 +45,7 @@ export default function CheckSheetExecutionWizard({ params }) {
   const [submitting, setSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [executionDate, setExecutionDate] = useState(resolvedInitialDate);
 
   // Dynamic responses mapping: fieldId -> { value, isConforming, remarks }
   const [responses, setResponses] = useState({});
@@ -257,6 +265,7 @@ export default function CheckSheetExecutionWizard({ params }) {
           mimeType: p.mimeType,
         })),
         startedAt: startedAtIso,
+        submissionDate: executionDate,
         notes: operatorNotes,
       };
 
@@ -462,7 +471,23 @@ export default function CheckSheetExecutionWizard({ params }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs text-slate-500">
+          <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+            <span className="text-[11px] text-slate-500">Date:</span>
+            <input
+              type="date"
+              max={todayStr}
+              value={executionDate}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (isValidDateStr(val) && val <= todayStr) {
+                  setExecutionDate(val);
+                }
+              }}
+              className="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+            />
+          </label>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
             <Clock className="w-3.5 h-3.5 text-slate-400" />
             <span>Target SLA: {checkSheet.slaHours}h</span>
@@ -475,6 +500,26 @@ export default function CheckSheetExecutionWizard({ params }) {
           )}
         </div>
       </div>
+
+      {/* Backdated / Previous Date Indicator */}
+      {executionDate !== todayStr && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold">
+            <Calendar className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>
+              Logging previous-date checksheet entry for{" "}
+              <strong>{executionDate.split("-").reverse().join("/")}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExecutionDate(todayStr)}
+            className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 cursor-pointer"
+          >
+            Switch to Today
+          </button>
+        </div>
+      )}
 
       {/* Error Alert Banner */}
       {errorMessage && (
