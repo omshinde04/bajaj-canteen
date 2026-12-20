@@ -15,12 +15,14 @@ const departmentSchema = z.object({
   description: z.string().optional().default(""),
 });
 
-// GET: Cached listing of active departments
+// GET: Fresh listing of active departments (Redis-cached if available, never stale across Lambdas)
 export async function GET() {
   const ctx = createApiContext("/api/departments", "GET");
   try {
     const departments = await getCachedMasterDepartments();
-    return apiSuccess({ success: true, count: departments.length, departments }, ctx);
+    const res = apiSuccess({ success: true, count: departments.length, departments }, ctx);
+    res.headers.set("Cache-Control", "no-store, max-age=0");
+    return res;
   } catch (error) {
     return handleApiException(error, ctx, "Unable to load departments.");
   }

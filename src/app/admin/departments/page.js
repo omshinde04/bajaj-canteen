@@ -54,7 +54,7 @@ export default function DepartmentsPage() {
   const fetchDepartments = async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/departments");
+      const res = await fetch("/api/departments", { cache: "no-store" });
       const data = await res.json();
       if (data.success) {
         setDepartments(data.departments || []);

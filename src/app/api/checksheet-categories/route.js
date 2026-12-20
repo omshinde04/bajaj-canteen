@@ -28,7 +28,7 @@ const categorySchema = z.object({
 export async function GET() {
   const ctx = createApiContext("/api/checksheet-categories", "GET");
   try {
-    const categories = await cache.remember("master:checksheet-categories", 1800, async () => {
+    const loadCategories = async () => {
       await connectDB();
 
       // Bootstrap starter categories once only if collection has never been populated
@@ -65,9 +65,16 @@ export async function GET() {
       }
 
       return Array.from(byLower.values()).sort((a, b) => a.name.localeCompare(b.name));
-    });
+    };
 
-    return apiSuccess({ success: true, count: categories.length, categories }, ctx);
+    const categories =
+      cache.driver === "redis"
+        ? await cache.remember("master:checksheet-categories", 1800, loadCategories)
+        : await loadCategories();
+
+    const res = apiSuccess({ success: true, count: categories.length, categories }, ctx);
+    res.headers.set("Cache-Control", "no-store, max-age=0");
+    return res;
   } catch (error) {
     return handleApiException(error, ctx, "Unable to load checksheet categories.");
   }
