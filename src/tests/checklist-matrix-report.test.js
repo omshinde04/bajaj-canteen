@@ -252,4 +252,81 @@ describe("Checklist Execution Matrix Report (No Logo, Yes/NA Highlights, Savora 
     expect(execSheet.getCell("F1").value).toBe("Date");
     expect(execSheet.getCell("F2").value).toBe("13/12/2026");
   });
+
+  it("stacks distinct checksheets vertically so every checksheet starts its checkpoints at Column I without horizontal staircase", async () => {
+    const multiChecksheetDeptData = {
+      date: "2026-12-20",
+      departmentName: "House Keeping",
+      summary: { totalChecksheets: 3, filledChecksheets: 3, pendingChecksheets: 0, fillupPercentage: 100 },
+      submissions: [
+        {
+          _id: "hk_1",
+          checkSheet: { _id: "cs_handwash", code: "HK-HW", title: "HAND WASH AREA", category: "HK", area: "HAND WASH AREA" },
+          department: { name: "House Keeping" },
+          shift: { name: "Shift 1", startTime: "06:30", endTime: "15:30" },
+          submittedBy: { name: "Ram Kale" },
+          responses: [
+            { fieldId: "hw1", label: "HAND WASH BASIN-01", fieldType: "boolean", value: "Yes", isConforming: true },
+            { fieldId: "hw2", label: "MIRROR-01", fieldType: "boolean", value: "Yes", isConforming: true },
+          ],
+          photos: [],
+        },
+        {
+          _id: "hk_2",
+          checkSheet: { _id: "cs_dining", code: "HK-DT", title: "DINING TABLE & CHAIRS", category: "HK", area: "DINING TABLE & CHAIRS" },
+          department: { name: "House Keeping" },
+          shift: { name: "Shift 1", startTime: "06:30", endTime: "15:30" },
+          submittedBy: { name: "Ram Kale" },
+          responses: [
+            { fieldId: "dt1", label: "DINING TABLE CLEANED -01", fieldType: "boolean", value: "Yes", isConforming: true },
+            { fieldId: "dt2", label: "CHAIRS CLEANED-01", fieldType: "boolean", value: "NA", isConforming: true },
+          ],
+          photos: [],
+        },
+        {
+          _id: "hk_3",
+          checkSheet: { _id: "cs_dining", code: "HK-DT", title: "DINING TABLE & CHAIRS", category: "HK", area: "DINING TABLE & CHAIRS" },
+          department: { name: "House Keeping" },
+          shift: { name: "Shift 2", startTime: "15:30", endTime: "00:30" },
+          submittedBy: { name: "Ram Kale" },
+          responses: [
+            { fieldId: "dt1", label: "DINING TABLE CLEANED -01", fieldType: "boolean", value: "Yes", isConforming: true },
+            { fieldId: "dt2", label: "CHAIRS CLEANED-01", fieldType: "boolean", value: "Yes", isConforming: true },
+          ],
+          photos: [],
+        },
+      ],
+      teaLogs: [],
+      counterLogs: [],
+      overtimeLogs: [],
+      garbageLogs: [],
+    };
+
+    const buf = await generateChecklistMatrixWorkbookBuffer(multiChecksheetDeptData, { embedImages: false });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+
+    const ws = wb.getWorksheet("Checklist Execution Report");
+    expect(ws).toBeDefined();
+
+    // Section 1: HAND WASH AREA -> header on row 7, data on row 8, checkpoints start at Column I (col 9)
+    expect(ws.getCell("I7").value).toBe("HAND WASH BASIN-01");
+    expect(ws.getCell("J7").value).toBe("MIRROR-01");
+    expect(ws.getCell("B8").value).toBe("HAND WASH AREA");
+    expect(ws.getCell("I8").value).toBe("Yes");
+    expect(ws.getCell("K7").value).toBe("Work Completion Image 1");
+
+    // Row 9 is blank spacer row
+    expect(ws.getCell("A9").value).toBeNull();
+
+    // Section 2: DINING TABLE & CHAIRS -> header on row 10, both submissions on rows 11-12, checkpoints ALSO start at Column I (col 9)
+    expect(ws.getCell("A10").value).toBe("User Name");
+    expect(ws.getCell("I10").value).toBe("DINING TABLE CLEANED -01");
+    expect(ws.getCell("J10").value).toBe("CHAIRS CLEANED-01");
+    expect(ws.getCell("B11").value).toBe("DINING TABLE & CHAIRS");
+    expect(ws.getCell("I11").value).toBe("Yes");
+    expect(ws.getCell("J11").value).toBe("NA");
+    expect(ws.getCell("B12").value).toBe("DINING TABLE & CHAIRS");
+    expect(ws.getCell("J12").value).toBe("Yes");
+  });
 });

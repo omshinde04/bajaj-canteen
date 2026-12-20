@@ -211,45 +211,80 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   });
 
-  // 1. Collect all unique checkpoint labels across executed checksheets in order
-  const checkpointLabels = [];
-  const labelSeen = new Set();
-  const submissionPhotosList = [];
-  let maxPhotos = 2;
+  const metaHeaders = ["User Name", "Name", "Process Name", "Date", "Start Time", "End Time", "Location", "Area"];
+  const fallbackCheckpoints = [
+    "Visual Cleanliness & Surface Hygiene Check",
+    "Operating Temperature / Pressure Reading",
+    "Safety Guard / Valve / Interlock Functioning",
+  ];
+
+  // 1. Group submissions by checksheet template so each checksheet starts its checkpoints cleanly at Column I
+  //    (prevents horizontal staircase across columns when a department has multiple distinct checksheets).
+  const groupBuckets = new Map();
+  const allSubmissionPhotoUrls = [];
 
   (submissions || []).forEach((s) => {
-    (s.responses || []).forEach((r) => {
-      const label = String(r?.label || "").trim();
-      if (label && !labelSeen.has(label)) {
-        labelSeen.add(label);
-        checkpointLabels.push(label);
-      }
-    });
-
     const urls = Array.from(
       new Set([
         ...(s.responses || []).map((r) => normalizePhotoUrl(r?.photoUrl, baseUrl)).filter(Boolean),
         ...(s.photos || []).map((p) => normalizePhotoUrl(p?.url, baseUrl)).filter(Boolean),
       ])
     ).filter((u) => !/^data:image\//i.test(u));
+    allSubmissionPhotoUrls.push(...urls);
 
-    submissionPhotosList.push(urls);
-    if (urls.length > maxPhotos) maxPhotos = urls.length;
+    const rowLabels = [];
+    const rowLabelSeen = new Set();
+    (s.responses || []).forEach((r) => {
+      const label = String(r?.label || "").trim();
+      if (label && !rowLabelSeen.has(label)) {
+        rowLabelSeen.add(label);
+        rowLabels.push(label);
+      }
+    });
+
+    const sheetIdKey = s.checkSheet?._id ? String(s.checkSheet._id) : "";
+    const sheetMetaKey = `${s.checkSheet?.code || ""}::${s.checkSheet?.title || ""}`.trim();
+    const groupKey = sheetIdKey || (sheetMetaKey !== "::" ? sheetMetaKey : rowLabels.join("|")) || "default";
+
+    if (!groupBuckets.has(groupKey)) {
+      groupBuckets.set(groupKey, {
+        checkpointLabels: [],
+        labelSeen: new Set(),
+        entries: [],
+        maxPhotos: 2,
+      });
+    }
+    const bucket = groupBuckets.get(groupKey);
+    rowLabels.forEach((lbl) => {
+      if (!bucket.labelSeen.has(lbl)) {
+        bucket.labelSeen.add(lbl);
+        bucket.checkpointLabels.push(lbl);
+      }
+    });
+    if (urls.length > bucket.maxPhotos) bucket.maxPhotos = urls.length;
+    bucket.entries.push({ submission: s, urls });
   });
 
-  if (checkpointLabels.length === 0) {
-    checkpointLabels.push(
-      "Visual Cleanliness & Surface Hygiene Check",
-      "Operating Temperature / Pressure Reading",
-      "Safety Guard / Valve / Interlock Functioning"
-    );
-  }
+  const sections =
+    groupBuckets.size > 0
+      ? Array.from(groupBuckets.values()).map((bucket) => ({
+          checkpointLabels:
+            bucket.checkpointLabels.length > 0 ? bucket.checkpointLabels : [...fallbackCheckpoints],
+          entries: bucket.entries,
+          maxPhotos: bucket.maxPhotos,
+        }))
+      : [
+          {
+            checkpointLabels: [...fallbackCheckpoints],
+            entries: [],
+            maxPhotos: 2,
+          },
+        ];
 
-  const imageHeaders = Array.from({ length: maxPhotos }, (_, i) => `Work Completion Image ${i + 1}`);
-  const metaHeaders = ["User Name", "Name", "Process Name", "Date", "Start Time", "End Time", "Location", "Area"];
-  const allHeaders = [...metaHeaders, ...checkpointLabels, ...imageHeaders, "Remark"];
-  const totalCols = allHeaders.length;
-  const lastCol = getExcelColLetter(totalCols);
+  const maxSectionCols = Math.max(
+    ...sections.map((sec) => metaHeaders.length + sec.checkpointLabels.length + sec.maxPhotos + 1)
+  );
+  const lastCol = getExcelColLetter(maxSectionCols);
 
   const thinBorder = {
     top: { style: "thin", color: { argb: "FFCBD5E1" } },
@@ -258,7 +293,8 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     right: { style: "thin", color: { argb: "FFCBD5E1" } },
   };
 
-  // Column widths
+  // Column widths: fixed metadata columns (A–H), uniform width for checkpoint/image/remark columns (I+)
+  const singleSection = sections.length === 1 ? sections[0] : null;
   const colWidths = [
     16, // User Name (Savora Canteen)
     32, // Name
@@ -268,9 +304,15 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     12, // End Time
     22, // Location
     28, // Area
-    ...checkpointLabels.map(() => 18),
-    ...imageHeaders.map(() => 22),
-    28, // Remark
+    ...(singleSection
+      ? [
+          ...singleSection.checkpointLabels.map(() => 18),
+          ...Array.from({ length: singleSection.maxPhotos }, () => 22),
+          28,
+        ]
+      : Array.from({ length: Math.max(0, maxSectionCols - metaHeaders.length) }, (_, idx) =>
+          idx === maxSectionCols - metaHeaders.length - 1 ? 26 : 20
+        )),
   ];
   ws.columns = colWidths.map((width) => ({ width }));
 
@@ -312,27 +354,10 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
   ws.getCell("A6").value = isPeriodRange ? `Execution Period: ${displayDate}` : `Execution Date: ${displayDate}`;
   ws.getCell("A6").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
 
-  // ROW 7: Color-coded Table Header (A7:H7 Lilac #FFF2CBF7, Rest Soft Green #FFA6E3AB)
-  const headerRow = ws.getRow(7);
-  headerRow.height = 30;
-  allHeaders.forEach((hdr, i) => {
-    const colIdx = i + 1;
-    const cell = headerRow.getCell(colIdx);
-    cell.value = hdr;
-    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
-    cell.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: colIdx <= metaHeaders.length ? "FFF2CBF7" : "FFA6E3AB" },
-    };
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-    cell.border = thinBorder;
-  });
-
   // Pre-fetch row completion thumbnails in parallel when embedding is enabled
   const embeddedMap = new Map();
-  if (embedImages && submissions.length > 0) {
-    const allUrlsToFetch = Array.from(new Set(submissionPhotosList.flat())).slice(0, 50);
+  if (embedImages && allSubmissionPhotoUrls.length > 0) {
+    const allUrlsToFetch = Array.from(new Set(allSubmissionPhotoUrls)).slice(0, 50);
     const settled = await Promise.allSettled(
       allUrlsToFetch.map(async (url) => ({
         url,
@@ -346,135 +371,168 @@ export async function addChecklistExecutionMatrixSheet(wb, reportData = {}, opti
     });
   }
 
-  // ROWS 8+: One row per submission
-  if (!submissions || submissions.length === 0) {
-    const emptyRow = ws.getRow(8);
-    emptyRow.getCell(1).value = "Savora Canteen";
-    emptyRow.getCell(2).value = "No checksheet executions logged for this period.";
-    emptyRow.height = 24;
-    return ws;
-  }
+  let currentRowIdx = 7;
 
-  submissions.forEach((s, idx) => {
-    const rowIdx = 8 + idx;
-    const row = ws.getRow(rowIdx);
+  sections.forEach((section, secIdx) => {
+    const { checkpointLabels, entries, maxPhotos } = section;
+    const imageHeaders = Array.from({ length: maxPhotos }, (_, i) => `Work Completion Image ${i + 1}`);
+    const allHeaders = [...metaHeaders, ...checkpointLabels, ...imageHeaders, "Remark"];
+    const sectionTotalCols = allHeaders.length;
 
-    const responseByLabel = new Map(
-      (s.responses || [])
-        .filter((r) => r?.label)
-        .map((r) => [String(r.label).trim(), r])
-    );
-
-    const remarkNotes = [];
-    (s.responses || []).forEach((r) => {
-      if (r?.remarks) remarkNotes.push(`${r.label}: ${r.remarks}`);
-    });
-    if (s.notes) remarkNotes.push(s.notes);
-
-    const rowDateStr = formatISTDateDDMMYYYY(
-      s.submissionDate || s.createdAt || s.startedAt,
-      isPeriodRange ? "-" : displayDate
-    );
-    const startTimeStr = formatISTTimeHHMM(
-      s.startedAt,
-      formatISTTimeHHMM(s.shift?.startTime, formatISTTimeHHMM(s.createdAt, "-"))
-    );
-    const endTimeStr = formatISTTimeHHMM(
-      s.submissionDate || s.createdAt,
-      formatISTTimeHHMM(s.shift?.endTime, "-")
-    );
-
-    const metaValues = [
-      "Savora Canteen",
-      s.checkSheet?.title || "Operational Checksheet",
-      s.checkSheet?.category || s.checkSheet?.code || "Operations",
-      rowDateStr,
-      startTimeStr,
-      endTimeStr,
-      s.department?.name || "Plant II",
-      s.checkSheet?.area || s.checkSheet?.title || "-",
-    ];
-
-    metaValues.forEach((val, mIdx) => {
-      const cell = row.getCell(mIdx + 1);
-      cell.value = val;
-      cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
-      cell.alignment = {
-        vertical: "middle",
-        horizontal: mIdx === 3 || mIdx === 4 || mIdx === 5 ? "center" : "left",
-        wrapText: true,
-      };
-      cell.border = thinBorder;
-    });
-
-    // Checkpoint Columns (Yes = Bright Green #FF00FF00, NA = Yellow #FFFFFF00)
-    checkpointLabels.forEach((label, cIdx) => {
-      const colIdx = metaHeaders.length + 1 + cIdx;
-      const cell = row.getCell(colIdx);
-      const resp = responseByLabel.get(label);
-      const valText = formatMatrixCellValue(resp);
-      cell.value = valText;
-      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-      cell.border = thinBorder;
-
-      if (valText === "Yes") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF00FF00" } };
-        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
-      } else if (valText === "NA") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
-        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
-      } else if (valText === "No") {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
-        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF991B1B" } };
-      } else {
-        cell.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
-      }
-    });
-
-    // Embedded Work Completion Image Columns + Native Clickable Hyperlinks
-    const rowUrls = submissionPhotosList[idx] || [];
-    let hasEmbeddedImg = false;
-    for (let imgSlot = 0; imgSlot < maxPhotos; imgSlot++) {
-      const colIdx = metaHeaders.length + 1 + checkpointLabels.length + imgSlot;
-      const cell = row.getCell(colIdx);
-      const imgUrl = rowUrls[imgSlot] || "";
-      cell.border = thinBorder;
-
-      if (imgUrl) {
-        const thumb = embeddedMap.get(imgUrl);
-        if (thumb) {
-          hasEmbeddedImg = true;
-          const imageId = wb.addImage({
-            buffer: thumb.buffer,
-            extension: thumb.extension,
-          });
-          ws.addImage(imageId, {
-            tl: { col: colIdx - 1 + 0.08, row: rowIdx - 1 + 0.08 },
-            ext: { width: 96, height: 64 },
-            editAs: "oneCell",
-          });
-          cell.value = { text: `Photo ${imgSlot + 1}`, hyperlink: imgUrl, tooltip: "Open full completion photo" };
-          cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
-          cell.alignment = { vertical: "bottom", horizontal: "center" };
-        } else {
-          cell.value = { text: imgUrl, hyperlink: imgUrl, tooltip: "Open completion photo" };
-          cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
-          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-        }
-      } else {
-        cell.value = "";
-      }
+    if (secIdx > 0) {
+      // Blank spacer row between distinct checksheet tables
+      ws.getRow(currentRowIdx).height = 14;
+      currentRowIdx += 1;
     }
 
-    // Remark Column
-    const remarkColIdx = totalCols;
-    const remarkCell = row.getCell(remarkColIdx);
-    remarkCell.value = remarkNotes.join("; ");
-    remarkCell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
-    remarkCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-    remarkCell.border = thinBorder;
+    // Section Header Row (A..H Lilac #FFF2CBF7, Checkpoints/Images/Remark Soft Green #FFA6E3AB)
+    const headerRow = ws.getRow(currentRowIdx);
+    headerRow.height = 30;
+    allHeaders.forEach((hdr, i) => {
+      const colIdx = i + 1;
+      const cell = headerRow.getCell(colIdx);
+      cell.value = hdr;
+      cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: colIdx <= metaHeaders.length ? "FFF2CBF7" : "FFA6E3AB" },
+      };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cell.border = thinBorder;
+    });
+    currentRowIdx += 1;
 
-    row.height = hasEmbeddedImg ? 64 : rowUrls.length > 0 ? 34 : 24;
+    if (!entries || entries.length === 0) {
+      const emptyRow = ws.getRow(currentRowIdx);
+      emptyRow.getCell(1).value = "Savora Canteen";
+      emptyRow.getCell(2).value = "No checksheet executions logged for this period.";
+      emptyRow.height = 24;
+      currentRowIdx += 1;
+      return;
+    }
+
+    entries.forEach(({ submission: s, urls: rowUrls }) => {
+      const rowIdx = currentRowIdx;
+      const row = ws.getRow(rowIdx);
+
+      const responseByLabel = new Map(
+        (s.responses || [])
+          .filter((r) => r?.label)
+          .map((r) => [String(r.label).trim(), r])
+      );
+
+      const remarkNotes = [];
+      (s.responses || []).forEach((r) => {
+        if (r?.remarks) remarkNotes.push(`${r.label}: ${r.remarks}`);
+      });
+      if (s.notes) remarkNotes.push(s.notes);
+
+      const rowDateStr = formatISTDateDDMMYYYY(
+        s.submissionDate || s.createdAt || s.startedAt,
+        isPeriodRange ? "-" : displayDate
+      );
+      const startTimeStr = formatISTTimeHHMM(
+        s.startedAt,
+        formatISTTimeHHMM(s.shift?.startTime, formatISTTimeHHMM(s.createdAt, "-"))
+      );
+      const endTimeStr = formatISTTimeHHMM(
+        s.submissionDate || s.createdAt,
+        formatISTTimeHHMM(s.shift?.endTime, "-")
+      );
+
+      const metaValues = [
+        "Savora Canteen",
+        s.checkSheet?.title || "Operational Checksheet",
+        s.checkSheet?.category || s.checkSheet?.code || "Operations",
+        rowDateStr,
+        startTimeStr,
+        endTimeStr,
+        s.department?.name || "Plant II",
+        s.checkSheet?.area || s.checkSheet?.title || "-",
+      ];
+
+      metaValues.forEach((val, mIdx) => {
+        const cell = row.getCell(mIdx + 1);
+        cell.value = val;
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: mIdx === 3 || mIdx === 4 || mIdx === 5 ? "center" : "left",
+          wrapText: true,
+        };
+        cell.border = thinBorder;
+      });
+
+      // Checkpoint Columns (Yes = Bright Green #FF00FF00, NA = Yellow #FFFFFF00)
+      checkpointLabels.forEach((label, cIdx) => {
+        const colIdx = metaHeaders.length + 1 + cIdx;
+        const cell = row.getCell(colIdx);
+        const resp = responseByLabel.get(label);
+        const valText = formatMatrixCellValue(resp);
+        cell.value = valText;
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        cell.border = thinBorder;
+
+        if (valText === "Yes") {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF00FF00" } };
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+        } else if (valText === "NA") {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+        } else if (valText === "No") {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF991B1B" } };
+        } else {
+          cell.font = { name: "Calibri", size: 10, color: { argb: "FF334155" } };
+        }
+      });
+
+      // Embedded Work Completion Image Columns + Native Clickable Hyperlinks
+      let hasEmbeddedImg = false;
+      for (let imgSlot = 0; imgSlot < maxPhotos; imgSlot++) {
+        const colIdx = metaHeaders.length + 1 + checkpointLabels.length + imgSlot;
+        const cell = row.getCell(colIdx);
+        const imgUrl = rowUrls[imgSlot] || "";
+        cell.border = thinBorder;
+
+        if (imgUrl) {
+          const thumb = embeddedMap.get(imgUrl);
+          if (thumb) {
+            hasEmbeddedImg = true;
+            const imageId = wb.addImage({
+              buffer: thumb.buffer,
+              extension: thumb.extension,
+            });
+            ws.addImage(imageId, {
+              tl: { col: colIdx - 1 + 0.08, row: rowIdx - 1 + 0.08 },
+              ext: { width: 96, height: 64 },
+              editAs: "oneCell",
+            });
+            cell.value = { text: `Photo ${imgSlot + 1}`, hyperlink: imgUrl, tooltip: "Open full completion photo" };
+            cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
+            cell.alignment = { vertical: "bottom", horizontal: "center" };
+          } else {
+            cell.value = { text: imgUrl, hyperlink: imgUrl, tooltip: "Open completion photo" };
+            cell.font = { name: "Calibri", size: 9, color: { argb: "FF0052CC" }, underline: true };
+            cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+          }
+        } else {
+          cell.value = "";
+        }
+      }
+
+      // Remark Column
+      const remarkColIdx = sectionTotalCols;
+      const remarkCell = row.getCell(remarkColIdx);
+      remarkCell.value = remarkNotes.join("; ");
+      remarkCell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+      remarkCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+      remarkCell.border = thinBorder;
+
+      row.height = hasEmbeddedImg ? 64 : rowUrls.length > 0 ? 34 : 24;
+      currentRowIdx += 1;
+    });
   });
 
   return ws;
